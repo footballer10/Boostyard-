@@ -24,8 +24,8 @@ const classic = (core: RGB, mid: RGB, outer: RGB, smoke: RGB): TrailDef => ({
   ],
 });
 export const CLASSIC: readonly TrailDef[] = [
-  classic([1.1, 1.8, 2.4], [0.08, 0.55, 1.9], [0.02, 0.08, 1.1], [0.35, 0.45, 0.75]),
-  classic([2.4, 1.75, 0.8], [1.9, 0.55, 0.06], [1.1, 0.07, 0.015], [0.6, 0.42, 0.36]),
+  classic([0.55, 1.25, 2.2], [0.02, 0.32, 1.9], [0.01, 0.05, 1], [0.3, 0.38, 0.7]),
+  classic([2.2, 1.3, 0.35], [1.8, 0.4, 0.02], [1, 0.05, 0.01], [0.6, 0.42, 0.36]),
 ];
 export const TRAIL_DEFS: Record<string, TrailDef> = {
   comet: { core: [1.6, 2.1, 2.3], mid: [0.35, 1.2, 1.7], outer: [0.12, 0.4, 1], len: 1.1, width: 0.15, glow: [0.2, 0.8, 1.2],

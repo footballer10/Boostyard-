@@ -20,13 +20,13 @@ void main(){
 }`;
 const FS = /* glsl */`
 varying vec2 vQ;varying vec4 vC;varying vec4 vC2;varying vec4 vK;varying float vS;
-float star(vec2 q,float n,float seed){float an=atan(q.y,q.x)/6.2832+.5,i=floor(an*n),f=fract(an*n);float l=.45+.55*h11(i+seed*17.);return (1.-length(q)/l)-abs(f-.5)*1.6*length(q);}
+float star(vec2 q,float n,float seed){float an=atan(q.y,q.x)/6.2832+.5,i=floor(an*n),f=fract(an*n);float l=.45+.55*h11(i+seed*17.);float r=length(q),w=.5*(1.-r/l);return r<l?smoothstep(w,w*.2,abs(f-.5))*(1.-r/l):0.;}
 void main(){
  float r=length(vQ),st=floor(vK.x+.5),a=vK.y,add=vK.z,sd=vK.w,f=1.-a,A=0.;vec3 c=vC.rgb;float hi=max(c.r,max(c.g,c.b));
  if(r>1.&&st!=8.&&st!=11.)discard;
  float an=atan(vQ.y,vQ.x),aa=fwidth(r)*1.5+.002;
  if(st==0.){float w=mix(.55,.1,sqrt(a))*vC2.w;float e=smoothstep(.97,.97-aa,r);float in_=smoothstep(.97-w,.97,r);
-  float n=vn(vec2(an*5.+sd*9.,r*3.-a*3.))*vn(vec2(an*2.,sd*5.));A=e*(in_*in_*(.35+.9*n)+smoothstep(.97-w*.16-.012,.97-w*.05,r))*f;c=mix(vC2.rgb,c,in_);c=mix(c,c+hi*.4,smoothstep(.95-w*.15,.97,r)*f);}
+  float n=vn(vec2(an*5.+sd*9.,r*3.-a*3.))*vn(vec2(an*2.,sd*5.));A=e*(in_*in_*(.35+.9*n)+smoothstep(.97-w*.16-.012,.97-w*.05,r))*f;c=mix(vC2.rgb,c,in_);c=mix(c,c+hi*.22,smoothstep(.95-w*.15,.97,r)*f);}
  else if(st==1.){A=exp(-r*r*4.5)*(1.-r)*f;c=mix(vC2.rgb,c,A);}
  else if(st==2.){// landing marker: outer ring, inner ring that closes on it as the ball comes down, dark backing so it shows on any floor
   float R1=.93,R2=mix(.2,.86,vC2.w),w=.05;float o=smoothstep(w+aa,w-.02,abs(r-R1)),i=smoothstep(.045+aa,.02,abs(r-R2));
@@ -44,7 +44,7 @@ void main(){
  else if(st==6.){float o=smoothstep(.05,.03,abs(r-.9)),d=smoothstep(.09,.07,abs(r-.7))*step(.4,fract(an/6.2832*12.)),i=smoothstep(.02,.01,abs(r-.55));
   float seg=step(.18,fract(an/6.2832*3.+.1));A=(o*seg+d*.7+i*.6+smoothstep(.5,1.,r)*.16)*f;c=mix(c,vec3(hi),o*.4);}
  else if(st==7.){A=(1.-smoothstep(.25,1.,r));A*=A;c=vec3(0);}
- else if(st==8.){float s=star(vQ,17.,sd),g=exp(-r*r*7.);A=clamp(smoothstep(0.,.35,s)*.75+g,0.,1.)*f*f*smoothstep(1.,.7,r);c=mix(vC2.rgb,c,clamp(g*1.4+s,0.,1.));c+=g*hi*.4*f;}
+ else if(st==8.){float s=max(star(vQ,23.,sd),star(vQ*1.25,14.,sd+3.)),g=exp(-r*r*7.);A=clamp(s*1.1+g,0.,1.)*f*f*smoothstep(1.,.8,r);c=mix(vC2.rgb,c,clamp(g*1.4+s,0.,1.));c+=g*hi*.25*f;}
  else if(st==9.){vec2 g=vQ*3.2+sd*7.;float n=abs(vn(g)-.5)+abs(vn(g*2.1+4.)-.5)*.5;float l=smoothstep(.13*(1.1-r),.0,n)*smoothstep(1.,.35,r+.2*vn(g*1.4));
   float hot=(1.-smoothstep(.5,1.,a))*smoothstep(0.,.08,a);A=max(l*hot,smoothstep(1.,.2,r)*.6*(1.-smoothstep(.7,1.,a)));c=mix(vec3(.015,.008,.006),mix(vC2.rgb,c,l),l*hot);add=l*hot*.4;}
  else if(st==10.){float ph=an+uTime*7.-6./(r+.12);float n=fbm(vec2(ph*1.6,r*9.))*.6+.5*(.5+.5*sin(ph*2.));float w=smoothstep(.24,.34,r)*smoothstep(1.,.5,r);A=clamp(w*(n*1.5-.15),0.,1.)*smoothstep(0.,.12,a)*(1.-smoothstep(.93,1.,a));c=mix(c,vC2.rgb,smoothstep(.3,.8,r));c+=smoothstep(.4,.3,r)*hi*.7;}

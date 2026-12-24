@@ -26,7 +26,7 @@ void main(){
   float g=(1.-pow(1.-min(a*4.5,1.),3.))*(1.-smoothstep(.6,1.,a)*(st==3.?.75:0.));float sh=st==3.?(.55+.35*v+.75*pow(v,6.)+.12*sin(an*3.+v*9.-t*16.)):1.;
   r=st==3.?a1.y*sh*(1.-smoothstep(.75,1.,a)*.6):mix(a1.x,a1.y,a);p=vec3(cu*r,v*a1.z*g,su*r);n=vec3(cu,0,su);
  }else if(st==4.){
-  float g=sin(min(a*1.25,1.)*3.14159*.86);float lob=.62+.38*abs(sin(an*4.5+sd))*(.6+.4*sin(an*3.+sd*3.));r=mix(a1.x,a1.y,1.-pow(1.-a,2.2))*(.72+.42*v*v);
+  float g=sin(3.14159*pow(a,.58));float lob=.62+.38*abs(sin(an*4.5+sd))*(.6+.4*sin(an*3.+sd*3.));r=mix(a1.x,a1.y,1.-pow(1.-a,2.2))*(.72+.42*v*v);
   p=vec3(cu*r,v*a1.z*g*lob,su*r);n=normalize(vec3(cu,-.5,su));
  }else{// beam from a point along an axis
   vec3 d=normalize(a5.xyz);float q=t*a5.w;d.xz=vec2(cos(q)*d.x-sin(q)*d.z,sin(q)*d.x+cos(q)*d.z);vec3 x=normalize(cross(d,vec3(.01,1,.02))),y=cross(d,x);
@@ -40,8 +40,8 @@ varying vec4 vU;varying vec3 vN;varying vec3 vV;varying vec4 vC;varying vec4 vC2
 void main(){
  float st=floor(vK.x+.5),u=vU.x,v=vU.y,a=vU.z,t=vU.w,sd=vK.y,f=1.-a,add=vC2.w,A=0.;vec3 n=normalize(vN),V=normalize(vV),c=vC.rgb;float nv=abs(dot(n,V)),hi=max(c.r,max(c.g,c.b));
  vec2 an=vec2(cos(u*6.2832),sin(u*6.2832));
- if(st==0.){float rim=pow(1.-nv,2.4);float q=fbm(an*2.2+vec2(v*5.,sd+a*1.5));A=(rim*1.1+.06)*smoothstep(a*1.15-.25,a*1.15+.12,q+.18)*min(1.,f*2.2);c=mix(vC2.rgb,c,rim);}
- else if(st==1.){float rim=pow(1.-nv,5.);c=c*rim*1.6;A=1.;add=0.;}
+ if(st==0.){float rim=pow(1.-nv,2.4);float q=fbm(an*3.2+vec2(sd,v*7.-a*3.))*.65+.35*vn(vec2(an.x*9.+sd,v*3.+an.y*9.));float e=smoothstep(a*1.05-.2,a*1.05+.05,q+.12);float edge=e*(1.-smoothstep(a*1.05+.05,a*1.05+.2,q+.12));A=(rim*rim*.9+rim*edge*.8+.03)*e*min(1.,f*2.2);c=mix(vC2.rgb,c,rim*rim);c+=edge*rim*hi*.25;}
+ else if(st==1.){float rim=pow(1.-nv,4.);c=c*rim*1.6;A=1.;add=0.;}
  else if(st==2.){float s=fbm(vec2(abs(fract(u+v*.55-t*.75)-.5)*9.,v*7.-t*2.5+sd)),s2=vn(vec2(abs(fract(u*2.+v*1.3-t*1.1)-.5)*7.,v*16.));
   float e=smoothstep(.0,.55,nv);A=smoothstep(.3,.62,s*.75+s2*.35)*e*smoothstep(1.,.75,v)*smoothstep(0.,.1,a)*(1.-smoothstep(.8,1.,a));c=mix(vC2.rgb,c,smoothstep(.35,.8,s+.25*s2-.1));}
  else if(st==3.){float s=fbm(vec2(abs(fract(u*2.)-.5)*5.,v*4.-t*7.));float e=nv;A=smoothstep(.02,.22,e+s*.35-.18*v-smoothstep(.75,1.,a)*.9);c=mix(vC2.rgb,c,smoothstep(.45,1.05,e*.75+s*.55));c+=smoothstep(.95,1.15,e*.75+s*.55)*hi*.6;A*=smoothstep(1.,.85,v+s*.18);}
@@ -60,9 +60,9 @@ void main(){
 export class Shells extends InstPool {
   time = 0;
   x = 0; y = 0; z = 0; delay = 0; r0 = 0; r1 = 1; h = 1; life = 1; r = 1; g = 1; b = 1; alpha = 1; r2 = 1; g2 = 1; b2 = 1; add = 0.6; style = 0; seed = 0; grow = 3; param = 0; vx = 0; vy = 0; vz = 0; wob = 0;
-  constructor(shared: Shared, cap: number, order: number, scene: THREE.Object3D) {
-    const g = new THREE.PlaneGeometry(1, 1, 40, 20); g.translate(0.5, 0.5, 0);
-    super(g, cap, 6, material(shared, VS, FS), order, scene);
+  constructor(shared: Shared, cap: number, order: number, scene: THREE.Object3D, solid = false) {
+    const g = new THREE.PlaneGeometry(1, 1, 56, 24); g.translate(0.5, 0.5, 0);
+    super(g, cap, 6, material(shared, VS, FS, solid), order, scene);
   }
   def(style: number): this { this.style = style; this.delay = this.r0 = this.seed = this.param = this.vx = this.vy = this.vz = this.wob = 0; this.life = this.alpha = this.h = this.r1 = 1; this.add = 0.6; this.grow = 3; return this; }
   at(x: number, y: number, z: number): this { this.x = x; this.y = y; this.z = z; return this; }

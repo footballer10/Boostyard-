@@ -10,7 +10,7 @@ void main(){
  vU=vec4(0);vC=vC2=vec3(0);vN=0.;gl_Position=vec4(2.,2.,2.,1.);if(pw<.02)return;
  vec3 d=normalize(a1.xyz),x=normalize(cross(d,abs(d.y)<.95?vec3(0,1,0):vec3(1,0,0))),y=cross(d,x),n=x*cos(an)+y*sin(an);
  float fl=vn(vec2(uTime*26.+a1.w*13.,a1.w*7.));
- float len=a2.w*pw*(.82+.36*fl)*(core>.5?.58:1.),wd=a3.w*(.7+.3*pw)*(core>.5?.52:1.);
+ float len=a2.w*pw*(.82+.36*fl)*(core>.5?.58:1.),wd=a3.w*(.7+.3*pw)*(core>.5?.42:1.);
  float prof=pow(1.-v,.62)*(.62+1.5*v*(1.-v)*1.5);
  float nz=(vn(vec2(an*1.27+a1.w,v*3.4-uTime*15.))-.5)*v*(core>.5?.5:1.1);
  if(st==1.){prof=floor(prof*5.+.99)/5.;v=floor(v*6.)/6.;nz=0.;}
@@ -24,7 +24,7 @@ void main(){
 const FS = /* glsl */`
 varying vec4 vU;varying vec3 vC;varying vec3 vC2;varying float vN;
 void main(){
- float v=vU.x,A=vN*pow(1.-v,.75)*vU.z*(vU.y>.5?.95:.62);vec3 c=mix(vC,vC2,smoothstep(.05,.8,v+(1.-vN)*.3));
+ float v=vU.x,A=vN*pow(1.-v,.75)*vU.z*(vU.y>.5?.9:.7);vec3 c=mix(vC,vC2,smoothstep(.05,.8,v+(1.-vN)*.3));
  A=clamp(A,0.,1.);gl_FragColor=vec4(c*A,A*(vU.w==3.?.95:.45));
  ${OUT}
 }`;

@@ -3,12 +3,12 @@ import { InstPool, material, OUT, quadGeo, rnd, TAU, type RGB, type Shared } fro
 // Sprites: smoke, sparks, stars, petals. One draw call per pool.
 const VS = /* glsl */`
 attribute vec4 a0;attribute vec4 a1;attribute vec4 a2;attribute vec4 a3;attribute vec4 a4;attribute vec4 a5;attribute vec4 a6;attribute vec4 a7;
-varying vec2 vUv;varying vec4 vC;varying float vAdd;
+varying vec2 vUv;varying vec4 vC;varying float vAdd;varying float vEr;
 // a0 pos,birth  a1 vel,life  a2 size0,size1,drag,gravity  a3 colour,alpha  a4 colour2,sprite  a5 rot,spin,stretch,mode+turb/10
 // a6 pivot,orbit  a7 add,fadeIn,growPower,fadeOutStart
 void main(){
  float t=uTime-a0.w,a=t/max(a1.w,1e-4);
- vUv=vec2(0);vC=vec4(0);vAdd=0.;gl_Position=vec4(2.,2.,2.,1.);
+ vUv=vec2(0);vC=vec4(0);vAdd=0.;vEr=0.;gl_Position=vec4(2.,2.,2.,1.);
  if(t<0.||a>=1.||a1.w<=0.)return;
  float k=a2.z;vec3 G=vec3(0,a2.w,0),p,v;
  if(k>.01){float e=exp(-k*t);vec3 T=G/k;p=a0.xyz+(a1.xyz-T)*(1.-e)/k+T*t;v=(a1.xyz-T)*e+T;}
@@ -19,7 +19,8 @@ void main(){
  float sd=a5.x*7.3+a0.w*3.1;
  if(turb>0.)p+=vec3(sin(t*2.3+sd),sin(t*1.7+sd*1.7)*.5,cos(t*2.9+sd*2.3))*turb*min(a*2.5,1.);
  float s=mix(a2.x,a2.y,1.-pow(1.-a,a7.z));
- float al=a3.w*smoothstep(0.,max(a7.y,1e-4),a+1e-4)*(1.-smoothstep(a7.w,1.,a));
+ float gone=smoothstep(a7.w,1.,a),sp=a4.w;bool smoke=sp==1.||sp==2.||sp==17.;
+ float al=a3.w*smoothstep(0.,max(a7.y,1e-4),a+1e-4)*(smoke?1.-gone*.45:1.-gone);if(smoke)vEr=gone;
  if(mode==3.)al*=.45+.75*step(.35,fract(t*7.+sd));
  float rot=a5.x+a5.y*t;
  p.y=max(p.y,mode==1.?.04+.02*fract(sd):s*.55);
@@ -42,14 +43,15 @@ void main(){
   else{float c=cos(rot),sn=sin(rot);o=vec2(c*q.x-sn*q.y,sn*q.x+c*q.y)*s;}
   mv.xy+=o;gl_Position=pull(mv,s*.7);
  }
- float sp=a4.w;vec2 cell=vec2(mod(sp,8.),floor(sp/8.));
+ vec2 cell=vec2(mod(sp,8.),floor(sp/8.));
  vUv=vec2((cell.x+.5+q.x*.49)/8.,1.-(cell.y+.5-q.y*.49)/4.);
  vC=vec4(mix(a3.xyz,a4.xyz,smoothstep(0.,.75,a))*shade,al);vAdd=a7.x;
 }`;
 const FS = /* glsl */`
-uniform sampler2D uMap;varying vec2 vUv;varying vec4 vC;varying float vAdd;
+uniform sampler2D uMap;varying vec2 vUv;varying vec4 vC;varying float vAdd;varying float vEr;
 void main(){
- vec4 t=texture2D(uMap,vUv);float a=t.a*vC.a;
+ vec4 t=texture2D(uMap,vUv);if(vEr>0.){float l=clamp(t.r/max(t.a,.02)*2.-1.,0.,1.);t*=smoothstep(vEr*1.12-.14,vEr*1.12+.02,l*.75+t.a*.25);}
+ float a=t.a*vC.a;
  vec3 c=vC.rgb*t.r+t.g*(max(vC.r,max(vC.g,vC.b))*.75);
  gl_FragColor=vec4(c*vC.a,a*(1.-vAdd));
  ${OUT}

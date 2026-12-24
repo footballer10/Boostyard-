@@ -33,7 +33,7 @@ void main(){
  float u=vP.x,v=vP.y,a=vP.z,st=floor(vK.x+.5),av=abs(v),add=vK.y;vec3 c=vC.rgb;float hi=max(c.r,max(c.g,c.b)),A;
  float f=1.-a;
  if(st==1.){float n=fbm(vec2(u*1.6+uTime*3.,v*1.4+u*.3));float e=1.-av;A=smoothstep(.0,.35,e*(1.15-.4*a)-n*(.25+a*.75))*f;
-  c=mix(c,c*.6+vec3(hi*.55),smoothstep(.35,.95,e*f));}
+  c=mix(c,c*.8+vec3(hi*.22),smoothstep(.4,1.,e*f));}
  else if(st==2.){float q=floor(uTime*18.);float n=(vn(vec2(u*2.2,q))-.5)*1.1+(vn(vec2(u*7.,q+9.))-.5)*.55;float d=abs(v-n);
   float n2=(vn(vec2(u*3.1,q+31.))-.5)*1.5+(vn(vec2(u*9.,q+3.))-.5)*.5;float d2=abs(v-n2);
   A=(smoothstep(.13,.04,d)+smoothstep(.09,.02,d2)*.7+exp(-d*5.)*.4)*f*(1.-smoothstep(.75,1.,av));c=mix(c,vec3(hi*1.3),smoothstep(.13,.03,d));A=min(A,1.);}

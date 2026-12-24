@@ -2,8 +2,8 @@ import * as THREE from 'three';
 // Shared pieces of the effects system. Everything that moves is worked out on the graphics card from its birth time,
 // so the processor only writes a particle once, when it is born. Birth times may lie in the future (delayed effects).
 export type RGB = readonly [number, number, number];   // linear light, 1 = white; above about 1 it glows
-export const TEAM_RGB: readonly RGB[] = [[0.03, 0.3, 1], [1, 0.27, 0.015]];
-export const TEAM_HOT: readonly RGB[] = [[0.25, 0.75, 1.25], [1.3, 0.72, 0.16]];
+export const TEAM_RGB: readonly RGB[] = [[0.015, 0.16, 1.05], [1.05, 0.2, 0.01]];
+export const TEAM_HOT: readonly RGB[] = [[0.08, 0.5, 1.45], [1.5, 0.6, 0.07]];
 export const WHITE: RGB = [1, 1, 1];
 
 let seed = 0x9e3779b9;
