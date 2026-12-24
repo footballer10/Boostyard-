@@ -249,19 +249,24 @@ export class Bot {
   // Getting out of a goal, or away from a wall it is pushing against.
   private escape(w: World): boolean {
     const c = this.c, P = this.P, o = this.out, s = w.arena.shape;
-    if (w.tick < this.backTill) { o.throttle = -1; o.steer = this.backSteer; this.debug.state = 'back off'; return true; }
-    if (c.speed() < 70 && Math.abs(this.lastThr) > 0.5) { if (++this.slow > 50) { this.slow = 0; this.backTill = w.tick + 55; const t = this.hasShot ? this.shot.cy - P.y : this.gy - P.y, u = this.hasShot ? this.shot.cx - P.x : this.gx - P.x; this.backSteer = wrap(Math.atan2(t, u) - P.h) > 0 ? -1 : 1; } } else this.slow = 0;
-    if (s.goalD <= 0 || Math.abs(c.py) < s.hy - 40 || Math.abs(c.px) > s.goalW) return false;
+    if (w.tick < this.backTill) { o.throttle = this.backThr; o.steer = this.backSteer; this.debug.state = 'back off'; return true; }
+    if (c.speed() < 70 && Math.abs(this.lastThr) > 0.5) { if (++this.slow > 50) { this.slow = 0; this.backTill = w.tick + 70; this.backThr = this.lastThr > 0 ? -1 : 1; const t = this.hasShot ? this.shot.cy - P.y : this.gy - P.y, u = this.hasShot ? this.shot.cx - P.x : this.gx - P.x; this.backSteer = wrap(Math.atan2(t, u) - P.h) > 0 ? -1 : 1; } } else this.slow = 0;
+    if (s.goalD <= 0 || Math.abs(c.py) < s.hy - 340 || Math.abs(c.px) > s.goalW + 20) return false;
     // inside: aim for a point in front of the opening, backwards if that is quicker
     const g = Math.sign(c.py), tx = this.hasShot && this.mode === 'shoot' ? this.shot.cx : this.gx, ty = this.hasShot && this.mode === 'shoot' ? this.shot.cy : this.gy;
     if (ty * g > s.hy - 60 && Math.abs(tx) < s.goalW - 90) return false;
-    const x = clamp(lerp(c.px, tx, 0.35), -s.goalW + 230, s.goalW - 230), y = g * (s.hy - 420), dir = Math.atan2(y - c.py, x - c.px), a = wrap(dir - P.h);
+    if (Math.abs(c.py) < s.hy - 40) {
+      // still in front of the line: only matters if the way there would run into a post
+      const side = Math.sign(tx - c.px) || 1, dx = side * s.goalW - c.px; if (Math.abs(tx) < s.goalW - 60 || Math.sign(tx) !== side) return false;
+      if ((c.py + ((ty - c.py) * dx) / (tx - c.px)) * g < s.hy - 300 && Math.cos(P.h) * side > -0.2) return false;
+    }
+    const x = clamp(lerp(c.px, tx, 0.35), -s.goalW + 230, s.goalW - 230), y = g * (s.hy - 640), dir = Math.atan2(y - c.py, x - c.px), a = wrap(dir - P.h);
     if (Math.abs(a) > 1.75 && P.v < 400) { const e = wrap(dir + Math.PI - P.h); o.throttle = -1; o.steer = clamp(-e * 2.5, -1, 1); }
     else { steerAngle(P, a, o, 9); speedTo(P.v, 1300, o, false); }
     this.debug.state = 'leave goal';
     return true;
   }
-  private backTill = -1; private backSteer = 0; private lastThr = 0;
+  private backTill = -1; private backSteer = 0; private lastThr = 0; private backThr = -1;
 
   // ---------------------------------------------------------------- dribbling
   private carryOn = false; private carryFrom = 0; private wobble = 0;
