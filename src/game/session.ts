@@ -59,6 +59,7 @@ export class Session {
     this.A = new Float32Array(snapSize(n, P)); this.B = new Float32Array(snapSize(n, P)); this.frame = newFrame(n, P);
     this.bots = req.slots.map((s) => (s.info.bot && s.profile ? d.makeBot(s.info.id, s) : null));
     if (net && !net.host) { this.match.remote = true; w.goalsOn = false; }
+    const people = cars.filter((c) => !c.bot).map((c) => c.id); for (const b of this.bots) if (b) b.humans = people;      // team mates leave shared kickoffs to a person
     this.cam = new ChaseCam(d.view.camera, d.settings.camera, w.arena);
     this.objectivesDone = (req.objectives || []).map(() => false);
     this.hud = { phase: 'intro', score: [0, 0], clock: '', overtime: false, lastTen: false, timed: this.match.timed, boost: 0, boosting: false, unlimited: this.match.rules.unlimitedBoost, speed: 0, supersonic: false, canFlip: true, inAir: false, ballCam: true, me: this.me,

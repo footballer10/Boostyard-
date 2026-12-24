@@ -93,6 +93,16 @@ describe('jumps and flips', () => {
   });
 });
 
+describe('fairness', () => {
+  it('a head-on supersonic crash treats both cars the same, whatever their order', () => {
+    const w = new World(); w.pads = []; w.resetBall(3000, 4000); const a = w.addCar(0), b = w.addCar(1); w.rules.unlimitedBoost = true;
+    a.place(0, -1500, 17, Math.PI / 2, 100); a.vy = 2290; b.place(0, 1500, 17, -Math.PI / 2, 100); b.vy = -2290;
+    for (const c of [a, b]) set(c, { throttle: 1, boost: true }); let demos = 0;
+    for (let i = 0; i < 120; i++) { w.step(); demos += w.events.filter((e) => e.type === 'demo').length; w.events.length = 0; }
+    expect(demos).toBe(2); expect(a.demoed && b.demoed).toBe(true);
+  });
+});
+
 describe('robustness', () => {
   it('random play never escapes the arena or breaks the numbers', () => {
     const w = new World(); w.seed(5); w.goalsOn = false; for (let i = 0; i < 6; i++) w.addCar((i % 2) as 0 | 1); w.kickoff();

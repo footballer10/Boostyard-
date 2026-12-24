@@ -321,7 +321,9 @@ export class World {
       const o = i * 4, x = h.p[o], y = h.p[o + 1], z = h.p[o + 2], sep = h.p[o + 3];
       const ax = x + h.nx * sep, ay = y + h.ny * sep, az = z + h.nz * sep;
       this.solver.add(a, b, h.nx, h.ny, h.nz, sep, ax - a.px, ay - a.py, az - a.pz, x - b.px, y - b.py, z - b.pz, 0.09, 0.1, dt);
-      this.bump(a, b, ax, ay, az); this.bump(b, a, x, y, z);
+      // both ways from the same moment, so a head-on crash never favours the car that comes first in the list
+      const sup = b.supersonic; this.bump(a, b, ax, ay, az);
+      const gone = b.demoed, sup2 = b.supersonic; b.demoed = false; b.supersonic = sup; this.bump(b, a, x, y, z); b.demoed = gone; b.supersonic = gone ? sup2 : sup;
       if (a.demoed || b.demoed) return;
     }
   }
