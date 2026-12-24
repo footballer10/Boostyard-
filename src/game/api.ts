@@ -3,6 +3,7 @@ import type { BotProfile } from '../bots/types';
 import type { Rules } from '../sim/world';
 import type { CarStats, Goal } from './match';
 import type { Clip } from './recorder';
+import type { NetLink } from './session';
 import type { Settings } from './settings';
 import type { ArenaId, CarInfo, CarLook, ModeId, Team } from './types';
 
@@ -49,7 +50,7 @@ export interface HudApi { show(on: boolean): void; update(s: HudState): void; ev
 
 export interface GameApi {
   settings: Settings; applySettings(): void;                                  // call after changing settings: saves and applies at once
-  play(r: MatchRequest): Promise<MatchOutcome>;                              // hides menus, resolves after the final whistle celebration or when the player leaves
+  play(r: MatchRequest, net?: NetLink | null): Promise<MatchOutcome>;                              // hides menus, resolves after the final whistle celebration or when the player leaves
   pause(on: boolean): void; restart(): void; leave(): void;                  // used by the pause menu
   onPause: (() => void) | null;                                              // game asks the UI to open the pause menu
   watchClip(c: Clip): Promise<void>;                                         // replay viewer with its own controls
