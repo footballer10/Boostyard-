@@ -38,8 +38,9 @@ export class Lobby {
     await new Promise<void>((ok, no) => { const t = setTimeout(() => no(new Error('The other side did not answer. Try again.')), 8000), old = l.onChange; l.onChange = () => { old?.(); if (l.state !== 'connecting') { clearTimeout(t); l.onChange = null; ok(); } }; l.onClosed = (w) => { clearTimeout(t); no(new Error(w)); }; });
     l.onClosed = null; return l;
   }
-  private async open() { const { DualTransport } = await import('./transport/transport-dual'); this.t = new DualTransport(); try { await this.t.open(); } catch { throw new Error('Can\'t reach the online service right now. Everything else still works.'); } this.timer = setInterval(() => this.watch(), 1000) as unknown as number; addEventListener('pagehide', this.bye); }
-  private bye = () => { if (this.isHost) this.all({ k: 'bye' }); else this.up?.send({ k: 'leave' }); };
+  private async open() { addEventListener('pagehide', this.bye); /* before the transport's own listener, so the goodbye still gets out */ /* ?net=local joins tabs of one browser without internet, for testing */ this.t = new URLSearchParams(location.search).get('net') === 'local' ? new (await import('./transport/transport-local')).LocalTransport() : new (await import('./transport/transport-dual')).DualTransport(); try { await this.t.open(); } catch { throw new Error('Can\'t reach the online service right now. Everything else still works.'); } this.timer = setInterval(() => this.watch(), 1000) as unknown as number; }
+  private leaving = false; private saidBye = false;
+  private bye = () => { this.leaving = true; if (this.isHost) { this.t.onconnection = null; this.all({ k: 'bye' }); } else this.up?.send({ k: 'leave' }); };
   private member(id: string, m: Me, team: Team, host = false): Member { return { id, name: text(m.name, 16) || 'Player', look: m.look, title: m.title && text(m.title, 30), team, ready: host, online: true, host, ping: 0, via: '' }; }
   private becomeHost() { this.isHost = true; this.t.onconnection = (c) => this.accept(c); }
   private changed() { this.onChange?.(); if (this.isHost) this.all({ k: 'lobby', members: this.members, settings: this.settings, state: this.state === 'match' ? 'match' : 'lobby' }); }
@@ -70,6 +71,7 @@ export class Lobby {
   }
   private wire(c: Conn): Wire { return { relay: c.via === 'relay', send: (o) => c.send(o), raw: (b) => c.sendRaw(b.buffer as ArrayBuffer) }; }
   private drop(id: string, left: boolean) {
+    if (this.leaving) return;
     this.conns.get(id)?.close(); this.conns.delete(id); const q = this.members.find((m) => m.id === id); if (!q) return;
     const g = this.net?.guests.get(id); if (g) { g.wire = null; this.net!.setBot(g.slot, true); }
     q.online = false; this.lost.set(id, performance.now()); this.say(left ? `${q.name} left` : `${q.name} lost connection${this.net ? ', a bot takes over' : ''}`);
@@ -92,7 +94,7 @@ export class Lobby {
   }
   private fromHost(m: Msg) {
     if (m.k === 'lobby') { this.members = m.members; this.settings = m.settings; if (this.state !== 'match') this.state = 'lobby'; this.onChange?.(); }
-    else if (m.k === 'chat') this.line(m.l, false); else if (m.k === 'no') this.end(m.why); else if (m.k === 'bye') void this.recover();
+    else if (m.k === 'chat') this.line(m.l, false); else if (m.k === 'no') this.end(m.why); else if (m.k === 'bye') { this.saidBye = true; void this.recover(); }
     else if (m.k === 'start') { const r = m.req as MatchRequest; r.slots.forEach((s, i) => (s.info.me = i === m.slot)); this.req = r; this.net = new NetPlay(false, m.slot, r.slots.map((s) => s.info)); this.net.hostWire = this.wire(this.up!); this.state = 'match'; this.onStart?.(r, this.net); this.onChange?.(); }
     else this.net?.fromHost(m as never);
   }
@@ -102,12 +104,13 @@ export class Lobby {
   }
   // The host is gone. The next player in the list takes over the code and the match; everyone else connects to them.
   private async recover() {
-    if (this.recovering || this.isHost || this.state === 'closed') return; this.recovering = true; const was = this.state; this.state = 'reconnecting'; this.onChange?.();
+    if (this.recovering || this.isHost || this.state === 'closed') return; this.recovering = true; this.leaving = false; const was = this.state; this.state = 'reconnecting'; this.onChange?.();
     const dead = this.up; this.up = null; if (dead) { dead.onclose = null; dead.close(); }
-    const oldHost = this.members.find((m) => m.host), heirs = this.members.filter((m) => !m.host && m.online), rank = Math.max(0, heirs.findIndex((m) => m.id === this.id));
+    const oldHost = this.members.find((m) => m.host), heirs = this.members.filter((m) => !m.host) /* same order for everyone, online or not */, rank = Math.max(0, heirs.findIndex((m) => m.id === this.id));
     try {
+      await sleep(500);
       // a short hiccup: the same host may still be there
-      for (let i = 0; i < 2 + rank * 3; i++) { try { await this.dial(3500); this.state = was; this.recovering = false; this.onChange?.(); return; } catch { await sleep(400); } }
+      for (let i = 0; i < (this.saidBye ? 0 : 2) + rank * 3; i++) { try { await this.dial(3500); this.state = was; this.recovering = false; this.onChange?.(); return; } catch { await sleep(400); } }
       for (let i = 0; i < 12; i++) {
         try { await this.t.claim('room:' + this.code); break; } catch (e) { try { await this.dial(3000); this.state = was; this.recovering = false; this.onChange?.(); return; } catch { if (i === 11) throw e; await sleep(1500); } }
       }
@@ -118,7 +121,7 @@ export class Lobby {
       }
       this.state = was; this.say(`${this.me?.name} is hosting now`); this.changed();
     } catch { this.end('The connection was lost.'); }
-    this.recovering = false;
+    this.recovering = false; this.saidBye = false;
   }
   onPromote: ((n: NetPlay) => void) | null = null;
   private end(why: string) { if (this.state === 'closed') return; this.state = 'closed'; this.shut(); this.onClosed?.(why); this.onChange?.(); }
