@@ -19,12 +19,12 @@ export interface Theme {
 export const THEMES: Record<ArenaId, Theme> = {
   sunset: {
     id: 'sunset', name: 'Harbour Heights', blurb: 'Golden hour on the rooftops above the bay.',
-    floorStyle: 0, floorA: '#1f6b3c', floorB: '#2b8547', line: '#fff3dc', gloss: 0.34, rough: 1,
+    floorStyle: 0, floorA: '#1f7a40', floorB: '#37a352', line: '#fff3dc', gloss: 0.2, rough: 1,
     wall: '#1c2140', wallHi: '#39406e', frame: '#ffd9b0', glass: '#ffc9a0', glassLine: 0.5, strip: '#ffe2b8',
     sunAz: 24, sunEl: 7, sunColor: '#ffb35a', sunPower: 1,
     keyAz: 40, keyEl: 52, key: '#ffd2a0', keyPower: 2.5, sky: '#8f8fe0', ground: '#7a4a5a', ambient: 0.85,
     haze: '#e58a8c', hazeSun: '#ffb765', hazeDist: 620,
-    roof: 'sail', roofTop: '#fff0e0', roofUnder: '#c98a86', steel: '#4a4f7c', seatsA: '#2b3a78', seatsB: '#39519c', concrete: '#6c6390',
+    roof: 'sail', roofTop: '#fff0e0', roofUnder: '#f0a890', steel: '#4a4f7c', seatsA: '#2b3a78', seatsB: '#39519c', concrete: '#6c6390',
     crowd: ['#ffffff', '#ffd166', '#f2f2f2', '#ff8fa3', '#7bdff2', '#cdb4ff'], beam: '#ffe0b0', beamPower: 0.5, envPower: 1,
     grade: { exposure: 1, contrast: 1.06, saturation: 1.1, lift: [0.004, 0, 0.012], gain: [1.03, 1, 0.98], bloom: 0.55, vignette: 0.26 },
   },

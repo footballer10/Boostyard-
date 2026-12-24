@@ -90,11 +90,10 @@ void main(){
 #if STYLE==0
   float b=p.y/(uDim.y/9.), tri=abs(fract(b*.5+.25)-.5)*2.; float mow=smoothstep(.5-.02-fwidth(b),.5+.02+fwidth(b),tri);
   float bx=p.x/(uDim.x/7.), trx=abs(fract(bx*.5)-.5)*2.; float mx=smoothstep(.5-.02-fwidth(bx),.5+.02+fwidth(bx),trx);
-  c=mix(uA,uB,mow*.7+mx*.3);
+  c=mix(uA,uB,mow*.72+mx*.28);
   float near=exp(-dist*.05);
-  c*=.80+.40*mix(.5,nf.r,.75)+(ng.r-.5)*.75*near; c*=.88+.26*nz.g;
-  c+=vec3(.05,.045,.0)*(nf.g-.4)*.5;
-  N=normalize(vec3((nf.r-.5)*.35,1.,(ng.r-.5)*.35));
+  c*=1.+(nf.r-.5)*.34+(ng.r-.5)*.62*near; c*=.94+.12*nz.g;
+  N=normalize(vec3((nf.r-.5)*.22,1.,(ng.r-.5)*.22));
   c*=1.+.10*(1.-smoothstep(0.,.05,hexLine(p,3.2))) * near;
 #elif STYLE==1
   vec2 g=abs(fract(p/3.2)-.5)*3.2; float seam=max(ln(1.6-g.x,.035),ln(1.6-g.y,.035));
@@ -122,7 +121,9 @@ void main(){
   em+=uStrip*ln(hx,.05)*.16*smoothstep(.55,.75,nz.g); c*=1.+.10*n2x(p); 
 #endif
   // team colour builds up towards each goal
-  float halfz=smoothstep(.12,1.,zf); c=mix(c,tm*dot(c,vec3(.6))*2.1+tm*.02,halfz*.42);
+  vec2 e=vec2(p.x,a.y-uDim.y)/sc; float b1=sbox(e,vec2(13.2,9.)), b2=sbox(e,vec2(21.5,18.5)); bool gl=uGoal.x>0.;
+  float lum=dot(c,vec3(.3,.6,.1)); float zone=gl?max((1.-st(0.,b2))*.34,(1.-st(0.,b1))*.60):0.; if(inGoal) zone=.75; float paint=max(zone,smoothstep(.15,.9,zf)*.16);
+  c=mix(c,(tm*.30+vec3(.012))*(.55+lum*4.5),paint);
   // light falling from the rigs
   float pool=.86+.20*cos(p.x/sc.x*.12)*cos((a.y/sc.y-24.)*.105)+.12*exp(-dot(p,p)*.004);
   float sh=getShadowMask();
@@ -138,8 +139,7 @@ void main(){
   #define MK(d,hw) dl=(d); L=max(L,ln(dl,hw)); G=max(G,exp(-abs(dl)*2.6));
   float half1=1.; MK(r-10.4,.13)
   if(r>10.4){ MK(p.y,.12) }
-  vec2 e=vec2(p.x,a.y-uDim.y)/vec2(sc.x,sc.y);
-  if(uGoal.x>0.&&!inGoal){ MK(sbox(e,vec2(13.2,9.)),.11) float b2=sbox(e,vec2(21.5,18.5)); MK(b2,.11) if(b2>0.){ MK(length(e-vec2(0.,-13.6))-9.2,.11) } }
+    if(uGoal.x>0.&&!inGoal){ MK(b1,.11) MK(b2,.11) if(b2>0.){ MK(length(e-vec2(0.,-13.6))-9.2,.11) } }
   L*=step(uGoal.w+.3,w)*(inGoal?0.:1.); G*=smoothstep(uGoal.w,uGoal.w+.6,w)*(inGoal?0.:1.);
   { dl=w-uGoal.w-.55; float pl=ln(dl,.13)*(inGoal?0.:1.); L=max(L,pl); G=max(G,exp(-abs(dl)*2.6)*(inGoal?0.:1.)); }
   if(uGoal.x>0.&&a.x<uGoal.x){ dl=a.y-uDim.y; L=max(L,ln(dl,.16)); G=max(G,exp(-abs(dl)*2.)); }
@@ -166,7 +166,7 @@ void main(){
   vec3 tm=team(vW.z); float zf=abs(vW.z)/uDim.y; float tint=smoothstep(.06,.4,zf);
   float cell=s/uRib, fc=abs(fract(cell)-.5)*uRib; float top=vA.w-y;
   vec3 c=mix(uWall,uWallHi,smoothstep(0.,1.,f)*.45);
-  c=mix(c,tm*.42,tint*.42*(1.-.45*f));
+  c=mix(c,tm*.34,tint*.34*(1.-.5*f));
   // sweeping blades of colour that climb the ramp towards the goals
   float dirz=sign(vW.z)*sign(vN.x*vW.z+1e-5); float sw=(s*(vN.x>0.?1.:-1.)*sign(1.)+0.)/uRib; float k=fract(cell*2.+u*.16*(vN.x>0.?1.:-1.)); float blade=smoothstep(.0,.0+fwidth(cell)*3.+.01,k)*(1.-st(.42,k));
   c*=1.+.55*blade*(1.-f*.5);
@@ -192,7 +192,7 @@ void main(){
   vec2 g=vW.xz/uRib; vec2 q=(abs(fract(g)-.5)); line=max(ln((.5-q.x)*uRib,.05),ln((.5-q.y)*uRib,.05))*.7;
 #else
   float cell=s/uRib, fc=(.5-abs(fract(cell)-.5))*uRib; line=ln(fc,.06);
-  line=max(line,ln(y-9.4,.05)); line=max(line,ln(y-14.2,.05)*.8); line=max(line,ln(uDim.z-y-.06,.10));
+  line=max(line,ln(y-9.4,.05)); line=max(line,ln(y-14.2,.05)*.8); 
   glow=exp(-fc*1.6)*.05*(1.-smoothstep(4.,16.,y))+exp(-(y-vA.w)*.5)*.05;
 #endif
   float fr=pow(1.-ndv,3.);
@@ -262,7 +262,7 @@ export function buildShell(shape: import('../../sim/arena.ts').ArenaShape, t: Th
   }
   // walls
   const solid = new Geo(), glass = new Geo(), ceil = new Geo();
-  const RS = 7, arc = (d.rf * Math.PI) / 2, cAt = d.h - d.rc;
+  const RS = 10, arc = (d.rf * Math.PI) / 2, cAt = d.h - d.rc;
   const put = (g: Geo, p: { x: number; z: number; nx: number; nz: number; s: number }, w: number, y: number, nh: number, ny: number, u: number, f: number, gl: number) => {
     g.kind = [p.s, u, f, gl]; return g.v([p.x + p.nx * w, y, p.z + p.nz * w], [p.nx * nh, ny, p.nz * nh]);
   };
