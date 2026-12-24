@@ -58,7 +58,7 @@ export class Session {
     this.cam = new ChaseCam(d.view.camera, d.settings.camera, w.arena);
     this.objectivesDone = (req.objectives || []).map(() => false);
     this.hud = { phase: 'intro', score: [0, 0], clock: '', overtime: false, lastTen: false, timed: this.match.timed, boost: 0, boosting: false, unlimited: this.match.rules.unlimitedBoost, speed: 0, supersonic: false, canFlip: true, inAir: false, ballCam: true, me: this.me,
-      cars: cars.map((c) => ({ name: c.name, team: c.team, boost: 0, demoed: false, me: c.me, bot: c.bot, respawn: 0, sx: 0, sy: 0, onScreen: false, dist: 0 })), ball: { onScreen: true, angle: 0, dist: 0, height: 0 }, fps: 60, ping: 0, showScores: false, skipHold: 0,
+      cars: cars.map((c) => ({ name: c.name, team: c.team, boost: 0, demoed: false, me: c.me, bot: c.bot, respawn: 0, sx: 0, sy: 0, onScreen: false, dist: 0 })), ball: { sx: 0.5, sy: 0.5, onScreen: true, angle: 0, dist: 0, height: 0 }, fps: 60, ping: 0, showScores: false, skipHold: 0,
       stats: this.match.stats, objectives: (req.objectives || []).map((o) => ({ text: o.text, done: false, failed: false, progress: '' })), hint: '' };
   }
   async start() {
@@ -151,6 +151,7 @@ export class Session {
     if (e.type === 'demo') this.d.hud.event({ type: 'feed', text: `${this.name(e.car)} demolished ${this.name(e.other)}`, team: this.info(e.car)?.team ?? -1 });
     if (e.type === 'goal') {
       const scorer = this.info(w.ball.lastCar);
+      if (!this.match.cfg.freeplay) v.stage.setScore(this.match.score[0], this.match.score[1], this.clockText());
       v.goal(scorer && scorer.team === e.team ? scorer.look.explosion : 'classic', e.team, e.x, e.y, e.z);
       this.d.audio.goal(e.team, this.myTeam() === e.team, scorer?.look.explosion || 'classic');
       const d = this.me >= 0 ? Math.hypot(w.cars[this.me].px - e.x, w.cars[this.me].py - e.y) : 4000; this.cam.shake(Math.max(0.25, 1 - d / 6000));
@@ -197,8 +198,8 @@ export class Session {
   private liveCamera(dt: number) {
     const f = this.frame, m = this.match;
     if (this.overT >= 0) { // winners' shot
-      const a = this.overT * 0.35, b = m.goals.length ? (m.goals[m.goals.length - 1].team === 0 ? 1 : -1) : 1;
-      const i = this.outcome ? this.outcome.mvp : 0, c = f.cars[i]; this.cam.look(c.x + Math.cos(a + b) * 420, c.y + Math.sin(a + b) * 420, c.z + 130, c.x, c.y, c.z + 30, 70, dt); return;
+      const a = this.overT * 0.3;
+      const i = this.outcome ? this.outcome.mvp : 0, c = f.cars[i]; const h = Math.atan2(c.y, c.x) + 0.5 + a, A = m.world.arena; let x = c.x + Math.cos(h) * 420, y = c.y + Math.sin(h) * 420, z = c.z + 120; for (let k = 0; k < 3; k++) { const d = A.dist(x, y, z); if (d < 60) { x += A.nx * (60 - d); y += A.ny * (60 - d); z += A.nz * (60 - d); } } this.cam.look(x, y, z, c.x, c.y, c.z + 45, 70, dt); return;
     }
     let i = this.me; if (i < 0) i = this.watchIdx % f.cars.length;
     this.cam.lookBack = this.me >= 0 && this.d.keys.down('lookBack');
@@ -267,7 +268,7 @@ export class Session {
       const q = f.cars[k], o = h.cars[k]; v.project(q.x, q.y, q.z + 95, this.p); o.boost = q.boost; o.demoed = q.demoed; o.respawn = w.cars[k].respawnT; o.sx = this.p.x; o.sy = this.p.y;
       o.onScreen = !this.p.behind && !q.demoed && this.p.x > 0 && this.p.x < 1 && this.p.y > 0 && this.p.y < 1; o.dist = Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z); o.ping = this.net?.pings[k];
     }
-    const b = f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
+    const b = f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
     h.ball.angle = Math.atan2((this.p.x - 0.5) * (this.p.behind ? -1 : 1), (0.5 - this.p.y) * (this.p.behind ? -1 : 1)); h.ball.dist = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z); h.ball.height = b.z;
     h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = 0; h.hint = this.script?.hint || ''; h.drill = this.script?.hud;
     this.hudT += dt;

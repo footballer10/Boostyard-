@@ -32,7 +32,7 @@ export interface HudState {
   boost: number; boosting: boolean; unlimited: boolean; speed: number; supersonic: boolean; canFlip: boolean; inAir: boolean; ballCam: boolean;
   me: number;                               // index of my car, -1 when watching
   cars: { name: string; team: Team; boost: number; demoed: boolean; me: boolean; bot: boolean; respawn: number; ping?: number; sx: number; sy: number; onScreen: boolean; dist: number }[]; // sx, sy = name tag position 0..1
-  ball: { onScreen: boolean; angle: number; dist: number; height: number };   // angle for the off-screen arrow, radians clockwise from up
+  ball: { sx: number; sy: number; onScreen: boolean; angle: number; dist: number; height: number };   // angle for the off-screen arrow, radians clockwise from up
   fps: number; ping: number; showScores: boolean; skipHold: number /* 0..1 while holding to skip a replay */;
   objectives: { text: string; done: boolean; failed: boolean; progress: string }[];
   item?: { id: string; name: string; ready: boolean; wait: number; active: number };   // power-up mode: held item, seconds until the next one, seconds left of a running one

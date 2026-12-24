@@ -115,7 +115,7 @@ export class GameAudio {
     // buses -> master -> gentle glue compressor -> fast limiter -> soft clip, so nothing can ever crackle
     const master = (G.master = gain()), glue = c.createDynamicsCompressor(), lim = c.createDynamicsCompressor(), trim = gain(), clip = c.createWaveShaper();
     glue.threshold.value = -16; glue.knee.value = 12; glue.ratio.value = 3; glue.attack.value = 0.006; glue.release.value = 0.2;
-    lim.threshold.value = -4; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09; trim.gain.value = 0.62;
+    lim.threshold.value = -4; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09; trim.gain.value = 0.85;
     const curve = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.2 * Math.tanh((a - 0.75) / 0.2)); } clip.curve = curve;
     master.connect(glue).connect(trim).connect(lim).connect(clip).connect(c.destination);
     const world = (G.world = gain()); this.slow = c.createBiquadFilter(); this.slow.type = 'lowpass'; this.slow.Q.value = 0.4; this.slow.frequency.value = 20000; world.connect(this.slow).connect(master);

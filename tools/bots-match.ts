@@ -8,10 +8,10 @@ export interface MatchResult { score: [number, number]; cars: CarStats[]; second
 const blank = (): CarStats => ({ touches: 0, goals: 0, saves: 0, own: 0, shots: 0, speed: 0, boost: 0, stuck: 0, roof: 0, air: 0, aerials: 0, demos: 0, bumps: 0, pads: 0, think: 0 });
 
 // Plays one match without drawing it. teams[0] is blue.
-export function playMatch(teams: [BotProfile[], BotProfile[]], opt: { minutes?: number; seed?: number; rules?: Partial<Rules>; watch?: (w: World, bots: Bot[], ev: World['events']) => void } = {}): MatchResult {
+export function playMatch(teams: [BotProfile[], BotProfile[]], opt: { minutes?: number; seed?: number; rules?: Partial<Rules>; watch?: (w: World, bots: Bot[], ev: World['events']) => void; other?: typeof Bot } = {}): MatchResult {
   const w = new World({ ...defaultRules(), ...opt.rules }); w.seed((opt.seed ?? 1) * 7919 + 13);
   const bots: Bot[] = [];
-  teams.forEach((list, t) => list.forEach((p, i) => { const c = w.addCar(t as 0 | 1); bots.push(new Bot(c.id, { ...p, seed: (p.seed ?? 0) + (opt.seed ?? 1) * 31 + i })); }));
+  teams.forEach((list, t) => list.forEach((p, i) => { const c = w.addCar(t as 0 | 1); const B = t === 1 && opt.other ? opt.other : Bot; bots.push(new B(c.id, { ...p, seed: (p.seed ?? 0) + (opt.seed ?? 1) * 31 + i })); }));
   w.kickoff(); bots.forEach((b) => b.reset());
   const S = w.cars.map(blank), score: [number, number] = [0, 0], N = (opt.minutes ?? 5) * 7200;
   const mark = w.cars.map(() => ({ x: 0, y: 0, z: 0, t: 0 }));

@@ -288,8 +288,7 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
   }
   if (left > 0.6 && want < 350) want = 350;
   speedTo(Q.v, Math.min(want * 1.02, 2300), out, boostOk && turn < 0.4 && c.onGround);
-  out.slide = slide && turn > 1.5 && Q.v > 350 && run.a1 > 1.4 && !last && c.onGround && c.uz > 0.8;
-  if (out.slide) { out.throttle = 1; out.boost = false; }
+  void slide;
 }
 
 // ---- jumping into the ball ----

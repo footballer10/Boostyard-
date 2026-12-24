@@ -379,7 +379,7 @@ export class Bot {
     const ang = wrap(Math.atan2(dy, dx) - P.h), a = r.len < 1e8 ? wrap(Math.atan2(r.ly - P.y, r.lx - P.x) - P.h) : ang;
     // turn round
     if (Math.abs(ang) > 2.1 && D > 900 && k.halfFlip && c.uz > 0.95 && w.tick > this.noFlip && this.profile.weakness !== 'slowTurnaround') {
-      if (v < 250 && v > -300) { o.throttle = -1; o.steer = 0; if (v < -150) { this.move = new HalfFlip(this.gx, this.gy); this.noFlip = w.tick + 200; } return; }
+      if (v < 1050 && D > 1500) { o.throttle = -1; o.steer = 0; if (v < -240) { this.move = new HalfFlip(this.gx, this.gy); this.noFlip = w.tick + 200; } return; }
     }
     steerAngle(P, a, o, 10);
     let want = this.fast >= 1 ? 2300 : this.fast * 2300;
@@ -388,7 +388,7 @@ export class Bot {
     if (Math.abs(ang) > 1 && D < 700) want = Math.min(want, 900);
     const boost = k.boostSense > 0.3 && this.fast >= 1 && Math.abs(ang) < 0.3 && D > 1500 && c.boost > (this.why === 'boost' ? 0 : 25);
     speedTo(v, want, o, boost);
-    if (Math.abs(ang) > 1.5 && v > 500 && k.slide && c.uz > 0.8 && D > 600) { o.slide = true; o.boost = false; o.throttle = 1; o.steer = ang > 0 ? 1 : -1; }
+    if (Math.abs(ang) > 2.2 && v > 1250 && D > 600) { o.throttle = -1; o.boost = false; }          // brake into a sharp turn
     if (k.travelFlip && D > 1700 && want > 1600) this.maybeFlip(w, want, Math.atan2(dy, dx), Math.abs(ang) < 0.12);
   }
   private maybeFlip(w: World, want: number, h: number, straight: boolean) {

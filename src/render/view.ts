@@ -5,7 +5,7 @@ import type { SimEvent } from '../sim/world';
 import type { ArenaId, CarInfo, Frame, Quality, Team } from '../game/types';
 import { Stage } from './arena/stage';
 import { BallModel } from './cars/ball';
-import { CarModel } from './cars/car';
+import { CarModel, preloadBodies } from './cars/car';
 import { Effects } from './fx/fx';
 import { Post } from './post';
 import { toV } from './space';
@@ -36,7 +36,7 @@ export class View {
   async setup(arena: ArenaId, infos: CarInfo[], shape: ArenaShape = SOCCAR, pads: { x: number; y: number; big: boolean }[] = [], ballRadius = 91.25, kind: 'ball' | 'puck' | 'hoop' = 'ball') {
     const key = arena + JSON.stringify(shape) + pads.length;
     if (key !== this.shapeKey) { await this.stage.load(arena, shape, pads); this.shapeKey = key; this.arenaId = arena; }
-    this.setCars(infos);
+    await preloadBodies(infos.map((i) => i.look.body)); this.setCars(infos);
     this.ball.setKind(kind); this.ball.setRadius(ballRadius); this.ball.setEnv(this.stage.env); this.ball.setTeamGlow(-1, 0);
   }
   setCars(infos: CarInfo[]) {
@@ -74,7 +74,7 @@ export class View {
     this.time += dt;
     for (let i = 0; i < this.cars.length; i++) this.cars[i].update(f.cars[i], dt, this.time);
     this.ball.mesh.visible = f.ball.visible; this.ball.update(f.ball, dt);
-    this.stage.sun && (this.stage as unknown as { focus?: (x: number, y: number, z: number) => void }).focus?.(f.ball.x * 0.3, f.ball.y * 0.3, 0);
+    const me = this.infos.findIndex((c) => c.me), q = me >= 0 ? f.cars[me] : f.ball; this.stage.focus(q.x, q.y, q.z);
     this.camera.updateMatrixWorld(); this.scene.updateMatrixWorld();
     this.stage.update(f, dt, this.camera); this.fx.update(f, dt, this.camera, this.nozzles);
     this.renderer.info.reset(); const t = performance.now(); this.post.render(dt); this.drawMs = performance.now() - t;
