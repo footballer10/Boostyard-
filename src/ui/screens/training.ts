@@ -58,3 +58,5 @@ export const drilldone: ScreenFactory = (ui, a: Done): Screen => {
     h('div.btns', { 'data-group': '' }, next && btn(drill ? `Next: ${n.name}` : 'Next lesson', () => go(n.id), { kind: 'primary', icon: 'right', first: true }), !drill && !n && btn('Quick match', () => { ui.home(); ui.go('quick'); }, { kind: 'primary', icon: 'play', first: true }), btn('Try again', () => go(a.id), { icon: 'refresh', kind: next || !drill ? 'plain' : 'primary', first: !next && drill }), btn('All training', () => ui.back(), { icon: 'target' })))), ui.foot());
   return { el, shown: () => { if (drill ? m : true) ui.sound('medal'); if (a.fresh) ui.toast('New best medal', { kind: 'reward', icon: 'medal' }); } };
 };
+// A drill as part of the career: gives back only the medal.
+export async function medalFor(ui: UI, id: string): Promise<0 | 1 | 2 | 3> { const d = DRILLS.find((x) => x.id === id)!, o = await run(ui, req({ kind: 'drill', drill: id, title: d.name })); if (!o?.drill) return 0; profile.medal(id, o.drill.medal, o.drill.score); return o.drill.medal; }

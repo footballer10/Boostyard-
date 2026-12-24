@@ -1,5 +1,5 @@
 import type { MatchOutcome, MatchRequest } from '../../game/api';
-import type { ResultReport } from '../../career/types';
+import type { QuickInfo, ResultReport } from '../../career/index';
 import { btn, chip, coins } from '../controls';
 import { countUp, h, mmss, put, wait } from '../dom';
 import { kmh, tagName } from '../hud';
@@ -9,7 +9,7 @@ import type { Screen, ScreenFactory } from '../ui';
 
 export interface ResultsArg {
   request: MatchRequest; outcome: MatchOutcome; report?: ResultReport | null; reward?: { level: number; k: number }; // progress before the match
-  next?: () => void; again?: (() => void) | null; nextLabel?: string;
+  info?: QuickInfo; next?: () => void; again?: (() => void) | null; nextLabel?: string;
 }
 export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
   const { request: r, outcome: o, report } = a, names = r.teamNames || ['Blue', 'Orange'], watching = !o.slots.some((s) => s.info.me);
@@ -26,7 +26,7 @@ export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
   const clips = ui.game.highlights(), full = ui.game.lastRecording();
   const watch = async () => { ui.go('replays', { clips, from: 'results' }); };
   const cont = () => { if (a.next) a.next(); else if (r.kind === 'quick' || r.kind === 'watch') ui.go('quick', undefined, { replace: true }); else ui.home(); };
-  const again = a.again === null ? null : a.again || (() => void ui.playThen({ ...r }, { next: a.next }));
+  const again = a.again === null ? null : a.again || (() => void ui.playThen({ ...r }, { info: a.info }));
   const el = h('div.page.rs', { class: won ? 'won' : watching ? '' : 'lost' }, h('header.rs-h', null, h('div', null, h('span.kick', null, r.title || (o.overtime ? 'After overtime' : 'Full time')), h('h1', null, drill ? medals[drill.medal] : report?.headline || head)),
     drill ? h('div.rs-s', null, h('b.num', null, drill.score), drill.best && chip('New best', 'sun', 'star')) : h('div.rs-s', null, h('span.t0', null, names[0]), h('b.t0', null, o.score[0]), h('b.t1', null, o.score[1]), h('span.t1', null, names[1]))),
     h('div.main.rs-m', null, h('div.rs-l.scroll', null, !drill && [table(o.myTeam), table((1 - o.myTeam) as 0 | 1)], teamGoals.length > 0 && h('div.rs-gl', null, teamGoals)),

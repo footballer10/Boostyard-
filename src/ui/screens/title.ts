@@ -22,7 +22,7 @@ export const welcome: ScreenFactory = (ui): Screen => {
   const body = h('div.wl-b'), dots = h('div.wl-d'), el = h('div.page.welcome', null, h('header.top', null, logo()), h('div.main', null, dots, body), ui.foot(undefined, 'Back'));
   const steps = ['Your name', 'Your keys', 'Keyboard check', 'Your start'];
   const next = () => { step++; draw(); }, sound = () => ui.sound('select');
-  const finish = (tutorial: boolean) => { profile.ui.onboarded = true; profile.commit(); ui.game.applySettings(); ui.home(); if (tutorial) void startLesson(ui, 'driving'); };
+  const finish = (tutorial: boolean) => { profile.ui.onboarded = true; profile.begin((['new', 'some', 'good'] as const)[lv]); profile.commit(); ui.game.applySettings(); ui.home(); if (tutorial) void startLesson(ui, 'driving'); };
   const draw = () => {
     test?.stop(); test = null;
     put(dots, steps.map((n, i) => h('span', { class: i === step ? 'on' : i < step ? 'done' : '' }, h('b', null, i < step ? icon('check') : i + 1), n)));

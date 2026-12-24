@@ -10,6 +10,8 @@ import { drawKeyboard } from '../keyboard';
 import { onNudge } from '../nav';
 import { profile } from '../profile';
 import type { Screen, ScreenFactory } from '../ui';
+import { setDifficulty } from '../../career/index';
+import { LEVEL_TEXT, levelName } from './common';
 import { legend } from './title';
 
 const PARTS: [string, Action[]][] = [['Driving', ['throttle', 'reverse', 'left', 'right', 'jump', 'boost', 'slide']], ['In the air', ['rollLeft', 'rollRight']], ['Camera', ['ballCam', 'lookBack']], ['Quick calls', ['call1', 'call2', 'call3', 'call4']], ['Other', ['item', 'scores', 'reset', 'pause']]];
@@ -82,7 +84,7 @@ export const settings: ScreenFactory = (ui, arg?: { tab?: string }): Screen => {
       const v = s.volume, sl = (k: keyof typeof v, t: string, x: string) => slider(t, 0, 1, 0.05, v[k], (n) => { v[k] = n; apply(); ui.sound('move'); }, (n) => (n === 0 ? 'Off' : pct(n)), x);
       put(body, h('div.st-l.scroll', { 'data-group': '' }, sl('master', 'Everything', 'All sounds together.'), sl('effects', 'Hits and effects', 'Ball hits, boost, explosions.'), sl('engine', 'Engines', 'Your engine and the others.'), sl('crowd', 'Crowd', 'Cheers, gasps and chants.'), sl('music', 'Music', 'Menus, replays and kickoffs.'), sl('ui', 'Menu sounds', 'Clicks and ticks like the one you just heard.')));
     } else if (id === 'match') {
-      const u = s.hud; put(body, h('div.st-l.scroll', { 'data-group': '' }, slider('Size of the numbers', 0.8, 1.3, 0.05, u.scale, (v) => { u.scale = v; apply(); }, pct, 'Makes the scoreboard, boost gauge and messages bigger or smaller.'),
+      const u = s.hud; put(body, h('div.st-l.scroll', { 'data-group': '' }, stepper('Bot strength', [{ v: 0, t: 'Follow my skill', note: 'Wins make opponents stronger, losses make them kinder. Used in the career, in cups and when a match says "Match my skill".' }, ...Array.from({ length: 10 }, (_, k) => ({ v: k + 1, t: `Always ${k + 1}  ${levelName(k + 1)}`, note: LEVEL_TEXT[k] }))], profile.save.fixedLevel, (v) => { setDifficulty(profile.save, v); profile.commit(); }), slider('Size of the numbers', 0.8, 1.3, 0.05, u.scale, (v) => { u.scale = v; apply(); }, pct, 'Makes the scoreboard, boost gauge and messages bigger or smaller.'),
         toggle('Names above cars', u.names, (v) => { u.names = v; apply(); }, 'Team mates also show how much boost they have.'), toggle('Arrow to the ball', u.ballArrow, (v) => { u.ballArrow = v; apply(); }, 'Points to the ball when you cannot see it.'),
         toggle('Tips', u.hints, (v) => { u.hints = v; apply(); }, 'Short tips during matches.'), toggle('Goal replays', u.replays, (v) => { u.replays = v; apply(); }, 'Shows each goal again. Hold jump to skip one.')));
     } else {

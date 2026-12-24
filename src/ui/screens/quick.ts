@@ -2,7 +2,8 @@ import type { MatchRequest, PlayerSlot } from '../../game/api';
 import type { ArenaId, ModeId, Team } from '../../game/types';
 import { STYLES, STYLE_NAMES } from '../../bots/types';
 import type { Style } from '../../bots/types';
-import { getTwist, TWISTS } from '../../career/twists';
+import { baseLevel, getTwist, TWISTS } from '../../career/index';
+import type { QuickInfo } from '../../career/index';
 import { btn, stepper } from '../controls';
 import { h, put } from '../dom';
 import { icon } from '../icons';
@@ -18,7 +19,7 @@ export function loadQuick(): Quick {
   const o = shuffled(CAST.map((_, i) => i)), d: Quick = { mode: 'soccar', size: 2, team: 0, arena: 'any', minutes: 5, twist: '', level: 0, watch: false, seats: [[seat(o[0]), seat(o[1]), seat(o[2])], [seat(o[3]), seat(o[4]), seat(o[5])]] };
   const got = profile.ui.quick as Partial<Quick>; const q = { ...d, ...got }; if (!Array.isArray(q.seats) || q.seats.length !== 2 || q.seats.some((s) => s.length !== 3 || s.some((x) => x && !CAST[x.cast]))) q.seats = d.seats; return q;
 }
-export function myLevel(): number { const s = profile.save as { rating?: number }; return Math.max(1, Math.min(10, Math.round(s.rating ? (s.rating - 100) / 200 + 1 : 2))); }
+export const myLevel = () => baseLevel(profile.save);
 export function quickRequest(q: Quick): MatchRequest {
   const tw = getTwist(q.twist), slots: PlayerSlot[] = [], lvl = q.level || myLevel(); let id = 0;
   for (const t of [0, 1] as Team[]) for (let i = 0; i < q.size; i++) {
@@ -27,6 +28,7 @@ export function quickRequest(q: Quick): MatchRequest {
   }
   return { arena: q.arena === 'any' ? ARENAS[Math.floor(Math.random() * ARENAS.length)].id : q.arena, mode: q.mode, minutes: tw?.minutes && q.minutes ? tw.minutes : q.minutes || 60, goalLimit: q.minutes === 0 ? 5 : tw?.goalLimit, slots, rules: tw?.rules, startScore: tw?.startScore ? (q.team ? [tw.startScore[1], tw.startScore[0]] : tw.startScore) : undefined, title: tw ? tw.name : undefined, kind: q.watch ? 'watch' : 'quick', music: true };
 }
+export const quickInfo = (q: Quick): QuickInfo => ({ size: q.size, level: q.level || myLevel(), twist: q.twist || undefined, mode: q.mode });
 export const quickText = () => { const q = loadQuick(); return `${q.size} against ${q.size}, ${MODES.find((m) => m.id === q.mode)?.name.toLowerCase()}, ${q.arena === 'any' ? 'any arena' : ARENAS.find((a) => a.id === q.arena)?.name}`; };
 export const quick: ScreenFactory = (ui: UI): Screen => {
   const q = loadQuick(), save = () => { profile.ui.quick = q as unknown as Record<string, unknown>; profile.commit(); };
@@ -54,7 +56,7 @@ export const quick: ScreenFactory = (ui: UI): Screen => {
     if (r === 'out') { const left = q.seats[t].slice(0, q.size).filter((x, k) => x && k !== i && !(t === q.team && k === 0 && !q.watch)).length + (t === q.team && !q.watch ? 1 : 0); if (!left) ui.toast('Each side needs at least one car.', { kind: 'bad' }); else q.seats[t][i] = null; } else if (r === 'ok') q.seats[t][i] = s; else return;
     draw(); ui.keepFocus(`[data-k="s${t}${i}"]`);
   };
-  const go = () => { const r = quickRequest(q); if (![0, 1].every((t) => r.slots.some((s) => s.info.team === t))) { ui.toast('Each side needs at least one car.', { kind: 'bad' }); return; } save(); void ui.playThen(r); };
+  const go = () => { const r = quickRequest(q); if (![0, 1].every((t) => r.slots.some((s) => s.info.team === t))) { ui.toast('Each side needs at least one car.', { kind: 'bad' }); return; } save(); void ui.playThen(r, { info: quickInfo(q) }); };
   const twists = [{ v: '', t: 'None', note: 'Normal rules.' }, ...TWISTS.filter((t) => t.id !== 'mandown').map((t) => ({ v: t.id, t: t.name, note: t.text }))];
   put(arenas, h('button.ar.any', { 'data-id': 'any', onclick: () => { q.arena = 'any'; draw(); }, 'data-help': 'A different arena each time.' }, icon('dice'), h('span', null, 'Surprise me')), ARENAS.map((a) => h('button.ar', { 'data-id': a.id, onclick: () => { q.arena = a.id; draw(); }, 'data-help': a.blurb }, poster(a.id), h('span', null, a.name))));
   const opts = h('div.qk-o', { 'data-group': '' },

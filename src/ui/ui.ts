@@ -3,6 +3,8 @@ import './css/menus.css';
 import './css/hud.css';
 import './css/career.css';
 import type { GameApi, HudApi, MatchOutcome, MatchRequest } from '../game/api';
+import { applyQuickMatch, toMatchResult } from '../career/index';
+import type { QuickInfo } from '../career/index';
 import { btn } from './controls';
 import type { Tabs } from './controls';
 import { h, wait } from './dom';
@@ -191,7 +193,8 @@ export class UI {
   async playThen(r: MatchRequest, arg: Record<string, unknown> = {}) {
     let o: MatchOutcome;
     try { o = await this.play(r); } catch (e) { console.error(e); this.toast('The match could not start.', { kind: 'bad', sub: 'Please try again.' }); this.draw(true); return; }
-    this.go('results', { request: r, outcome: o, ...arg });
+    const b = profile.level(), info = arg.info as QuickInfo | undefined, report = info && r.kind !== 'watch' ? applyQuickMatch(profile.save, toMatchResult(o), info) : null; if (report) profile.commit();
+    this.home(); this.go('quick'); this.go('results', { request: r, outcome: o, report, reward: { level: b.level, k: b.k }, info, next: () => this.back(), ...arg });
   }
   get playing() { return this.request; }
   private closeDialogs() { for (const d of [...this.dialogs]) d.close(null); }
