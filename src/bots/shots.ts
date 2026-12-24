@@ -22,7 +22,7 @@ export class Shot {
   cx = 0; cy = 0; h = 0;                  // car on the flat map at the touch, and its heading
   tx = 0; ty = 0; tz = 0;                 // car position for aerials
   l = 0; speed = 0; eta = 0;              // ball right of the car's middle, speed there, seconds needed
-  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0;
+  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1;
   copy(o: Shot) { Object.assign(this, o); return this; }
 }
 
@@ -132,30 +132,41 @@ export class Planner {
     return Math.atan2(dy * k - 0.72 * py, dx * k - 0.72 * px);
   }
   // Seconds needed to arrive at the current meeting point with heading h.
-  private eta = 0; private len = 0; private speed = 0;
+  private len = 0; private speed = 0; private v1 = 0; private v2 = 0; private s1 = 0; private s2 = 0;
   private lined(h: number): number {
-    const { sh } = this.I, slow = this.slow, run = 60 + 0.1 * slow, ch = Math.cos(h), s = Math.sin(h);
-    const v2 = clamp(P.v + 500, 900, 1500);
-    route.toPose(P.x, P.y, P.h, turnRadius(slow) * 1.18, this.qx - ch * (155 + run), this.qy - s * (155 + run), h, turnRadius(v2) * 1.18);
-    if (route.len > 1e8) return 9;
-    this.len = route.len + run;
-    const turn = route.a1 * route.r1 > 200 ? route.a1 * route.r1 : 0;
-    let eta = (turn / slow) * 1.06 + sh.travel.time(this.len - turn, turn ? slow : P.v, turn > 500 ? this.boost * 0.7 : this.boost); this.speed = sh.travel.endSpeed;
-    if (route.a2 > 0.4) { const m = driveSpeed(route.r2); if (this.speed > m) { eta += route.a2 * route.r2 * (1 / m - 1 / this.speed); this.speed = m; } }
-    return Math.max(eta, this.extra);
+    const { sh } = this.I, run = 60 + 0.1 * this.slow, ch = Math.cos(h), s = Math.sin(h);
+    let best = 9; const L = this.I.last && this.I.last.s2 && this.I.last.aim === this.aiming ? this.I.last : null;
+    // at a good speed first; if that needs a big loop, slower and tighter
+    for (let k = 0; k < 2; k++) {
+      const v1 = k ? 650 : this.slow, v2 = k ? 800 : clamp(P.v + 500, 900, 1500);
+      route.toPose(P.x, P.y, P.h, turnRadius(v1) * 1.15, this.qx - ch * (155 + run), this.qy - s * (155 + run), h, turnRadius(v2) * 1.15, L ? L.s1 : 0, L ? L.s2 : 0);
+      if (route.len > 1e8) continue;
+      const len = route.len + run, turn = route.a1 * route.r1 > 200 ? route.a1 * route.r1 : 0;
+      let eta = (turn / v1) * 1.06 + sh.travel.time(len - turn, turn ? v1 : P.v, turn > 500 ? this.boost * 0.7 : this.boost), sp = sh.travel.endSpeed;
+      if (turn && P.v > v1) eta += (P.v - v1) / 5000;
+      if (route.a2 > 0.4 && sp > v2) { eta += route.a2 * route.r2 * (1 / v2 - 1 / sp) + (sp - v2) / 5000; sp = Math.min(sp, v2 + 150); }
+      eta = Math.max(eta, this.extra);
+      if (eta < best) { best = eta; this.len = len; this.speed = sp; this.v1 = v1; this.v2 = v2; this.s1 = route.s1; this.s2 = route.s2; }
+      if (route.a1 + route.a2 < 3.6) break;
+    }
+    return best;
   }
+  private aiming = -1;
   private aim(a: number, first: number, end: number, n: number) {
+    this.aiming = a === 9 ? this.I.last!.aim : a; this.aimAt(a, first, end, n); this.aiming = -1;
+  }
+  private aimAt(a: number, first: number, end: number, n: number) {
     const { path } = this.I; let i = first, tries = 0;
     for (; i < end && tries < 7; tries++) {
       if (!this.look(i)) { i += 3; continue; }
       const h = this.heading(a), eta = this.lined(h), slack = this.tg - eta, need = a === 9 ? -0.04 : 0.04;
       if (eta > 8) { i += 8; continue; }
       if (slack < need) { i = Math.max(i + 1, path.at(this.I.w.tick + (eta + this.wait + 0.05) * 120)); continue; }
-      this.rateAt(h, eta, this.len, this.speed, route.s1, route.s2);
+      this.rateAt(h, eta, this.len, this.speed, this.s1, this.s2);
       // a little later may suit a bouncing ball better
       if (n < 8 || a > 1 || this.bz < 100) return;
       const j = i;
-      for (const d of [5, 11]) { if (j + d >= end || !this.look(j + d)) continue; const h2 = this.heading(a), e2 = this.lined(h2); if (this.tg - e2 >= need) this.rateAt(h2, e2, this.len, this.speed, route.s1, route.s2); }
+      for (const d of [5, 11]) { if (j + d >= end || !this.look(j + d)) continue; const h2 = this.heading(a), e2 = this.lined(h2); if (this.tg - e2 >= need) this.rateAt(h2, e2, this.len, this.speed, this.s1, this.s2); }
       return;
     }
   }
@@ -177,7 +188,7 @@ export class Planner {
       if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
       const r = J.rate(bx, by, bz, vx, vy, vzz);
       const S = this.offer(r, this.time, eta + this.wait, this.T, h);
-      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; }
+      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = tg - eta; S.aim = s2 ? this.aiming : -1; }
     }
   }
 
@@ -221,7 +232,8 @@ export class Planner {
   private offer(r: number, t: number, eta: number, T: number, h: number): Shot | null {
     const I = this.I, J = I.judge, first = sigmoid((I.foeT - t + 0.04) / 0.11);
     let v = first * r - (1 - first) * I.loseCost - t * 0.075;
-    if (I.last && Math.abs(I.last.tick - T) <= 14 && Math.abs(wrap(I.last.h - h)) < 0.3) v += 0.08;     // stick with a plan
+    const L = I.last;     // stick with a plan
+    if (L && Math.abs(L.tick - T) <= 40 && (Math.abs(wrap(L.h - h)) < 0.3 || (L.aim >= 0 && L.aim === this.aiming))) v += 0.12;
     if (v <= this.best.value) return null;
     const S = this.t; this.t = this.best; this.best = S; this.found = true;
     S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first; S.born = I.path.born;
@@ -243,9 +255,10 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
   approach.angle = err; approach.side = off;
   let len: number, a: number;
   const vr = clamp(Q.v, 500, 2300), need = Math.hypot(dx, dy) / Math.max(0.05, left);
-  if (fwd > straight * 1.1) {
+  const last = left < 0.12 || (fwd < straight * 1.1 && fwd > -90 && Math.abs(off) < 170 && Math.abs(err) < 1);
+  if (!last) {
     const x = S.cx - ch * straight, y = S.cy - sh * straight;
-    run.toPose(Q.x, Q.y, Q.h, turnRadius(Math.min(vr, Math.max(900, need))) * 1.12, x, y, S.h, turnRadius(clamp(Math.max(vr, need), 700, 1900)) * 1.12, S.s1, S.s2);
+    run.toPose(Q.x, Q.y, Q.h, turnRadius(Math.max(500, Math.min(vr, S.v1))) * 1.12, x, y, S.h, turnRadius(S.v2) * 1.12, S.s1, S.s2);
     if (run.len > 1e8 || run.len > Math.hypot(dx, dy) * 2.2 + 600) run.toPoint(Q.x, Q.y, Q.h, turnRadius(vr) * 1.1, S.cx, S.cy);
     else run.len += straight;
     len = run.len;
@@ -265,13 +278,17 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
   // speed: arrive on time, not early
   let want = left > 0.02 ? len / left : 2300;
   approach.late = want;
+  // on a tight schedule: press on, and only fine tune at the end
+  if (S.slack < 0.16 && left > 0.45) want = Math.max(want * 1.5, 750);
   const turn = Math.abs(a);
   // too fast for the corner?
-  const tight = run.a1 > 0.25 && fwd > straight ? driveSpeed(run.r1) : 2300;
-  if (tight < Q.v - 150 && want > tight) want = Math.max(tight, 600);
+  if (!last) {
+    if (run.a1 > 0.25 && Q.v > S.v1 && want > S.v1) want = S.v1;
+    if (run.a2 > 0.3) want = Math.min(want, Math.sqrt(S.v2 * S.v2 * 1.1 + 2 * 2200 * Math.max(0, run.a1 * run.r1 + run.line - 60)));
+  }
   if (left > 0.6 && want < 350) want = 350;
   speedTo(Q.v, Math.min(want * 1.02, 2300), out, boostOk && turn < 0.4 && c.onGround);
-  out.slide = slide && turn > 1.5 && Q.v > 350 && run.a1 > 1.4 && c.onGround && c.uz > 0.8;
+  out.slide = slide && turn > 1.5 && Q.v > 350 && run.a1 > 1.4 && !last && c.onGround && c.uz > 0.8;
   if (out.slide) { out.throttle = 1; out.boost = false; }
 }
 
