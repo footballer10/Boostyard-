@@ -18,10 +18,10 @@ Order: feel first, then one arena + one car at final quality, then everything el
 
 ## NEXT STEP
 All parts exist and are on main. Remaining, in order:
-1. Bots: finish league testing (level order), then plug `src/bots/rivals.ts` into quick match names and taunts if not done.
+1. Bots are done (levels ordered except L10 = L9 in 1v1): give level 10 double taps or air dribbles; make aerial and passer styles more obvious; strong bots run out of boost.
 2. Play a full 5-minute match at every level in the browser and judge the feel; tune steering and camera with the owner's feedback.
 3. Test online over the real internet (owner, two laptops) and Safari. Performance on a real M1.
-4. Goal replay smoke looks dark in slow motion (`src/render/fx`); winners' camera; three cars are above the triangle budget (see `bake.ts` HALF).
+4. Winners camera; three cars are above the triangle budget (see `bake.ts` HALF).
 5. Play through: cup, endless, shop purchase, saving a replay clip, settings export/import, keyboard check swaps, all 13 tutorials, all 45 drills (are they winnable, are medals fair?).
 6. Owner sets up Cloudflare Pages and a D1 database bound as `DB` (leaderboards: `functions/api/scores.ts`). Share links for replays are not built.
 7. Landing page card in footballer10.github.io once the game has an address.

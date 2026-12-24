@@ -59,14 +59,14 @@ const sparks = (g: G, t: number, n: number, sp: number, c: RGB, c2: RGB, size = 
 };
 
 function classic(g: G) {
-  const { q, sl } = g, T = g.team, H = g.hot, dark: RGB = [T[0] * 0.1 + 0.02, T[1] * 0.1 + 0.02, T[2] * 0.1 + 0.03], white: RGB = [H[0] * 0.7 + 0.7, H[1] * 0.7 + 0.7, H[2] * 0.7 + 0.7];
+  const { q, sl } = g, T = g.team, H = g.hot, dark: RGB = [T[0] * 0.35 + 0.08, T[1] * 0.35 + 0.08, T[2] * 0.35 + 0.1], white: RGB = [H[0] * 0.7 + 0.7, H[1] * 0.7 + 0.7, H[2] * 0.7 + 0.7];
   flash(g, 0, 16, H, 1.3); floorGlow(g, 0, 30, T, 1.6);
   ring(g, 0.02, 36, 1.15, H, T, 1); ring(g, 0.25, 24, 1, T, T, 0.8); ring(g, 0.55, 42, 1.3, H, T, 0.7, 0.05, SH.thin);
   // an upright ring sweeps out of the goal mouth
   g.sh.def(SH.shock).at(g.x, g.y + 1, g.z + g.in_).norm(0, 0, 1).size(1, 15).col(H, 1, T, 1); g.sh.delay = 0.05; g.sh.life = 0.7; g.sh.param = 0.5; g.sh.alpha = 0.8; g.sh.emit();
   sl.def(SL.dome).at(g.x, 0.2, g.z).size(1, 19).col(H, 1, T, 1); sl.life = 1.05; sl.add = 0.7; sl.seed = rnd() * 9; sl.emit();
   // white heart, coloured fire, then dark smoke lit from within
-  bank(g, 0.1, 44, 26, 4, [T[0] * 0.6 + 0.05, T[1] * 0.6 + 0.05, T[2] * 0.6 + 0.06], dark, 2.5, 0.95);
+  bank(g, 0.1, 44, 26, 4, [T[0] * 0.6 + 0.05, T[1] * 0.6 + 0.05, T[2] * 0.6 + 0.06], dark, 1.9, 0.6);
   bank(g, 0.02, 44, 24, 3, H, T, 1.25, 0.95, 0.2);
   bank(g, 0, 20, 13, 2.6, white, H, 0.6, 1, 0.4);
   // rolling front along the pitch

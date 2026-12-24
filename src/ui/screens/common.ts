@@ -1,3 +1,4 @@
+import { RIVALS } from '../../bots/rivals';
 import type { PlayerSlot } from '../../game/api';
 import type { ArenaId, CarLook, ModeId, Team } from '../../game/types';
 import { MODES as GAME_MODES } from '../../game/modes';
@@ -37,7 +38,8 @@ export const STYLE_TEXT: Record<Style, string> = {
   aerial: 'Loves a high ball.', dribbler: 'Keeps the ball close, or on the roof.', passer: 'Looks for a team mate first.', thief: 'Takes your boost, then takes the ball.',
 };
 // Friendly faces for quick matches: always the same style for the same name.
-export const CAST: { name: string; style: Style; hi: string }[] = [
+type Face = { name: string; style: Style; hi: string; rival?: (typeof RIVALS)[number] };
+export const CAST: Face[] = [
   { name: 'Dot', style: 'balanced', hi: 'Good luck. You go first.' }, { name: 'Marlow', style: 'balanced', hi: 'Clean game, please.' }, { name: 'Juno', style: 'balanced', hi: 'I did my homework.' }, { name: 'Tarmac Tim', style: 'balanced', hi: 'Ready when you are.' },
   { name: 'Scoot', style: 'chaser', hi: 'Ball! Ball! Ball!' }, { name: 'Biscuit', style: 'chaser', hi: 'I saw it first.' }, { name: 'Zip', style: 'chaser', hi: 'Try to keep up.' },
   { name: 'Gate', style: 'keeper', hi: 'Nothing gets past me.' }, { name: 'Bolt Doris', style: 'keeper', hi: 'I live in this goal.' }, { name: 'Padlock', style: 'keeper', hi: 'Closed.' },
@@ -46,10 +48,12 @@ export const CAST: { name: string; style: Style; hi: string }[] = [
   { name: 'Velcro', style: 'dribbler', hi: 'You will not see much of the ball.' }, { name: 'Noodle', style: 'dribbler', hi: 'Watch the roof.' }, { name: 'Silk', style: 'dribbler', hi: 'Easy now.' },
   { name: 'Postie', style: 'passer', hi: 'Special delivery.' }, { name: 'Relay', style: 'passer', hi: 'I will find you.' }, { name: 'Hopper', style: 'passer', hi: 'Be in the middle.' },
   { name: 'Magpie', style: 'thief', hi: 'Were you using that boost?' }, { name: 'Siphon', style: 'thief', hi: 'Thirsty work.' }, { name: 'Pockets', style: 'thief', hi: 'Mine now.' },
+  // the named rivals bring their own car, weakness and big mouth
+  ...RIVALS.map((r) => ({ name: r.name, style: r.style, hi: r.taunts.greeting[0], rival: r })),
 ];
 export function botSlot(id: number, team: Team, c: (typeof CAST)[number], level: number, style = c.style): PlayerSlot {
-  const p: BotProfile = { level, style, seed: Math.floor(Math.random() * 1e6) };
-  return { info: { id, team, name: c.name, look: teamLook(lookFor(c.name, level > 6 ? 1 : 0)), bot: true, me: false, title: STYLE_NAMES[p.style] }, profile: p, taunts: { greeting: [c.hi] } };
+  const r = c.rival, p: BotProfile = { level: r ? Math.max(1, Math.min(10, level + r.offset)) : level, style, weakness: r?.weakness, aggression: r?.aggression, seed: Math.floor(Math.random() * 1e6) };
+  return { info: { id, team, name: c.name, look: teamLook({ ...lookFor(c.name, level > 6 ? 1 : 0), ...(r && { body: r.look.body }) }), bot: true, me: false, title: STYLE_NAMES[p.style] }, profile: p, taunts: r ? r.taunts : { greeting: [c.hi] } };
 }
 const teamLook = (l: CarLook): CarLook => ({ ...l, paint: 'team' });
 export const mySlot = (id: number, team: Team): PlayerSlot => ({ info: { id, team, name: profile.name, look: profile.look, bot: false, me: true, title: profile.titleName } });
