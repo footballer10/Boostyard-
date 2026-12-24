@@ -13,7 +13,7 @@ import { Hud } from './hud';
 import { icon } from './icons';
 import { act, DIRS, focus, focusables, move } from './nav';
 import { profile } from './profile';
-import { ready, SCREENS } from './screens/index';
+import { SCREENS } from './screens/index';
 
 export interface Screen {
   el: HTMLElement;
@@ -73,7 +73,7 @@ export class UI {
   private music(t: string | null) { if (t === this.track) return; this.track = t; try { this.game.audio.music(t); } catch { /* same */ } }
   private typing() { const a = document.activeElement; return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement; }
   private top(): HTMLElement { return this.dialogs.at(-1)?.el || this.host; }
-  has(name: string) { return ready(name); }
+  has(name: string) { return name in SCREENS; }
   get current() { return this.stack.at(-1)?.name; }
   show(on: boolean) { this.open = on; this.menus.hidden = !on; this.box.classList.toggle('menu', on); this.game.keyboard.enabled = !on; if (!on) { (document.activeElement as HTMLElement | null)?.blur?.(); this.track = undefined; } }
 
@@ -185,9 +185,9 @@ export class UI {
 
   // ---- matches ----
   // Hides the menus, plays, and brings them back. The caller decides what to show next.
-  async play(r: MatchRequest): Promise<MatchOutcome> {
+  async play(r: MatchRequest, net?: unknown): Promise<MatchOutcome> {
     this.request = r; this.arenaOn = false; this.inMatch = true; this.drop(this.stack); this.host.replaceChildren(); this.show(false);
-    try { return await this.game.play(r); } finally { this.inMatch = false; this.closeDialogs(); this.host.inert = false; this.show(true); }
+    try { return await this.game.play(r, net as Parameters<GameApi['play']>[1]); } finally { this.inMatch = false; this.closeDialogs(); this.host.inert = false; this.show(true); }
   }
   // Plays and then opens the results screen, which carries on to `next`.
   async playThen(r: MatchRequest, arg: Record<string, unknown> = {}) {
@@ -197,7 +197,7 @@ export class UI {
     this.home(); this.go('quick'); this.go('results', { request: r, outcome: o, report, reward: { level: b.level, k: b.k }, info, next: () => this.back(), ...arg });
   }
   get playing() { return this.request; }
-  private closeDialogs() { for (const d of [...this.dialogs]) d.close(null); }
+  closeDialogs() { for (const d of [...this.dialogs]) d.close(null); }
   openPause() {
     if (!this.inMatch || this.open) return;
     this.game.pause(true); this.sound('select'); this.show(true); this.scrim.className = 'scrim full';
