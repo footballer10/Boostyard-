@@ -27,6 +27,8 @@ export interface NetLink {         // online play plugs in here
   after(m: Match): void;                       // each physics step, after it ran
   smooth(f: Frame, dt: number): void;          // hide corrections
   call(c: number): void; onCall: ((car: number, c: number) => void) | null;
+  rate: number; dirty: boolean;                // dirty = the past was corrected, take the newest picture again
+  hostPhase: string | null; idle(m: Match, dt: number): void; voteSkip(): void; endReplay(): void;
   owns(car: number): boolean;                  // does this computer think for that bot
   replaySkip: boolean; pings: number[]; closed: boolean;
 }
@@ -55,6 +57,7 @@ export class Session {
     this.rec = new Recorder(n, P); this.match.recNow = () => this.rec.length;
     this.A = new Float32Array(snapSize(n, P)); this.B = new Float32Array(snapSize(n, P)); this.frame = newFrame(n, P);
     this.bots = req.slots.map((s) => (s.info.bot && s.profile ? d.makeBot(s.info.id, s) : null));
+    if (net && !net.host) { this.match.remote = true; w.goalsOn = false; }
     this.cam = new ChaseCam(d.view.camera, d.settings.camera, w.arena);
     this.objectivesDone = (req.objectives || []).map(() => false);
     this.hud = { phase: 'intro', score: [0, 0], clock: '', overtime: false, lastTen: false, timed: this.match.timed, boost: 0, boosting: false, unlimited: this.match.rules.unlimitedBoost, speed: 0, supersonic: false, canFlip: true, inAir: false, ballCam: true, me: this.me,
@@ -72,8 +75,13 @@ export class Session {
     hud.show(true); this.last = performance.now();
     const loop = (t: number) => { if (!this.alive) return; this.raf = requestAnimationFrame(loop); const cap = this.d.settings.graphics.maxFps; if (cap && t - this.slowDraw < 1000 / cap - 2) return; this.slowDraw = t; this.step(t); };
     this.raf = requestAnimationFrame(loop);
+    if (this.net) {
+      // browsers stop drawing hidden tabs; a worker clock keeps the online match running for the others
+      try { this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); this.clock.onmessage = () => { if (document.hidden && this.alive) this.step(performance.now()); }; } catch { /* only matters for hidden tabs */ }
+    }
   }
-  stop() { this.alive = false; cancelAnimationFrame(this.raf); this.d.keys.onPress = null; this.d.audio.stopMatch(); this.d.hud.show(false); }
+  private clock: Worker | null = null;
+  stop() { this.clock?.terminate(); this.alive = false; cancelAnimationFrame(this.raf); this.d.keys.onPress = null; this.d.audio.stopMatch(); this.d.hud.show(false); }
   leave() { if (!this.outcome) { this.outcome = this.makeOutcome(false); } const o = this.outcome; this.stop(); this.resolve(o); }
   setPaused(p: boolean) { if (this.net) p = false; this.paused = p; this.d.audio.setPaused(p); this.d.keys.clear(); this.last = performance.now(); this.acc = 0; }
   restart() { this.match.world.kickoff(); this.script?.reset(this.match); this.cam.cut(); this.snap(); this.snap(); }
@@ -110,7 +118,7 @@ export class Session {
     if (this.mode === 'intro') { this.intro(real); return; }
     if (this.mode === 'replay') { this.playReplay(real); return; }
     let scale = 1; if (this.slowT > 0) { this.slowT -= real; scale = 0.3; }
-    this.acc += real * scale;
+    this.acc += real * scale * (this.net?.rate ?? 1);
     // never fall into a spiral when the laptop hiccups
     let steps = 0; while (this.acc >= DT && steps < 30) { this.tick(); this.acc -= DT; steps++; if ((this.mode as string) !== 'live' || !this.alive) return; } if (steps >= 30) this.acc = 0;
     blend(this.A, this.B, this.acc / DT, this.frame); this.net?.smooth(this.frame, real);
@@ -125,8 +133,8 @@ export class Session {
   private tick() {
     const m = this.match, w = m.world, me = this.me >= 0 ? w.cars[this.me] : null;
     if (me && m.phase !== 'over') this.d.keys.read(me, w.ball, this.cam.ballCam, me.controls);
-    if (this.bots.length && m.phase !== 'over') for (let i = 0; i < this.bots.length; i++) { const b = this.bots[i]; if (b && (!this.net || this.net.owns(i))) { const c = w.cars[i]; if (m.phase === 'countdown') { Object.assign(c.controls, noControls()); c.controls.boost = m.phaseT > 2.6; } else Object.assign(c.controls, b.think(w)); } }
-    this.net?.before(m, this.me);
+    if (this.bots.length && m.phase !== 'over') for (let i = 0; i < this.bots.length; i++) { if (!this.bots[i] && this.net?.owns(i)) this.bots[i] = this.d.makeBot(this.req.slots[i].info.id, this.req.slots[i]); const b = this.bots[i]; if (b && (!this.net || this.net.owns(i))) { const c = w.cars[i]; if (m.phase === 'countdown') { Object.assign(c.controls, noControls()); c.controls.boost = m.phaseT > 2.6; } else Object.assign(c.controls, b.think(w)); } }
+    if (this.net) { this.net.before(m, this.me); if (this.net.dirty) { this.net.dirty = false; capture(w, m.time, this.B); } }
     m.tick(); this.net?.after(m); this.script?.tick(m);
     for (const e of w.events) this.simEvent(e);
     w.events.length = 0;
@@ -227,6 +235,7 @@ export class Session {
     const r = this.replay!, k = this.d.keys, left = r.goal.recTime - r.t;
     if (!k.down('jump')) { r.armed = true; r.skip = Math.max(0, r.skip - real * 3); } else if (r.armed) r.skip += real / 0.45;
     k.read(null, null, false);
+    const N = this.net; if (N) { N.idle(this.match, real); if (r.skip >= 1) N.voteSkip(); r.skip = Math.min(r.skip, N.host && N.replaySkip ? 1 : 0.99); if (!N.host && N.hostPhase && N.hostPhase !== 'goal') r.skip = 1; else if (!N.host) r.t = Math.min(r.t, r.to - 0.05); }
     const speed = left < 0.75 && left > -0.55 ? 0.32 : 1, dt = real * speed; r.t += dt;
     const f = this.frame; this.rec.at(r.t, f);
     const ev = this.rec.events; while (r.ev < ev.length && ev[r.ev].t <= r.t) { const e = ev[r.ev++].e; if (e.type === 'goal') this.d.view.goal(this.info(r.goal.scorer)?.look.explosion || 'classic', e.team, e.x, e.y, e.z); else this.d.view.event(e, f); this.d.audio.event(e, -1); if (e.type === 'goal') this.d.audio.goal(e.team, false, 'classic'); }
@@ -235,7 +244,7 @@ export class Session {
     else this.goalCam(f, r.goal.team, real);
     this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real); this.hud.phase = 'replay'; this.hud.skipHold = Math.min(1, r.skip);
     if (r.t >= r.to || r.skip >= 1) {
-      this.mode = 'live'; this.modeT = 0; this.replay = null; this.match.hold = false; this.match.phaseT = 99; this.acc = 0; this.last = performance.now(); k.clear();
+      this.mode = 'live'; this.modeT = 0; this.replay = null; this.net?.endReplay(); this.match.hold = false; this.match.phaseT = 99; this.acc = 0; this.last = performance.now(); k.clear();
       this.d.view.fx.clear(); this.cam.cut(); this.cam.ballCam = this.d.settings.camera.ballCam; this.d.audio.music('match', 0.6); this.d.hud.event({ type: 'replay', on: false });
     }
   }

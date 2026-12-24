@@ -51,6 +51,7 @@ export class Match {
   score: [number, number]; clock: number; overtime = false; time = 0;       // time = seconds of play
   goals: Goal[] = []; stats: CarStats[] = []; out: MatchEvent[] = []; winner: Team | -1 = -1;
   hold = false;                              // set while a goal replay is shown, so the next kickoff waits
+  remote = false;                            // online guest: the host decides goals, clock and results
   recNow: () => number = () => 0;            // recorder time, for finding the goal again
   readonly rules: Rules;
   private touches: { car: number; team: Team; tick: number; z: number; x: number; y: number }[] = [];
@@ -87,6 +88,7 @@ export class Match {
     if (this.phase === 'over') for (const c of w.cars) c.controls = { ...noControls() };
     const boosts = w.cars.map((c) => c.boost);
     w.step();
+    if (this.remote) { if (this.phase === 'play') { this.time += DT; if (this.timed) this.clock = this.overtime ? this.clock + DT : Math.max(0, this.clock - DT); } return; }
     if (this.phase === 'play') { this.time += DT; this.track(boosts); }
     this.handle(w.events);
     if (this.phase === 'play' && this.timed && !this.overtime) {

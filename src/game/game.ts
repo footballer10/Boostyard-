@@ -39,7 +39,7 @@ export class Game implements GameApi {
   }
   async play(r: MatchRequest, net: NetLink | null = null): Promise<MatchOutcome> {
     this.backdrop(false); this.viewer?.stop();
-    const s = (this.session = new Session(r, { view: this.view, audio: this.audio, keys: this.keyboard, hud: this.hud, settings: this.settings, makeBot: (id, slot) => new Bot(id, slot.profile!), config: modeConfig, ballKind: modeBall }, makeScript(r, this.settings.input.keys, () => this.session?.cam.ballCam ?? true), net || this.net));
+    const s = (this.session = new Session(r, { view: this.view, audio: this.audio, keys: this.keyboard, hud: this.hud, settings: this.settings, makeBot: (id, slot) => new Bot(id, slot.profile ?? { level: 5, style: 'balanced' }), config: modeConfig, ballKind: modeBall }, makeScript(r, this.settings.input.keys, () => this.session?.cam.ballCam ?? true), net || this.net));
     if (s.net) s.net.onCall = (car, c) => s.gotCall(car, c);
     await s.start();
     const o = await s.done;
