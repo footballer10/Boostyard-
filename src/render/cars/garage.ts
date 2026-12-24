@@ -24,7 +24,7 @@ export class Garage {
     this.back = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: { uC: { value: new THREE.Color() } }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec3 p; uniform vec3 uC; float n(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){ vec3 d = normalize(p); float h = d.y; float g = exp(-pow((h - 0.02) * 3.4, 2.0)); float side = 0.55 + 0.45 * cos(atan(d.x, -d.z) * 2.0);
-        vec3 c = vec3(0.012, 0.016, 0.028) + uC * g * 0.20 * side + vec3(0.05, 0.07, 0.11) * g * 0.7;
+        vec3 c = vec3(0.012, 0.016, 0.028) + uC * g * 0.09 * side + vec3(0.05, 0.07, 0.11) * g * 0.3;
         float bars = smoothstep(0.93, 0.97, sin(atan(d.x, d.z) * 26.0)) * smoothstep(0.02, 0.10, h) * smoothstep(0.42, 0.20, h); c += (uC * 0.30 + 0.03) * bars * 0.55;
         c += (n(gl_FragCoord.xy) - 0.5) / 160.0; gl_FragColor = vec4(pow(max(c, 0.0), vec3(0.4545)), 1.0); }` });
     const sky = new THREE.Mesh(new THREE.SphereGeometry(30, 40, 24), this.back); sky.renderOrder = -2;
@@ -37,7 +37,7 @@ export class Garage {
     const halo = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.75, 96, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uC: { value: this.glow } }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 p; uniform vec3 uC; void main(){ float a = exp(-abs(length(p) - 1.32) * 13.0) * 0.55; gl_FragColor = vec4(uC * a, a); }' })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.004;
     this.table.add(ring, halo); this.set.add(sky, floor, this.table);
     const key = new THREE.SpotLight('#fff4e6', 95, 0, 0.5, 0.7, 2); key.position.set(-2.6, 5.4, 3.4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.012; key.shadow.radius = 5; this.scene.add(key, key.target);
-    for (const [x, z] of [[-3.4, -3.2], [3.6, -2.8]]) { const s = new THREE.SpotLight('#ffffff', 60, 0, 0.6, 0.8, 2); s.position.set(x, 1.9, z); s.target.position.set(0, 0.3, 0); this.scene.add(s, s.target); this.rims.push(s); }
+    for (const [x, z] of [[-3.4, -3.2], [3.6, -2.8]]) { const s = new THREE.SpotLight('#ffffff', 60, 0, 0.27, 0.9, 2); s.position.set(x, 1.9, z); s.target.position.set(0, 0.3, 0); this.scene.add(s, s.target); this.rims.push(s); }
     this.scene.add(new THREE.HemisphereLight('#cfe0ff', '#1a1d26', 0.35));
     const on = (k: string, f: (e: PointerEvent) => void) => { canvas.addEventListener(k, f as EventListener); this.off.push(() => canvas.removeEventListener(k, f as EventListener)); };
     canvas.style.touchAction = 'none'; canvas.style.cursor = 'grab';
