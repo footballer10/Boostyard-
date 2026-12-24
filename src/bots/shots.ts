@@ -22,7 +22,7 @@ export class Shot {
   cx = 0; cy = 0; h = 0;                  // car on the flat map at the touch, and its heading
   tx = 0; ty = 0; tz = 0;                 // car position for aerials
   l = 0; speed = 0; eta = 0;              // ball right of the car's middle, speed there, seconds needed
-  value = -9; result = 0; pGoal = 0; pFirst = 0;
+  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0;
   copy(o: Shot) { Object.assign(this, o); return this; }
 }
 
@@ -85,14 +85,14 @@ export class Planner {
           }
         }
       }
-      if (some) { left--; if (left < skill.slices - 5) stride = 3; }
+      if (some) { left--; const done = skill.slices - left; stride = done < 3 ? 2 : done < 6 ? 3 : done < 8 ? 5 : 8; }
     }
     return this.found;
   }
 
   private tryGround(I: PlanInput, kind: Kind, side: Side, T: number, t: number, tg: number, wait: number, extra: number, qx: number, qy: number, up: number,
     bx: number, by: number, bz: number, bvx: number, bvy: number, bvz: number, boost: number, vEnd: number) {
-    const { w, sh, judge: J, skill } = I, s = w.arena.shape, R = w.rules.ballRadius, S = this.t, G = J.goal, f = J.f;
+    const { w, sh, judge: J, skill } = I, s = w.arena.shape, R = w.rules.ballRadius, G = J.goal, f = J.f;
     // ball speed on the flat map: outward along the wall is one of the flat axes
     let fvx = bvx, fvy = bvy, fvz = bvz;
     if (side === 1) { fvx = bvz; fvz = -bvx; } else if (side === 2) { fvx = -bvz; fvz = bvx; } else if (side === 3) { fvy = bvz; fvz = -bvy; } else if (side === 4) { fvy = -bvz; fvz = bvy; }
@@ -130,6 +130,7 @@ export class Planner {
         const turn = route.a1 * route.r1 > 200 ? route.a1 * route.r1 : 0;
         eta = turn / slow + sh.travel.time(len - turn, turn ? slow : P.v, boost); speed = sh.travel.endSpeed;
         if (route.a2 > 0.5) { const m = driveSpeed(route.r2); if (speed > m) { eta += (route.a2 * route.r2) * (1 / m - 1 / speed); speed = m; } }
+        if ((globalThis as any).DBG) console.log('cand', t.toFixed(2), kind, 'h', h.toFixed(2), 'len', len | 0, 'a1', route.a1.toFixed(2), 'a2', route.a2.toFixed(2), 'eta', eta.toFixed(2));
         if (Math.max(eta, extra) + 0.05 > tg) continue;
       } else { len = direct.len - 155; eta = Math.max(extra, tg * 0.97); }
       speed = clamp(Math.max(len / tg, Math.min(speed, (len / tg) * 1.25)), 300, CAR_MAX_SPEED);
@@ -144,7 +145,8 @@ export class Planner {
         let vx = hit.vx, vy = hit.vy, vzz = hit.vz;
         if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
         const r = J.rate(bx, by, bz, vx, vy, vzz);
-        this.offer(I, r, t, eta + wait, T, h, () => {
+        if ((globalThis as any).DBG) console.log('   res', t.toFixed(2), 'h', h.toFixed(2), 'l', l, 'sp', speed | 0, 'v', vx | 0, vy | 0, vzz | 0, 'r', r.toFixed(2), 'pg', J.pGoal.toFixed(2));
+        this.offer(I, r, t, eta + wait, T, h, (S) => {
           S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed;
         });
       }
@@ -152,7 +154,7 @@ export class Planner {
   }
 
   private tryAir(I: PlanInput, i: number, t: number, bx: number, by: number, bz: number, bvx: number, bvy: number, bvz: number): boolean {
-    const { w, c, judge: J, path } = I, R = w.rules.ballRadius, S = this.t;
+    const { w, c, judge: J, path } = I, R = w.rules.ballRadius;
     // aim to be just behind the ball, seen from where it should go
     const G = J.goal; let dx = G.x - bx, dy = G.y - by, dz = 0; let D = Math.hypot(dx, dy) || 1; dx /= D; dy /= D;
     let ax = bx - c.px, ay = by - c.py; D = Math.hypot(ax, ay) || 1; ax /= D; ay /= D;
@@ -169,18 +171,18 @@ export class Planner {
     if (hit.power < 60) return false;
     const r = J.rate(bx, by, bz, hit.vx, hit.vy, hit.vz) - 0.03 - F.boost * 0.0012;
     if (t < this.soonest) this.soonest = t;
-    this.offer(I, r, t, t * 0.95, path.timeOf(i), h, () => {
+    this.offer(I, r, t, t * 0.95, path.timeOf(i), h, (S) => {
       S.kind = 'aerial'; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y;
     });
     return true;
   }
 
-  private offer(I: PlanInput, r: number, t: number, eta: number, T: number, h: number, fill: () => void) {
+  private offer(I: PlanInput, r: number, t: number, eta: number, T: number, h: number, fill: (S: Shot) => void) {
     const J = I.judge, first = sigmoid((I.foeT - t + 0.04) / 0.11);
     let v = first * r - (1 - first) * I.loseCost - t * 0.075;
     if (I.last && Math.abs(I.last.tick - T) <= 10 && Math.abs(wrap(I.last.h - h)) < 0.3) v += 0.06;     // stick with a plan
     if (v <= this.best.value) return;
-    const S = this.t; fill(); S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first;
+    const S = this.t; fill(S); S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first; S.born = I.path.born;
     const o = this.best; this.best = S; this.t = o; this.found = true;
   }
 }

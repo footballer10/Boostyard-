@@ -166,6 +166,11 @@ export class Bot {
     let go = this.rank === 0 || (danger && goalT < 3.5);
     if (scoring && goalT < 2.5) go = false;
     if (this.callKind === 'boost' && !danger && c.boost < 80) go = false;
+    // close to the ball the plan stands, unless the ball does something new
+    if (go && this.hasShot && this.mode === 'shoot' && this.shot.kind !== 'aerial') {
+      const S = this.shot, left = (S.tick - w.tick) / 120;
+      if (left > 0 && left < 0.75 && S.born === path.born && Math.abs(approach.angle) < 0.75 && Math.abs(approach.side) < 170 && approach.late < 2450) { busyOf(w).set(c.id, w.tick + 40); return; }
+    }
     if (go) {
       const loseCost = (last ? 0.5 : 0.22) * (1.25 - this.aggr) * (c.py * f < b.py * f - 200 ? 0.5 : 1);
       const ok = this.planner.plan({ w, c, sh: this.sh, path, judge: this.judge, skill: k, foeT: this.foeT, nx: this.ex, ny: this.ey, nz: this.ez, aggression: this.aggr,
