@@ -5,6 +5,9 @@
 | Car and ball physics values and logic (ported to TypeScript, own arena) | RocketSim by ZealanL, https://github.com/ZealanL/RocketSim | MIT, notice below |
 | Contact solver approach | Bullet Physics, https://github.com/bulletphysics/bullet3 | zlib |
 | 3D engine | three.js, https://threejs.org | MIT |
+| Font: Anybody | The Anybody Project Authors, https://github.com/Etcetera-Type-Co/Anybody | SIL OFL 1.1 |
+| Font: Archivo | The Archivo Project Authors, https://github.com/Omnibus-Type/Archivo | SIL OFL 1.1 |
+| Online connections | PeerJS, https://peerjs.com | MIT |
 
 ## Sound and music
 | Title | Author | Source | Licence | Files |
