@@ -14,7 +14,7 @@ import { ARENAS, botSlot, CAST, LEVEL_TEXT, levelName, MODES, mySlot, poster, sh
 type Seat = { cast: number; style: Style; level: number } | null;      // level 0 = same as the match, null = empty
 interface Quick { mode: ModeId; size: 1 | 2 | 3; team: Team; arena: ArenaId | 'any'; minutes: number; twist: string; level: number; watch: boolean; seats: [Seat[], Seat[]] }
 const seat = (cast: number): Seat => ({ cast, style: CAST[cast].style, level: 0 });
-function load(): Quick {
+export function loadQuick(): Quick {
   const o = shuffled(CAST.map((_, i) => i)), d: Quick = { mode: 'soccar', size: 2, team: 0, arena: 'any', minutes: 5, twist: '', level: 0, watch: false, seats: [[seat(o[0]), seat(o[1]), seat(o[2])], [seat(o[3]), seat(o[4]), seat(o[5])]] };
   const got = profile.ui.quick as Partial<Quick>; const q = { ...d, ...got }; if (!Array.isArray(q.seats) || q.seats.length !== 2 || q.seats.some((s) => s.length !== 3 || s.some((x) => x && !CAST[x.cast]))) q.seats = d.seats; return q;
 }
@@ -27,8 +27,9 @@ export function quickRequest(q: Quick): MatchRequest {
   }
   return { arena: q.arena === 'any' ? ARENAS[Math.floor(Math.random() * ARENAS.length)].id : q.arena, mode: q.mode, minutes: tw?.minutes && q.minutes ? tw.minutes : q.minutes || 60, goalLimit: q.minutes === 0 ? 5 : tw?.goalLimit, slots, rules: tw?.rules, startScore: tw?.startScore ? (q.team ? [tw.startScore[1], tw.startScore[0]] : tw.startScore) : undefined, title: tw ? tw.name : undefined, kind: q.watch ? 'watch' : 'quick', music: true };
 }
+export const quickText = () => { const q = loadQuick(); return `${q.size} against ${q.size}, ${MODES.find((m) => m.id === q.mode)?.name.toLowerCase()}, ${q.arena === 'any' ? 'any arena' : ARENAS.find((a) => a.id === q.arena)?.name}`; };
 export const quick: ScreenFactory = (ui: UI): Screen => {
-  const q = load(), save = () => { profile.ui.quick = q as unknown as Record<string, unknown>; profile.commit(); };
+  const q = loadQuick(), save = () => { profile.ui.quick = q as unknown as Record<string, unknown>; profile.commit(); };
   const teams = h('div.qk-t'), arenas = h('div.qk-a', { 'data-group': '' });
   const lvText = (l: number) => (l ? `Level ${l}: ${levelName(l)}` : 'Match my skill');
   const seatRow = (t: Team, i: number) => {

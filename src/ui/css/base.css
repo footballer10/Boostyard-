@@ -17,6 +17,7 @@ html { font-size: clamp(14.5px, min(1.111vw, 1.86vh), 23px); }
 .by { position: absolute; inset: 0; z-index: 10; overflow: hidden; color: var(--chalk); font: 500 1rem/1.4 var(--text); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; pointer-events: none; cursor: default; }
 .by * { box-sizing: border-box; }
 :where(.by) :where(h1, h2, h3, h4, p, ul, ol) { margin: 0; padding: 0; }
+:where(.by) :where(small) { font-size: .92em; }
 .by .i { width: 1.15em; height: 1.15em; flex: none; display: block; }
 :where(.by) :where(button, input, textarea) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; border-radius: 0; outline: 0; }
 .by [hidden] { display: none !important; }

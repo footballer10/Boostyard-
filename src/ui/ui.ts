@@ -36,7 +36,7 @@ export class UI {
   private menus: HTMLElement; private scrim: HTMLElement; private host: HTMLElement; private over: HTMLElement; private toasts: HTMLElement;
   private stack: Entry[] = []; private dialogs: { el: HTMLElement; close(v: string | null): void; cancel: boolean; from: Element | null }[] = [];
   private open = false; private track: string | null | undefined; private mx = -1; private my = -1; private quiet = false; private arenaOn = false;
-  inMatch = false; private request: MatchRequest | null = null;
+  inMatch = false; watching = false; private request: MatchRequest | null = null;
 
   constructor(root: HTMLElement, readonly game: GameApi) {
     this.box = h('div.by'); const hudBox = h('div.hud-root'); this.hud = new Hud(hudBox, game);
@@ -68,6 +68,7 @@ export class UI {
   private music(t: string | null) { if (t === this.track) return; this.track = t; try { this.game.audio.music(t); } catch { /* same */ } }
   private typing() { const a = document.activeElement; return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement; }
   private top(): HTMLElement { return this.dialogs.at(-1)?.el || this.host; }
+  has(name: string) { return !!SCREENS[name]; }
   get current() { return this.stack.at(-1)?.name; }
   show(on: boolean) { this.open = on; this.menus.hidden = !on; this.box.classList.toggle('menu', on); this.game.keyboard.enabled = !on; if (!on) { (document.activeElement as HTMLElement | null)?.blur?.(); this.track = undefined; } }
 
@@ -90,7 +91,7 @@ export class UI {
     const make = SCREENS[e.name]; if (!make) { console.error('No screen called', e.name); return; }
     const s = (e.screen = make(this, e.arg));
     this.scrim.className = `scrim ${s.scrim || 'full'}`; this.host.replaceChildren(s.el); this.host.className = `layer${back ? ' back' : ''}`;
-    if (!this.inMatch) { const want = s.arena !== false; if (want !== this.arenaOn) { this.arenaOn = want; this.game.backdrop(want, profile.look); } }
+    if (this.watching) this.arenaOn = false; else if (!this.inMatch) { const want = s.arena !== false; if (want !== this.arenaOn) { this.arenaOn = want; this.game.backdrop(want, profile.look); } }
     if (s.music !== undefined) this.music(s.music); else if (!this.inMatch) this.music('menu');
     this.quiet = true;
     const all = focusables(this.host); let f: HTMLElement | undefined;
