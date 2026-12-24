@@ -1,13 +1,13 @@
 // Every shape used by the career. The save is plain JSON: no classes, no functions, no dates.
 import type { Style, Weakness } from '../bots/types';
-import type { ArenaId, CarLook } from '../game/types';
+import type { ArenaId, CarLook, ModeId } from '../game/types';
 import type { Rules } from '../sim/world';
 
 export type { Style, Weakness };
 export type Size = 1 | 2 | 3;
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type ItemKind = 'body' | 'paint' | 'accent' | 'wheels' | 'trail' | 'explosion';
-export interface Item { kind: ItemKind; id: string; key: string; name: string; rarity: Rarity }   // key = `${kind}:${id}`, the form stored in save.owned
+export interface Item { blurb?: string; kind: ItemKind; id: string; key: string; name: string; rarity: Rarity }   // key = `${kind}:${id}`, the form stored in save.owned
 
 // Same fields as the bots' own profile, plus who it is and what it looks like. level is 1..10 and may be a fraction.
 export interface BotDriver { id: string; name: string; level: number; style: Style; weakness: Weakness; look: CarLook; lookWords: string; captain?: boolean }
@@ -59,7 +59,7 @@ export interface Fixture {
   id: string; source: Source; opp: string;   // team id, see getTeam
   label: string;                              // "Round 3 of 7", "Semi-final"
   size: Size; arena: ArenaId; minutes: number;
-  twist?: string;
+  twist?: string; mode?: ModeId;              // mode left out = normal car soccer
   round: number;
 }
 export interface TeamPlayer { name: string; role: string }
@@ -83,7 +83,7 @@ export interface Briefing {
 export interface MatchSetup {
   id: string;                        // hand it back to applyResult unchanged
   fixture: Fixture;
-  arena: ArenaId; size: Size; minutes: number;
+  arena: ArenaId; mode: ModeId; size: Size; minutes: number;
   rules: Partial<Rules>;
   twist: Twist | null;
   goals: GoalOffer[];
@@ -115,7 +115,7 @@ export type Effect =
 export interface EventOption { id: string; label: string; hint: string; text: string; effects: Effect[]; cost?: number }
 export interface StoryEvent { id: string; title: string; text: string; options: EventOption[]; mate?: string }
 
-export type ActivityKind = 'train' | 'drill' | 'sponsor' | 'friendly' | 'contract' | 'scout' | 'rest' | 'fans' | 'trial';
+export type ActivityKind = 'train' | 'drill' | 'sponsor' | 'friendly' | 'contract' | 'scout' | 'rest' | 'fans' | 'skip';
 export interface Activity {
   id: string; kind: ActivityKind; title: string; text: string; reward: string;
   cost: number; affordable: boolean;
@@ -133,7 +133,7 @@ export interface TableRow { pos: number; id: string; name: string; short: string
 export interface StoryCard { id: string; kind: 'division' | 'boss' | 'chapter' | 'medal' | 'ending'; title: string; text: string; who: string; arena?: ArenaId }
 
 export interface SponsorDeal { id: string; name: string; metric: Metric | 'wins'; target: number; progress: number; matchesLeft: number; coins: number }
-export interface Contract { id: string; stake: number; pays: number }
+export interface Contract { goal: string; text: string; stake: number; pays: number }   // goal: a match goal id
 export interface CareerState {
   division: number; prestige: number; phase: Phase; round: number;
   teams: string[];                  // the seven league rivals, in the order the player meets them
@@ -142,7 +142,7 @@ export interface CareerState {
   event: string | null;            // story event waiting for a choice
   eventMate: string | null;
   activityDone: boolean; activitySeed: number;
-  side: { cup: string; opps: string[]; round: number; won: number } | null;   // friendly cup in progress
+  side: { opps: string[]; round: number; mode: ModeId } | null; sideDone: number;   // friendly cup in progress
   drill: DrillSkill | null;
   opp: string | null;               // playoff opponent
   slips: number;                    // playoff or boss losses this division
@@ -151,6 +151,7 @@ export interface CareerState {
   medals: Medal[];
   nemesis: string | null;
   seenEvents: string[];
+  wins: number; losses: number; startPos: number;   // this division; startPos: league finish, 0 before
   finished: boolean;                // world championship won at least once
   history: { division: number; prestige: number; medal: Medal; pos: number; w: number; l: number }[];
 }
@@ -158,7 +159,7 @@ export interface RivalMemory { w: number; l: number; gf: number; ga: number; str
 export interface SumStats extends Record<Metric, number> { matches: number; wins: number; losses: number; overtimeWins: number; seconds: number; mvps: number; goalsFor: number; goalsAgainst: number; hatTricks: number; cleanSheets: number; comebacks: number }
 export interface Records { mostGoals: number; mostSaves: number; mostAssists: number; mostDemos: number; mostTouches: number; fastestGoal: number; topBallSpeed: number; topCarSpeed: number; biggestWin: number; quickestGoal: number; longestStreak: number; bestComeback: number; mostScore: number; mostSupersonic: number }
 export type StatBucket = 'all' | 'career' | 'quick' | 'cup' | 'endless' | 'online' | 's1' | 's2' | 's3';
-export interface EndlessRun { seed: number; stage: number; hearts: number; streak: number; coins: number; twist: string | null; choosing: boolean; handicap: number }
+export interface EndlessRun { seed: number; stage: number; hearts: number; streak: number; coins: number; twist: string | null; choosing: boolean }
 export interface CupRun { id: string; round: number; seed: number }
 export interface ChallengeState { key: string; progress: number[]; claimed: boolean[] }
 
@@ -180,6 +181,7 @@ export interface Save {
   daily: ChallengeState; weekly: ChallengeState; dailyMatch: { key: string; best: number; done: boolean };
   days: { last: string; streak: number; best: number };
   shop: { bought: string[] };
+  coinsEarned: number;
   drops: number;                    // matches since the last drop
   cup: CupRun | null; cupWins: Record<string, number>;
   endless: { run: EndlessRun | null; best: number; bestStreak: number; runs: number };

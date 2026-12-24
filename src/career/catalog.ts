@@ -3,7 +3,7 @@ import type { CarLook } from '../game/types';
 import { hash, rng } from './rng';
 import type { Item, ItemKind, Rarity } from './types';
 
-export interface CatalogEntry { id: string; name: string; rarity: Rarity }
+export interface CatalogEntry { id: string; name: string; rarity: Rarity; blurb?: string }
 export interface CatalogInput { bodies: readonly CatalogEntry[]; paints: readonly CatalogEntry[]; accents: readonly CatalogEntry[]; wheels: readonly CatalogEntry[]; trails: readonly CatalogEntry[]; explosions: readonly CatalogEntry[] }
 export const KINDS: ItemKind[] = ['body', 'paint', 'accent', 'wheels', 'trail', 'explosion'];
 export const KIND_NAMES: Record<ItemKind, string> = { body: 'Car', paint: 'Paint', accent: 'Trim colour', wheels: 'Wheels', trail: 'Boost trail', explosion: 'Goal explosion' };
@@ -23,7 +23,7 @@ export function setCatalog(c: CatalogInput) {
     const l = lists[kind], named = kind === 'paint' ? 'team' : kind === 'trail' || kind === 'explosion' ? 'classic' : '';
     free[kind] = (l.find((e) => e.id === named) || l[0] || { id: 'default' }).id;
     for (const e of l) {
-      const it: Item = { kind, id: e.id, key: `${kind}:${e.id}`, name: e.name, rarity: RARITIES.includes(e.rarity) ? e.rarity : 'common' };
+      const it: Item = { kind, id: e.id, key: `${kind}:${e.id}`, name: e.name, blurb: e.blurb, rarity: RARITIES.includes(e.rarity) ? e.rarity : 'common' };
       if (byKey.has(it.key)) continue;
       items.push(it); byKey.set(it.key, it);
       if (e.id === free[kind] || e === l[0]) plan.set(it.key, { by: 'free' });
