@@ -5,6 +5,7 @@ import { Route, driveSpeed, flat, poseOf, steerAngle, speedTo, toFlat, turnRadiu
 import type { Pose, Side } from './drive';
 import { canFly, face, findLanding, offBy, point } from './air';
 import { hit, hitBall } from './hit';
+import { carry } from './carry';
 import { STEP } from './predict';
 import type { Path } from './predict';
 import { driveTime, landPose } from './shared';
@@ -15,14 +16,14 @@ import type { Rng } from './util';
 import { clamp, sigmoid, wrap } from './util';
 
 // Choosing how and where to meet the ball, and doing it.
-export type Kind = 'ground' | 'jump' | 'double' | 'aerial' | 'wall';
+export type Kind = 'ground' | 'jump' | 'double' | 'aerial' | 'wall' | 'catch';
 export class Shot {
   kind: Kind = 'ground'; tick = 0; side: Side = 0;
   bx = 0; by = 0; bz = 0;                 // ball centre at the touch
   cx = 0; cy = 0; h = 0;                  // car on the flat map at the touch, and its heading
   tx = 0; ty = 0; tz = 0;                 // car position for aerials
   l = 0; speed = 0; eta = 0;              // ball right of the car's middle, speed there, seconds needed
-  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1;
+  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1; soft = false;       // soft: a gentle touch to keep the ball
   copy(o: Shot) { Object.assign(this, o); return this; }
 }
 
@@ -31,6 +32,8 @@ export interface PlanInput {
   foeT: number;                           // when the first opponent gets a touch, seconds
   nx: number; ny: number; nz: number;     // current misjudgement of the ball, units per second of looking ahead
   aggression: number; last: Shot | null; loseCost: number; allowAir: boolean; maxT: number;
+  catchLove: number;                      // how much it wants to carry the ball on its roof, below 0 = can't
+  airLove: number;                        // extra liking for balls in the air
 }
 const P: Pose = { x: 0, y: 0, h: 0, v: 0, side: 0, w: 0 };
 const route = new Route(), direct = new Route();
@@ -115,7 +118,8 @@ export class Planner {
     if (by < -800) this.aim(2, first, end, n);
     if (n >= 5 && by > 1200) this.aim(3, first, end, n);
     for (let a = 0; a < J.nm && a < 2 && J.passing > 0.1; a++) if (J.mates[a].y * J.f > by - 1200) this.aim(4 + a, first, end, n);
-    if (I.last) this.aim(9, first, end, n);
+    if (I.last && I.last.kind !== 'catch') this.aim(9, first, end, n);
+    if (I.catchLove >= 0) this.catches(first, end);
     return this.found;
   }
 
@@ -189,9 +193,27 @@ export class Planner {
       if (side === 0 && (Math.abs(cx) > lim || (Math.abs(cy) > limY && Math.abs(cx) > s.goalW - 60))) continue;
       let vx = hit.vx, vy = hit.vy, vzz = hit.vz;
       if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
-      const r = J.rate(bx, by, bz, vx, vy, vzz);
+      const r = J.rate(bx, by, bz, vx, vy, vzz) + (kind === 'double' ? this.I.airLove * 0.7 : 0);
       const S = this.offer(r, this.time, eta + this.wait, this.T, h);
-      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = tg - eta; S.aim = s2 ? this.aiming : -1; }
+      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = tg - eta; S.aim = s2 ? this.aiming : -1; S.soft = false; }
+    }
+  }
+
+  // Moments when a bouncing ball drops to roof height and nobody else is near: get under it at its own speed.
+  private catches(first: number, end: number) {
+    const { path, w, judge: J } = this.I, R = w.rules.ballRadius, top = 57 + R;
+    if (w.rules.puck || w.rules.ballRadius > 125) return;
+    let n = 0;
+    for (let i = first; i < end && n < 3; i++) {
+      const z = path.pz[i], vz = path.vz[i]; if (vz > -60 || z < top + 5 || z > top + 5 - vz * 0.05) continue;
+      const vx = path.vx[i], vy = path.vy[i], v = Math.hypot(vx, vy), t = (path.timeOf(i) - w.tick) / 120;
+            if (v > 1350 || vz < -900 || this.I.foeT < t + (this.I.catchLove > 0.2 ? 0.02 : 0.3) || !this.look(i)) continue;
+      n++;
+      const h = v > 220 ? Math.atan2(vy, vx) : Math.atan2(J.goal.y - this.by, J.goal.x - this.bx), ch = Math.cos(h), sh = Math.sin(h);
+      this.qx = this.bx + ch * 150; this.qy = this.by + sh * 150; this.extra = 0;
+      const eta = this.lined(h);  if (eta + 0.03 > this.tg || this.tg > eta + 1.6) continue;
+      const S = this.offer(0.62 + this.I.catchLove + (this.I.last && this.I.last.kind === 'catch' ? 0.3 : 0), this.time, eta + this.wait, this.T, h);
+      if (S) { S.kind = 'catch'; S.side = 0; S.bx = this.bx; S.by = this.by; S.bz = this.bz; S.cx = this.bx - ch * 8; S.cy = this.by - sh * 8; S.h = h; S.l = 0; S.speed = v; S.s1 = this.s1; S.s2 = this.s2; S.v1 = this.v1; S.v2 = Math.max(this.v2, 900); S.slack = this.tg - eta; S.aim = 8; S.pGoal = 0; }
     }
   }
 
@@ -224,7 +246,7 @@ export class Planner {
     const sp = Math.hypot(vx, vy), h = Math.atan2(dy, dx);
     hitBall(Math.cos(h), Math.sin(h), 0, 25, vx, vy, clamp(c.vz * 0 + (bz - c.pz) / t - 200, -400, 600), bvx, bvy, bvz, R, w.rules.hitPower, w.rules.ballMass);
     if (hit.power < 60) return false;
-    const r = J.rate(bx, by, bz, hit.vx, hit.vy, hit.vz) - 0.03 - F.boost * 0.0012;
+    const r = J.rate(bx, by, bz, hit.vx, hit.vy, hit.vz) - 0.03 - F.boost * 0.0012 + this.I.airLove;
     if (t < this.soonest) this.soonest = t;
     const S = this.offer(r, t, t * 0.95, path.timeOf(i), h);
     if (S) { S.kind = 'aerial'; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y; }
@@ -291,6 +313,7 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
     if (run.a2 > 0.3) want = Math.min(want, Math.sqrt(S.v2 * S.v2 * 1.1 + 2 * 2200 * Math.max(0, run.a1 * run.r1 + run.line - 60)));
   }
   if (left > 0.6 && want < 350) want = 350;
+  if (S.soft && len < 700) { const b = w.ball; want = Math.min(want, b.vx * ch + b.vy * sh + 520 + Math.max(0, len - 250)); }
   speedTo(Q.v, Math.min(want * 1.02, 2300), out, boostOk && turn < 0.4 && c.onGround);
   void slide;
 }
@@ -301,9 +324,10 @@ export class JumpRun {
   shot = new Shot(); started = false; done = false; ready = false; score = -99; tries = 0;
   p: Jump = { at: 1e9, hold: 0, dbl: false, dodge: 0, dir: 0, nose: 0, boost: false };
   private q: Jump = { ...this.p };
+  flick = false; gx = 0; gy = 0;             // from carrying: the ball is on the roof
   private seeds = 0; errAt = 0; errDir = 0; private bestVer = -1;
   reset(S: Shot, rng: Rng, k: Skill) {
-    this.shot.copy(S); this.started = this.done = this.ready = false; this.score = -99; this.tries = 0; this.seeds = 0; this.p.at = 1e9;
+    this.flick = false; this.shot.copy(S); this.started = this.done = this.ready = false; this.score = -99; this.tries = 0; this.seeds = 0; this.p.at = 1e9;
     this.errAt = Math.round(rng.gauss() * k.timing); this.errDir = rng.gauss() * k.aim;
   }
   retarget(S: Shot) { const o = this.shot; const moved = Math.hypot(o.bx - S.bx, o.by - S.by, o.bz - S.bz) > 60 || o.kind !== S.kind; o.copy(S); if (moved) { this.score = -99; this.seeds = 0; this.p.at = 1e9; } }
@@ -311,18 +335,19 @@ export class JumpRun {
   act(c: Car, tick: number, w: World, out: Controls, p: Jump, slide: boolean) {
     const n = tick - p.at, S = this.shot;
     out.jump = out.boost = out.slide = false; out.pitch = out.yaw = out.roll = 0; out.steer = 0;
-    if (n < 0) { driveShot(c, S, tick, w, out, p.boost, slide); return; }
+    if (n < 0) { if (this.flick) { carry(c, w, this.gx, this.gy, 1250, out); return; } driveShot(c, S, tick, w, out, p.boost, slide); return; }
     out.throttle = 1;
     if (p.dodge > 0 && n >= p.dodge) {
       if (n < p.dodge + 3) {
         out.jump = true;
-        const b = w.ball, a = wrap(Math.atan2(b.py - c.py, b.px - c.px) + p.dir - Math.atan2(c.fy, c.fx));
+        const b = w.ball, a = this.flick ? p.dir : wrap(Math.atan2(b.py - c.py, b.px - c.px) + p.dir - Math.atan2(c.fy, c.fx));
         out.pitch = -Math.cos(a); out.yaw = Math.sin(a);
       }
       return;
     }
     out.jump = n < p.hold;
     if (p.dbl && n >= p.hold + 3 && n < p.hold + 6) { out.jump = true; if (n === p.hold + 3) return; }
+    if (this.flick) { out.pitch = p.nose; return; }
     if (n > 2) {
       const b = w.ball, dx = b.px - c.px, dy = b.py - c.py, D = Math.hypot(dx, dy) || 1, dz = clamp((b.pz - c.pz - 20) / D, -0.6, 1.2) * 0.6 + p.nose;
       face(c, dx / D, dy / D, dz, 0, 0, 1, out);
@@ -340,8 +365,10 @@ export class JumpRun {
       if (!this.started && this.seeds < (low ? 5 : 6)) {
         const e = this.seeds++;
         q.dbl = dbl; q.boost = S.speed > 1500 && c.boost > 5; q.nose = 0; q.dir = 0;
-        if (low) {
-          if (e === 0 || !k.dodge) { q.at = 1e9; q.hold = 0; q.dodge = 0; this.seeds = k.dodge ? this.seeds : 9; }
+        if (this.flick) {
+          q.at = now + 2 + e; q.hold = [5, 10, 16, 22, 8, 14][e]; q.dodge = q.hold + 3 + (e & 1) * 5; q.dir = [0, 0, 0.8, -0.8, 1.6, -1.6][e]; q.boost = false; q.dbl = false;
+        } else if (low) {
+          if (e === 0 || !k.dodge || S.soft) { q.at = 1e9; q.hold = 0; q.dodge = 0; this.seeds = k.dodge && !S.soft ? this.seeds : 9; }
           else { q.hold = 3 + (e & 1) * 3; const lead = 12 + e * 3; q.at = S.tick - lead; q.dodge = q.hold + 2 + (e >> 1) * 3; }
         } else {
           q.hold = clamp(Math.round((h / (sh.jumps.top1 || 1)) * 24), 3, 24);
@@ -354,15 +381,15 @@ export class JumpRun {
         Object.assign(q, p);
         if (!this.started) {
           if (p.at < 1e8) { q.at += Math.round(rng.gauss() * 3 * big); q.hold = clamp(Math.round(q.hold + rng.gauss() * 3 * big), 2, 24); }
-          else if (rng.next() < 0.5 && k.dodge && low) { q.hold = 3 + Math.floor(rng.next() * 5); q.at = S.tick - 8 - Math.floor(rng.next() * 18); q.dodge = q.hold + 2 + Math.floor(rng.next() * 9); }
+          else if (rng.next() < 0.5 && k.dodge && low && !S.soft) { q.hold = 3 + Math.floor(rng.next() * 5); q.at = S.tick - 8 - Math.floor(rng.next() * 18); q.dodge = q.hold + 2 + Math.floor(rng.next() * 9); }
         }
         if (q.dodge > 0) { q.dodge = Math.max(q.hold + 2, Math.round(q.dodge + rng.gauss() * 3 * big)); if (this.started && now - q.at < p.dodge) q.dodge = Math.max(q.dodge, now - q.at + 1); }
-        q.dir = clamp(q.dir + rng.gauss() * 0.14 * big, -1.2, 1.2); q.nose = clamp(q.nose + rng.gauss() * 0.12 * big, -0.5, 0.6);
+        q.dir = this.flick ? q.dir + rng.gauss() * 0.3 * big : clamp(q.dir + rng.gauss() * 0.14 * big, -1.2, 1.2); q.nose = clamp(q.nose + rng.gauss() * 0.12 * big, -0.5, 0.6);
         if (rng.next() < 0.1 && !low && !dbl && k.dodge && !this.started) q.dodge = q.dodge ? 0 : q.hold + 6;
       }
       if (!this.started && q.at < now + 1) q.at = now + 1;
-      const max = Math.min(150, Math.max(20, S.tick - now + 24));
-      const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, q, slide), max);
+      const max = this.flick ? q.at + q.dodge - now + 26 : Math.min(150, Math.max(20, S.tick - now + 24));
+      const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, q, slide), max, this.flick ? Math.max(1, q.at + q.dodge - now) : 0);
       let sc: number;
       if (ok) sc = J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - (q.at < 1e8 ? 0.02 : 0);
       else sc = -2 - box.miss / 400;
@@ -374,7 +401,7 @@ export class JumpRun {
   recheck(c: Car, w: World, sh: Shared, J: Judge, slide: boolean) {
     if (this.score <= -98) return;
     const box = sh.box; box.setBall(w.ball); box.load(c, w.tick);
-    const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, this.p, slide), Math.min(150, Math.max(20, this.shot.tick - w.tick + 24)));
+    const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, this.p, slide), this.flick ? this.p.at + this.p.dodge - w.tick + 26 : Math.min(150, Math.max(20, this.shot.tick - w.tick + 24)), this.flick ? Math.max(1, this.p.at + this.p.dodge - w.tick) : 0);
     this.ready = ok;
     this.score = ok ? J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - 0.02 : -2 - box.miss / 400;
   }

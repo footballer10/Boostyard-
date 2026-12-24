@@ -12,7 +12,7 @@ import { STYLES } from '../src/bots/types';
 
 interface Job { key: string; a: BotProfile; b: BotProfile; size: number; minutes: number; seed: number }
 const self = fileURLToPath(import.meta.url);
-const team = (p: BotProfile, n: number) => Array.from({ length: n }, (_, i) => ({ ...p, seed: (p.seed ?? 0) + i * 17 }));
+const team = (p: BotProfile, n: number) => Array.from({ length: n }, (_, i) => ({ ...p, style: i && (p as { solo?: boolean }).solo ? 'balanced' as const : p.style, seed: (p.seed ?? 0) + i * 17 }));
 function play(j: Job): MatchResult {
   // swap sides every other match
   const r = playMatch(j.seed % 2 ? [team(j.b, j.size), team(j.a, j.size)] : [team(j.a, j.size), team(j.b, j.size)], { minutes: j.minutes, seed: j.seed });
@@ -54,6 +54,8 @@ async function main() {
     const A = num(0, 7), B = num(1, 5), size = num(4, 1); add(`${size}v${size} L${A} v L${B}`, { level: A, style: 'balanced' }, { level: B, style: 'balanced' }, size, num(2, 6), num(3, 5));
   } else if (mode === 'styles') {
     const l = num(0, 7), size = num(3, 2); for (const st of STYLES as Style[]) add(`L${l} ${st}`, { level: l, style: st }, { level: l, style: 'balanced' }, size, num(1, 4), num(2, 5));
+  } else if (mode === 'mixed') {      // one player with the style, the rest balanced
+    const l = num(0, 7), size = num(3, 2); for (const st of STYLES as Style[]) add(`L${l} ${st}+`, { level: l, style: st, solo: true } as BotProfile, { level: l, style: 'balanced' }, size, num(1, 4), num(2, 5));
   }
   const t = Date.now(), res = await run(jobs);
   console.table(rows.map((r) => row(r.key, res.get(r.key) || [], r.size, r.minutes)).reduce((o, r) => { const { match, ...x } = r; o[match] = x; return o; }, {} as Record<string, unknown>));

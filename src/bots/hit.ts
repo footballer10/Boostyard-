@@ -51,7 +51,8 @@ export class Sandbox {
   // results
   hit = false; hitK = 0; miss = 0; vx = 0; vy = 0; vz = 0; x = 0; y = 0; z = 0; aim = 0;
   // Runs the policy until shortly after the car touches the ball, or for max ticks.
-  run(p: Policy, max: number): boolean {
+  // With `after`, touches in the first ticks don't end the run (the ball is resting on the car).
+  run(p: Policy, max: number, after = 0): boolean {
     const w = this.world, c = this.car, b = w.ball;
     copyCar(this.from!, c); w.tick = this.tick0;
     b.px = this.bx; b.py = this.by; b.pz = this.bz; b.vx = this.bvx; b.vy = this.bvy; b.vz = this.bvz; b.wx = this.bwx; b.wy = this.bwy; b.wz = this.bwz;
@@ -62,12 +63,13 @@ export class Sandbox {
     for (let k = 0; k < end; k++) {
       p(c, k, c.controls, w);
       w.step();
-      if (c.lastTouch > 0 && !this.hit) { this.hit = true; this.hitK = k; end = Math.min(max + 5, k + 5); this.miss = 0; }
+      if (c.lastTouch > 0 && !this.hit && (after === 0 || (k >= after && c.lastTouch >= this.tick0 + after))) { this.hit = true; this.hitK = k; end = Math.min(max + 5, k + 5); this.miss = 0; }
       if (!this.hit) {
         const dx = b.px - c.px, dy = b.py - c.py, dz = b.pz - c.pz - 20, d = dx * dx + dy * dy + dz * dz;
-        if (d < far) far = d; else if (d > far + 90000) break;      // already going away
+        if (d < far) far = d; else if (after === 0 && d > far + 90000) break;      // already going away
       }
     }
+    if (after > 0) this.hit = true;
     if (!this.hit) this.miss = Math.sqrt(far);
     this.vx = b.vx; this.vy = b.vy; this.vz = b.vz; this.x = b.px; this.y = b.py; this.z = b.pz;
     return this.hit;

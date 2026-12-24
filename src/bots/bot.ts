@@ -1,7 +1,8 @@
 import type { Car, Controls } from '../sim/car';
 import { noControls } from '../sim/car';
 import type { World } from '../sim/world';
-import type { BotProfile, Call } from './types';
+import { canUse } from '../sim/items';
+import type { BotProfile, Call, Style } from './types';
 import type { Skill } from './skill';
 import { skillFor } from './skill';
 import { sharedFor, driveTime, landPose } from './shared';
@@ -15,6 +16,7 @@ import type { Pose } from './drive';
 import { findLanding } from './air';
 import { STEP } from './predict';
 import type { Path } from './predict';
+import { carry, carrying } from './carry';
 import { Rng, clamp, lerp, wrap } from './util';
 
 type Mode = 'kickoff' | 'shoot' | 'go' | 'hunt' | 'idle';
@@ -54,29 +56,61 @@ export class Bot {
     this.reset();
   }
   reset() {
-    this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.mode = 'idle'; this.next = 0; this.tick = -1; this.callKind = null; this.lazyTill = -1;
+    this.move = null; this.hasShot = this.jumpOn = this.flyOn = this.carryOn = false; this.mode = 'idle'; this.next = 0; this.tick = -1; this.callKind = null; this.lazyTill = -1;
     this.steer = 0; this.thr = 0; this.kicked = false; this.kickPlan = 0; this.errTick = -1e9; this.restT = 0; this.slow = 0; this.backTill = -1; this.noFlip = 0;
   }
   call(c: Call, from: number) { this.callKind = c; this.callFrom = from; this.callEnd = c ? 480 : -1; this.next = 0; }
 
   think(w: World): Controls {
+    const out = this.act(w);
+    out.item = !!this.c && w.rules.items && !w.ballGone && this.useItem(w);
+    return out;
+  }
+  // Power-up mode: is now a good moment for the trick in hand?
+  private itemAt = 0;
+  private useItem(w: World): boolean {
+    const c = this.c, i = w.cars.indexOf(c), id = w.items.has[i];
+    if (!id) { this.itemAt = 0; return false; }
+    if (!this.itemAt) this.itemAt = w.tick + 60 + Math.round(this.rng.next() * 200);
+    if (w.tick < this.itemAt || !canUse(w, i) || w.tick % 6 > 2) return false;
+    if (w.tick > this.itemAt + 1500 + this.skill.level * 120) return true;       // use it or lose it
+    const b = w.ball, f = this.f, D = Math.hypot(b.px - c.px, b.py - c.py, b.pz - c.pz), p = this.path;
+    const danger = p.goalAt >= 0 && p.goalTeam !== c.team, gt = danger ? (p.timeOf(p.goalAt) - w.tick) / 120 : 9;
+    const G = this.judge.goal, aim = Math.abs(wrap(Math.atan2(G.y - b.py, G.x - b.px) - Math.atan2(b.py - c.py, b.px - c.px))), out = (b.py - c.py) * f > 0;
+    let foe = 9e9; for (const o of w.cars) if (o.team !== c.team && !o.demoed) foe = Math.min(foe, Math.hypot(o.px - c.px, o.py - c.py));
+    if (this.skill.level < 3 && this.rng.next() < 0.004) return true;
+    switch (id) {
+      case 'magnet': return D < 700 && !danger && c.onGround;
+      case 'punch': return danger ? out && D < 2200 && gt < 1.6 : aim < 0.22 && D < 1500 && b.py * f > -1500;
+      case 'freeze': return danger && gt < 0.9;
+      case 'shield': return danger && gt < 1.4;
+      case 'hook': return D > 700 && D < 3800 && (danger ? gt < 1.8 : this.myT > this.foeT && out);
+      case 'shove': return foe < 1600 && (this.foeT < this.myT || foe < 700);
+      case 'turbo': return c.boost < 40 && c.onGround;
+      case 'swap': return this.myT > this.foeT + 1.2 && this.foeT < 0.8;
+      case 'lift': return danger ? D < 3500 && gt < 1.2 : D < 900 && !this.isLast(w);
+    }
+    return false;
+  }
+  private act(w: World): Controls {
     const out = this.out;
     if (!this.c || this.c.id !== this.carId || this.w !== w || w.cars.indexOf(this.c) < 0) { this.w = w; this.c = w.cars.find((q) => q.id === this.carId)!; this.sh = sharedFor(w); }
     const c = this.c;
     if (!c) return out;
-    if (w.tick < this.tick || w.tick > this.tick + 240) { this.move = null; this.next = 0; this.hasShot = this.jumpOn = this.flyOn = false; this.errTick = -1e9; this.noFlip = 0; this.backTill = -1; if (this.callEnd > 600) this.callEnd = -1; }
+    if (w.tick < this.tick || w.tick > this.tick + 240) { this.move = null; this.next = 0; this.hasShot = this.jumpOn = this.flyOn = this.carryOn = false; this.errTick = -1e9; this.noFlip = 0; this.backTill = -1; if (this.callEnd > 600) this.callEnd = -1; }
     this.tick = w.tick;
     this.sh.update();
     this.path = this.sh.pred.view(this.skill.react);
     if (this.callEnd >= 0 && this.callEnd-- === 0) this.callKind = null;
     out.pitch = out.yaw = out.roll = out.steer = out.throttle = 0; out.jump = out.boost = out.slide = false;
-    if (c.demoed) { this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.next = 0; return out; }
+    if (c.demoed) { this.move = null; this.hasShot = this.jumpOn = this.flyOn = this.carryOn = false; this.next = 0; return out; }
     if (w.ballGone) { this.idle(w); return out; }
     poseOf(c, w.arena.shape, this.P);
     if (this.kickoffTime(w)) { this.kickoff(w); this.finish(); return out; }
     this.kicked = false; this.kickPlan = 0;
 
     if (this.move) { this.debug.state = this.move.name; if (this.move.step(c, w, out)) { this.move = null; this.next = 0; } else return out; }
+    if (this.carryOn && !this.jumpOn && this.runCarry(w)) return out;
     if (this.flyOn && this.runAerial(w)) return out;
     if (this.jumpOn && this.runJump(w)) return out;
     if (w.tick >= this.next) { this.decide(w); this.next = w.tick + this.skill.planEvery; }
@@ -102,7 +136,7 @@ export class Bot {
     if (this.w.rules.unlimitedBoost ? false : this.c.boost <= 0) o.boost = false;
   }
   private idle(w: World) {
-    const c = this.c, o = this.out; this.debug.state = 'idle'; this.move = null; this.jumpOn = this.flyOn = this.hasShot = false; this.next = 0;
+    const c = this.c, o = this.out; this.debug.state = 'idle'; this.move = null; this.jumpOn = this.flyOn = this.hasShot = this.carryOn = false; this.next = 0;
     if (!c.onGround) { recover(c, w, o); return; }
     poseOf(c, w.arena.shape, this.P);
     speedTo(this.P.v, 700, o, false); steerAngle(this.P, wrap(Math.atan2(-this.P.y, -this.P.x) - this.P.h), o); this.finish();
@@ -147,10 +181,11 @@ export class Bot {
       if (this.lazy) this.rank = 0;
       else if (st === 'chaser') this.rank = Math.max(0, ahead - 1 + (this.rng.next() < 0.3 ? 1 : 0));
     }
-    if (st === 'keeper' && this.mates && this.callKind !== 'yours') {
-      const own = this.path.py[this.path.at(w.tick + 60)] * f < -2200;
-      if (ahead === 0 && !own && this.myT > 0.9) this.rank = this.mates;
-      else if (ahead > 0) this.rank = this.mates;
+    // one keeper per team stays home; it comes out for balls near its goal
+    stylesOf(w).set(c.id, st);
+    if (st === 'keeper' && this.mates && this.callKind !== 'yours' && !w.cars.some((o) => o !== c && o.team === c.team && o.id < c.id && stylesOf(w).get(o.id) === 'keeper')) {
+      const own = this.path.py[this.path.at(w.tick + 60)] * f < -2000;
+      if (ahead > 0 || (!own && this.myT > 0.8)) this.rank = Math.max(1, this.mates);
     }
     if (this.callKind === 'defend' || (this.callKind === 'mine' && this.mates)) this.rank = Math.max(this.rank, 1);
   }
@@ -166,19 +201,19 @@ export class Bot {
     const goalT = path.goalAt >= 0 ? (path.timeOf(path.goalAt) - w.tick) / 120 : 9;
     const last = this.isLast(w);
     const i1 = path.at(w.tick + 60), byF = path.py[i1] * f;
-    const deep = byF < -2600;
+    const deep = byF < -0.5 * w.arena.shape.hy;
     let go = this.rank === 0 || (danger && goalT < 3.5);
     if (scoring && goalT < 2.5) go = false;
     if (this.callKind === 'boost' && !danger && c.boost < 80) go = false;
     // close to the ball the plan stands, unless the ball does something new
-    if (go && this.hasShot && this.mode === 'shoot' && this.shot.kind !== 'aerial') {
+    if (go && this.hasShot && this.mode === 'shoot' && this.shot.kind !== 'aerial' && (this.shot.kind !== 'catch' || this.foeT > 1)) {
       const S = this.shot, left = (S.tick - w.tick) / 120;
       if (left > 0 && left < 0.75 && S.born === path.born && Math.abs(approach.angle) < 0.75 && Math.abs(approach.side) < 170 && approach.late < 2450) { busyOf(w).set(c.id, w.tick + 40); return; }
     }
     if (go) {
       const loseCost = (last ? 0.5 : 0.22) * (1.25 - this.aggr) * (c.py * f < b.py * f - 200 ? 0.5 : 1);
       const ok = this.planner.plan({ w, c, sh: this.sh, path, judge: this.judge, skill: k, foeT: this.foeT, nx: this.ex, ny: this.ey, nz: this.ez, aggression: this.aggr,
-        last: this.hasShot ? this.shot : null, loseCost, allowAir: true, maxT: danger ? goalT : 4.5 });
+        last: this.hasShot ? this.shot : null, loseCost, allowAir: true, airLove: st === 'aerial' ? 0.35 : 0, catchLove: !k.dribble || danger || deep ? -1 : st === 'dribbler' ? 1.3 : 0, maxT: danger ? goalT : 4.5 });
       const best = this.planner.best;
       let thr = lerp(-0.12, -0.42, this.aggr);
       if (deep || danger) thr = -9;
@@ -201,6 +236,7 @@ export class Bot {
   }
   private setShot(w: World) {
     const c = this.c, best = this.planner.best, k = this.skill;
+    best.soft = k.dribble && best.kind === 'ground' && best.pGoal < (this.profile.style === 'dribbler' ? 0.8 : 0.1) && this.foeT > (best.tick - w.tick) / 120 + (this.profile.style === 'dribbler' ? 0.25 : 1.2) && best.by * this.f > -3000;
     this.mode = 'shoot'; this.shot.copy(best); this.hasShot = true; busyOf(w).set(c.id, w.tick + 40);
     this.debug.state = 'shoot ' + best.kind; this.debug.target = [best.bx, best.by, best.bz];
     if (best.kind === 'aerial') {
@@ -227,16 +263,45 @@ export class Bot {
   }
   private backTill = -1; private backSteer = 0; private lastThr = 0;
 
+  // ---------------------------------------------------------------- dribbling
+  private carryOn = false; private carryFrom = 0; private wobble = 0;
+  private runCarry(w: World): boolean {
+    const c = this.c, b = w.ball, k = this.skill, o = this.out, now = w.tick, on = carrying(c, w);
+    const D = Math.hypot(b.px - c.px, b.py - c.py);
+    if (!c.onGround || D > 460 || (!on && now - this.carryFrom > 100) || (!on && b.pz < b.radius + 25)) { this.carryOn = false; this.hasShot = false; this.next = now; return false; }
+    if (on) this.carryFrom = Math.max(this.carryFrom, now - 60);
+    if (now % 6 === 0 || !this.judge.nf) this.look(w);
+    busyOf(w).set(c.id, now + 20);
+    const G = this.judge.goal, gy = G.y, gx = clamp(b.px * 0.4, -500, 500), toGoal = Math.abs(gy - b.py);
+    // how soon will someone be on top of us?
+    let press = 9;
+    for (const q of w.cars) if (q.team !== c.team && !q.demoed) { const ex = b.px - q.px, ey = b.py - q.py, L = Math.hypot(ex, ey) || 1, close = ((q.vx - c.vx) * ex + (q.vy - c.vy) * ey) / L; press = Math.min(press, L < 350 ? 0 : close > 100 ? (L - 200) / close : 9); }
+    if (on && (press < 0.75 || toGoal < 2300)) {
+      const J = this.jump, S = this.shot;
+      if (!J.flick || !this.flicking) { S.kind = 'jump'; S.tick = now + 60; S.bx = b.px; S.by = b.py; S.bz = b.pz; J.reset(S, this.rng, k); J.flick = true; this.flicking = true; }
+      J.gx = gx; J.gy = gy; J.shot.tick = now + 60;
+      if (J.p.at < 1e8 && J.p.at <= now && J.ready && J.score > (press < 0.75 ? -0.3 : 0.75)) { J.started = true; J.p.at = now; J.p.dir += this.rng.gauss() * k.aim; this.jumpOn = true; this.carryOn = false; this.flicking = false; J.act(c, now, w, o, J.p, false); this.debug.state = 'flick'; return true; }
+      if (J.p.at <= now) { J.score = -99; J.p.at = 1e9; J.ready = false; }
+      J.tune(c, w, this.sh, this.judge, this.rng, k, k.level >= 8.5 ? 2 : 1, false);
+    } else this.flicking = false;
+    if (now % 40 === 0) this.wobble = this.rng.gauss() * (10 - k.level) * 0.05;
+    carry(c, w, gx, gy, press < 1.5 ? 1500 : 1250, o); o.steer = clamp(o.steer + this.wobble, -1, 1);
+    this.debug.state = on ? 'dribble' : 'catch'; this.debug.target = [gx, gy, 91];
+    return true;
+  }
+  private flicking = false;
+
   // ---------------------------------------------------------------- shooting
   private followShot(w: World) {
     const c = this.c, S = this.shot, o = this.out, k = this.skill, left = (S.tick - w.tick) / 120;
     if (left < -0.1) { this.hasShot = false; this.next = 0; this.drive(w); return; }
+    if (S.kind === 'catch' && left < 0.7 && Math.hypot(w.ball.px - c.px, w.ball.py - c.py) < 420 && Math.abs(approach.angle) < 0.8) { this.carryOn = true; this.carryFrom = w.tick; this.runCarry(w); return; }
     driveShot(c, S, w.tick, w, o, this.mayBoost(S), k.slide);
     this.debug.state = 'shoot ' + S.kind; this.debug.target = [S.bx, S.by, S.bz];
     if (approach.late < 700 && left > 0.8 && k.level < 3) o.throttle = Math.min(o.throttle, 0.8);
     if (k.level < 5 && this.P.v > k.topSpeed) { o.boost = false; if (o.throttle > 0) o.throttle = 0.02; }
     // time to think about the jump?
-    const tj = S.kind === 'ground' ? 0.24 : S.kind === 'wall' ? -1 : this.sh.jumps.time(Math.max(0, S.bz - 55), S.kind === 'double') + 0.17;
+    const tj = S.kind === 'ground' ? 0.24 : S.kind === 'wall' || S.kind === 'catch' ? -1 : this.sh.jumps.time(Math.max(0, S.bz - 55), S.kind === 'double') + 0.17;
     if (left < tj && k.jump && c.uz > 0.85 && Math.abs(approach.angle) < 0.7 && (S.kind !== 'ground' || k.dodge)) {
       this.jump.reset(S, this.rng, k); this.jumpOn = true; this.runJump(w);
     } else if (left > 1.25 && approach.len > 1900 && k.travelFlip) this.maybeFlip(w, approach.late, S.h, Math.abs(approach.angle) < 0.12);
@@ -262,7 +327,7 @@ export class Bot {
       const n = now - J.p.at;
       if (k.airTune && n > 4 && !c.flipped && n % (k.level >= 8 ? 2 : 4) === 0) { J.score -= 0.01; J.tune(c, w, this.sh, this.judge, this.rng, k, 1, false); }
       else if (k.airTune && n % 8 === 7 && !c.flipped) J.recheck(c, w, this.sh, this.judge, false);
-      if (n > 200 || (n > 12 && c.onGround) || (c.lastTouch > J.p.at && now - c.lastTouch > 6) || (now > J.shot.tick + 30 && !c.flipping) || (c.flipped && c.flipTime > 0.7)) {
+      if (n > 200 || (n > 12 && c.onGround) || (c.lastTouch > J.p.at + (J.flick ? J.p.dodge : 0) && now - c.lastTouch > 6) || (now > J.shot.tick + 30 && !c.flipping) || (c.flipped && c.flipTime > 0.7)) {
         this.jumpOn = false; this.hasShot = false; this.next = 0; return false;
       }
     }
@@ -314,21 +379,22 @@ export class Bot {
     const c = this.c, f = this.f, p = this.path, J = this.judge, k = this.skill, hy = w.arena.shape.hy, hx = w.arena.shape.hx;
     const i = p.at(w.tick + 84), bx = p.px[i], by = p.py[i] * f, own = J.own, st = this.profile.style;
     let x: number, y: number, fast = 0.6; this.face = 1; this.why = 'support';
-    const keep = -hy + 280;
+    const S = hy / 5120, ring = own.kind === 'ring', keep = ring ? own.y * f + 420 : -hy + 280;       // S: pitch size compared with the standard one
     if (danger) {                                           // get to where it will cross the line
-      const g = p.goalAt; x = clamp(p.px[g], -J.own.w + 100, J.own.w - 100); y = keep - 150; fast = 1; this.why = 'save';
+      const g = p.goalAt; x = clamp(p.px[g], -J.own.w + 100, J.own.w - 100); y = ring ? keep : keep - 150; fast = 1; this.why = 'save';
     } else if (this.rank === 0 || (last && this.mates === 0)) {
-      if (k.shadow > 0.2 || last) {
+      if (k.level < 2.6 && !danger) { x = p.px[p.at(w.tick + 50)]; y = p.py[p.at(w.tick + 50)] * f - 60; fast = 1; this.face = 0; this.why = 'chase'; }
+      else if (k.shadow > 0.2 || last) {
         // shadow: stay between the ball and our goal, close enough to matter
-        const gap = clamp(1100 + (1 - this.aggr) * 900 + (by + hy) * 0.12, 700, 3200), ox = own.x - bx, oy = -hy - by, L = Math.hypot(ox, oy) || 1;
+        const gap = clamp(1100 + (1 - this.aggr) * 900 + (by + hy) * (st === 'keeper' ? 0.45 : 0.12), 700, st === 'keeper' ? 6000 : 3200) * S, ox = own.x - bx, oy = -hy - by, L = Math.hypot(ox, oy) || 1;
         x = bx + (ox / L) * gap; y = Math.max(keep, by + (oy / L) * gap); fast = 1; this.why = 'shadow';
       } else { x = bx * 0.8; y = by - 700; this.why = 'follow'; fast = 1; }
     } else if (this.rank === 1 && !(last && this.mates > 1) && !(st === 'keeper')) {
-      const gap = by > 1500 ? 2300 : 2600; y = by - gap; x = by > 1200 ? -bx * 0.25 : bx * 0.35;
+      const gap = (by > 1500 * S ? 2300 : 2600) * S; y = by - gap; x = by > 1200 ? -bx * 0.25 : bx * 0.35;
       if (last) y -= 700;
       if (this.callKind === 'pass' && by > 0) y = by - 1300;
-    } else { y = by - 4300; x = bx * 0.25; this.why = 'cover'; if (st === 'keeper') y = Math.min(y, -2600); }
-    if (this.callKind === 'defend') { y = Math.min(y, by - 3500); x = bx * 0.2; this.why = 'defend'; }
+    } else { y = by - 4300 * S; x = bx * 0.25; this.why = 'cover'; if (st === 'keeper') { y = Math.min(y, -hy + 420 + Math.max(0, by) * 0.12); x = clamp(bx * 0.18, -520, 520); this.why = 'in goal'; } }
+    if (this.callKind === 'defend') { y = Math.min(y, by - 3500 * S); x = bx * 0.2; this.why = 'defend'; }
     if (y < keep) { y = keep; x = clamp(x, -650, 650); if (this.profile.weakness === 'nearPostGap') x = -Math.sign(bx) * 600; else x = clamp(bx * 0.2, -500, 500); }
     x = clamp(x, -hx + 500, hx - 500); y = clamp(y, -hy + 200, hy - 700);
     // on the wrong side of the ball: hurry back, round the side the ball isn't on
@@ -355,7 +421,7 @@ export class Bot {
       if (d > (p.big ? 5000 : 1800) || p.cd > d / 1500) continue;
       const t = driveTime(this.route, this.sh.travel, P, p.x, p.y, 0, p.big ? 120 : 80), then = Math.hypot(p.x - this.gx, p.y - this.gy) / 1410;
       let gain = want * (p.big ? 1.5 : 0.24);
-      if (st === 'thief' && p.big && p.y * f > -200) gain *= 2.4;
+      if (st === 'thief' && p.big && p.y * f > -200) gain = gain * 2 + (this.rank > 0 || this.foeT > 1.8 ? 1.2 : 0.2);
       if (p.y * f > w.ball.py * f + 600 && st !== 'thief') gain *= 0.4;
       const v = gain - Math.max(0, t + then - base);
       if (v > best) { best = v; bx = p.x; by = p.y; }
@@ -407,11 +473,11 @@ export class Bot {
   private maybeHunt(w: World): boolean {
     const c = this.c, k = this.skill;
     if (this.mode === 'hunt' && this.prey && !this.prey.demoed && w.tick < this.huntEnd) { return true; }
-    if (this.mode === 'hunt') { this.huntNext = w.tick + 300; this.mode = 'go'; }
+    if (this.mode === 'hunt') { this.huntNext = w.tick + 130; this.mode = 'go'; }
     const demo = this.profile.style === 'demo';
     if (!demo || w.tick < this.huntNext || w.rules.demos === 'off' || c.boost < 20 || !c.onGround) return false;
-    if (this.isLast(w) && this.mates > 0) return false;
-    let best = 2.4, prey: Car | null = null;
+    if (this.isLast(w) && this.mates > 0 && w.ball.py * this.f < 1500) return false;
+    let best = 2.6, prey: Car | null = null;
     for (const o of w.cars) if (o.team !== c.team && !o.demoed && o.pz < 100) {
       const t = driveTime(this.route, this.sh.travel, this.P, o.px + o.vx * 0.8, o.py + o.vy * 0.8, c.boost, 100);
       if (t < best) { best = t; prey = o; }
@@ -434,7 +500,7 @@ export class Bot {
     const c = this.c, k = this.skill, o = this.out, P = this.P, rng = this.rng;
     if (!this.kicked) {
       this.kicked = true; this.kickSide = rng.next() < 0.5 ? -1 : 1; this.kickWait = w.tick + Math.round((this.profile.weakness === 'sleepyKickoff' ? 45 : 0) + rng.next() * k.react * 0.8);
-      this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.look(w);
+      this.move = null; this.hasShot = this.jumpOn = this.flyOn = this.carryOn = false; this.look(w);
       let d0 = Math.hypot(c.px, c.py), order = 0;
       for (const m of w.cars) if (m !== c && m.team === c.team) { const d = Math.hypot(m.px, m.py); if (d < d0 - 5 || (Math.abs(d - d0) <= 5 && (this.humans.includes(m.id) || (!this.humans.includes(c.id) && (m.px - c.px) * this.f < 0)))) order++; }
       this.kickPlan = 1 + order;
@@ -467,5 +533,7 @@ function driveStraight(P: Pose, S: Shot, o: Controls) { steerAngle(P, wrap(Math.
 
 // Which bots are on their way to the ball. Teammates can see that in play, so they share it.
 const going = new WeakMap<World, Map<number, number>>();
+const styles = new WeakMap<World, Map<number, Style>>();
+function stylesOf(w: World) { let m = styles.get(w); if (!m) { m = new Map(); styles.set(w, m); } return m; }
 function busyOf(w: World) { let m = going.get(w); if (!m) { m = new Map(); going.set(w, m); } return m; }
 void STEP; void findLanding; void landPose;

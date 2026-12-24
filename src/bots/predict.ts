@@ -1,4 +1,5 @@
 import { World } from '../sim/world';
+import { HOOP } from '../sim/hoop';
 
 // Where the ball will be, worked out once for all bots in a world. A path is a list of ball states every STEP ticks.
 export const STEP = 4;                       // ticks between samples (30 a second)
@@ -44,7 +45,7 @@ export class Predictor {
       if (k < p.n) {
         const dx = p.px[k] - b.px, dy = p.py[k] - b.py, dz = p.pz[k] - b.pz, ex = p.vx[k] - b.vx, ey = p.vy[k] - b.vy, ez = p.vz[k] - b.vz;
         if (dx * dx + dy * dy + dz * dz < 25 && ex * ex + ey * ey + ez * ez < 100) {
-          if (p.n - k < N * 0.6 && p.goalAt < 0) this.build(p.born);           // same path, just look further
+          if (p.n - k < N * (w.rules.puck ? 0.3 : 0.6) && p.goalAt < 0) this.build(p.born);           // same path, just look further
           return;
         }
       }
@@ -59,10 +60,12 @@ export class Predictor {
     p.t0 = w.tick; p.born = born; p.goalAt = -1; p.goalTeam = -1; p.n = 0;
     const still = b.vx === 0 && b.vy === 0 && b.vz === 0 && b.wx === 0 && b.wy === 0 && b.wz === 0;
     const sh = w.arena.shape, line = sh.hy + 4 + s.radius;
-    for (let i = 0; i < N; i++) {
+    const last = w.rules.puck ? N / 2 : N;            // the puck costs more to follow
+    for (let i = 0; i < last; i++) {
       p.px[i] = s.px; p.py[i] = s.py; p.pz[i] = s.pz; p.vx[i] = s.vx; p.vy[i] = s.vy; p.vz[i] = s.vz;
       p.wx[i] = s.wx; p.wy[i] = s.wy; p.wz[i] = s.wz; p.n = i + 1;
       if (sh.goalD > 0 && Math.abs(s.py) > line) { p.goalAt = i; p.goalTeam = s.py > 0 ? 0 : 1; break; }
+      if (w.rules.hoops && s.pz < HOOP.z - 90 && s.px * s.px + (Math.abs(s.py) - sh.hy + HOOP.back) ** 2 < (HOOP.r - 40) ** 2) { p.goalAt = i; p.goalTeam = s.py > 0 ? 0 : 1; break; }
       if (!still) for (let k = 0; k < STEP; k++) this.sim.stepBallOnly();
     }
   }
