@@ -98,7 +98,7 @@ function fireworks(g: G) {
       const inner = kind === 0 && i % 3 === 0; if (inner) v *= 0.55;
       if (kind === 1) { const b = (i / n) * TAU; dx = Math.cos(b); dy = Math.sin(b) * Math.sin(tilt); dz = Math.sin(b) * Math.cos(tilt); if (i % 4 === 0) { v *= 0.35; dy += rr(-0.5, 0.5); } }
       if (kind === 3) { const b = (i / n) * TAU, w = Math.sin(b); dx = w * w * w; dy = 0.81 * Math.cos(b) - 0.31 * Math.cos(2 * b) - 0.12 * Math.cos(3 * b) - 0.06 * Math.cos(4 * b); dz = rr(-0.06, 0.06); v = sp; }
-      q.at(X, Y, Z).vel(dx * v, dy * v, dz * v); q.delay = T; q.life = (kind === 2 ? 1.9 : 1.35) * rr(0.8, 1); q.size(big ? 0.15 : 0.12, 0.05);
+      q.at(X, Y, Z).vel(dx * v, dy * v, dz * v); q.delay = T; q.life = (kind === 2 ? 1.9 : 1.35) * rr(0.8, 1); q.size(big ? 0.21 : 0.16, 0.07);
       if (kind === 2) q.col([1.7, 1.15, 0.35], 1, [1.2, 0.35, 0.04], 1); else if (inner) q.col(c2, 1.7, c2, 1.2); else q.col(c, 2, c, 1.3);
       q.emit();
     }
@@ -110,18 +110,18 @@ function fireworks(g: G) {
 function blackhole(g: G) {
   const { q, sl, so, sh } = g, T = 1.45, y = Math.max(4.2, g.y), z = g.z + g.in_ * 3, A: RGB = [1.5, 0.55, 1.9], B: RGB = [0.25, 0.1, 1.3], C: RGB = [1.7, 0.85, 0.25];
   // pull everything in
-  so.def(SL.hole).at(g.x, y, z).size(0, 2.3).col(C, 1.2); so.life = T + 0.08; so.emit();
-  sh.def(SH.disk).at(g.x, y, z).norm(0.18, 1, 0.22 * g.in_).size(7.2).col(C, 1.1, A, 0.8); sh.life = T; sh.add = 0.5; sh.emit();
-  sh.def(SH.thin).at(g.x, y, z).face().size(2.45, 2.75).col([1.8, 1.3, 0.9]); sh.life = T; sh.param = 2.4; sh.grow = 1; sh.add = 0.7; sh.emit();
+  so.def(SL.hole).at(g.x, y, z).size(0, 3).col(C, 0.9); so.life = T + 0.08; so.emit();
+  sh.def(SH.disk).at(g.x, y, z).norm(0.18, 1, 0.22 * g.in_).size(9.6).col(C, 0.62, A, 0.55); sh.life = T; sh.add = 0.5; sh.emit();
+  sh.def(SH.thin).at(g.x, y, z).face().size(3.2, 3.5).col([1.5, 0.95, 0.5]); sh.life = T; sh.param = 2; sh.grow = 1; sh.add = 0.7; sh.emit();
   for (let i = 0; i < 4; i++) { sh.def(SH.thin).at(g.x, 0.05, g.z).size(26 - i * 2, 2).col(B, 1.1); sh.delay = i * 0.3; sh.life = 0.75; sh.param = 1.6; sh.grow = 1; sh.add = 0.6; sh.emit(); }
   floorGlow(g, 0, 15, B, T + 0.3, 0.8, g.x, z);
   q.def(); q.sprite = SP.spark; q.add = 0.75; q.stretch = 0.09; q.grow = 1; q.fadeIn = 0.25; q.out = 0.95; q.px = g.x; q.py = y; q.pz = z;
   for (let i = N(g, 330); i--;) {
-    const r = rr(7, 19), a = rnd() * TAU, l = rr(0.45, 0.95), h = rr(-3.4, 8), k = (r - 1.6) / (r * l);
-    q.at(g.x + Math.cos(a) * r, Math.max(0.3, y + h), z + Math.sin(a) * r); q.vel((g.x - q.x) * k, (y - q.y) / l, (z - q.z) * k); q.orbit = 2.7; q.life = l; q.delay = rr(0, T - l); q.size(0.13, 0.05);
-    q.col(i % 3 ? A : C, 1.1, i % 3 ? C : WHITE, 1.4); q.emit();
+    const r = rr(7, 19), a = rnd() * TAU, l = rr(0.45, 0.95), h = rr(-3.4, 7), k = (r - 3.2) / (r * l);
+    q.at(g.x + Math.cos(a) * r, Math.max(0.3, y + h), z + Math.sin(a) * r); q.vel((g.x - q.x) * k, (y - q.y) * 0.9 / l, (z - q.z) * k); q.orbit = 2.7; q.life = l; q.delay = rr(0, T - l); q.size(0.13, 0.05);
+    q.col(i % 3 ? A : C, 0.9, C, 0.9); q.emit();
   }
-  g.sd.def(SD.rock); g.sd.grav = 0;
+  for (let i = N(g, 26); i--;) { const a = rnd() * TAU, r = rr(8, 17), l = rr(0.8, 1.2), X = g.x + Math.cos(a) * r, Z = z + Math.sin(a) * r, Y = rr(0.3, 9), e = (1 - Math.exp(-1.2 * l)) / 1.2; g.sd.def(i % 3 ? SD.plate : SD.rock).at(X, Y, Z).vel((g.x - X) / e, (y - Y) / e, (z - Z) / e).size(rr(0.2, 0.5)).col(i % 2 ? [0.3, 0.2, 0.5] : g.team, 0.7); g.sd.grav = 0; g.sd.delay = rr(0, T - l); g.sd.life = l; g.sd.spin = 7; g.sd.emit(); }
   // the release
   const X = g.x; g.z = z; const oy = g.y; g.y = y;
   sh.def(SH.flash).at(X, y, z).face().size(5, 17).col([1.6, 1.3, 1.9], 1.1, A, 1); sh.delay = T; sh.life = 0.4; sh.add = 0.85; sh.emit();
@@ -142,14 +142,14 @@ function crystal(g: G) {
   flash(g, 0, 7, [0.6, 1.3, 1.7], 1.1); ring(g, 0, 20, 0.8, [0.5, 1.2, 1.6], [0.2, 0.3, 1.2], 0.6); floorGlow(g, 0, 17, [0.12, 0.55, 1.2], T + 0.7, 0.9);
   const n = Math.round(13 + 12 * clamp(g.k));
   for (let i = 0; i < n; i++) {
-    const a = i * 2.39996, r = Math.sqrt(i / n) * 7.2, main = i === 0, h = main ? 6.4 : rr(1.6, 4) * (1.25 - r / 11), x = g.x + Math.cos(a) * r * 1.15, z = g.z + g.in_ * 2.5 + Math.sin(a) * r * 0.75, c = main ? C[0] : C[i % 4];
+    const a = i * 2.39996, r = Math.sqrt(i / n) * 10, main = i === 0, h = main ? 8.6 : rr(2.4, 5.6) * (1.25 - r / 15), x = g.x + Math.cos(a) * r * 1.15, z = g.z + g.in_ * 2.5 + Math.sin(a) * r * 0.75, c = main ? C[0] : C[i % 4];
     const lx = main ? 0.06 : Math.cos(a) * r * 0.095, lz = main ? 0.05 : Math.sin(a) * r * 0.095, dl = main ? 0 : 0.05 + r * 0.045;
-    sd.def(SD.crystal).at(x, -0.3, z).size(main ? 1.5 : h * 0.24, h, main ? 1.5 : h * 0.24).col(c, 0.9); sd.mode = 1; sd.ax = lx; sd.ay = 1; sd.az = lz; sd.delay = dl; sd.growT = 0.22; sd.glow = 0.55; sd.life = T - dl + r * 0.02; sd.emit();
+    sd.def(SD.crystal).at(x, -0.3, z).size(main ? 1.9 : h * 0.25, h, main ? 1.9 : h * 0.25).col(c, 0.75); sd.mode = 1; sd.ax = lx; sd.ay = 1; sd.az = lz; sd.delay = dl; sd.growT = 0.22; sd.glow = 0.55; sd.life = T - dl + r * 0.02; sd.emit();
     const tb = T + r * 0.02, L = Math.hypot(lx, 1, lz);
     // shatter along the crystal's own length
     for (let j = N(g, main ? 20 : 8); j--;) {
       const f = rr(0.1, 1.6) * h; sd.def(rnd() < 0.7 ? SD.crystal : SD.block).at(x + (lx / L) * f, f / L, z + (lz / L) * f).vel(lx * 9 + rr(-7, 7), rr(2, 12), lz * 9 + rr(-6, 6) + g.in_ * 3).col(c, 0.95);
-      const s = rr(0.12, 0.36) * (main ? 1.5 : 1); sd.size(s * 0.6, s * 1.3, s * 0.6); sd.delay = tb; sd.life = rr(1.1, 2.1); sd.spin = 11; sd.glow = 0.7; sd.emit();
+      const s = rr(0.18, 0.5) * (main ? 1.5 : 1); sd.size(s * 0.6, s * 1.3, s * 0.6); sd.delay = tb; sd.life = rr(1.1, 2.1); sd.spin = 11; sd.glow = 0.7; sd.emit();
     }
     q.def(); q.sprite = SP.twinkle; q.mode = 3; q.add = 0.85; q.drag = 1.6; q.grav = -1.5; q.col([1.3, 1.6, 1.9], 1, c, 1.6);
     for (let j = N(g, main ? 26 : 8); j--;) { const f = rr(0.1, 1.6) * h; q.at(x + (lx / L) * f, f, z + (lz / L) * f).burst(2, 12, true); q.delay = tb; q.life = rr(0.6, 1.6); q.size(rr(0.14, 0.32), 0.05); q.emit(); }
@@ -163,8 +163,8 @@ function crystal(g: G) {
 function tornado(g: G) {
   const { q, sl, sd } = g, life = 2.7, z = g.z + g.in_ * 5, D: RGB = [0.42, 0.46, 0.62], hot = g.hot;
   ring(g, 0, 22, 0.9, [0.8, 0.85, 1], g.team, 0.8, 0.05, SH.shock, g.x, z); floorGlow(g, 0, 15, g.team, life, 0.8, g.x, z);
-  sl.def(SL.funnel).at(g.x, 0, z).size(0, 6.6, 17).col([0.75, 0.82, 1.05], 1, [g.team[0] * 0.55 + 0.03, g.team[1] * 0.55 + 0.03, g.team[2] * 0.55 + 0.05], 1); sl.life = life; sl.add = 0.12; sl.seed = 2; sl.wob = 1; sl.alpha = 0.92; sl.emit();
-  sl.def(SL.funnel).at(g.x, 0, z).size(0, 4, 15).col(hot, 1.1, g.team, 1); sl.life = life; sl.add = 0.7; sl.seed = 7; sl.wob = 1; sl.alpha = 0.7; sl.emit();
+  sl.def(SL.funnel).at(g.x, 0, z).size(0, 7.6, 18).col([0.5, 0.55, 0.72], 1, [g.team[0] * 0.3 + 0.03, g.team[1] * 0.3 + 0.03, g.team[2] * 0.3 + 0.05], 1); sl.life = life; sl.add = 0.12; sl.seed = 2; sl.wob = 1; sl.alpha = 0.92; sl.emit();
+  sl.def(SL.funnel).at(g.x, 0, z).size(0, 5.4, 16).col(hot, 0.7, g.team, 0.8); sl.life = life; sl.add = 0.55; sl.seed = 7; sl.wob = 1; sl.alpha = 0.5; sl.emit();
   // dust skirt and cloud crown
   q.def(); q.px = g.x; q.pz = z; q.grow = 1.4; q.out = 0.35; q.fadeIn = 0.15; q.alpha = 0.6; q.add = 0;
   for (let i = N(g, 80); i--;) { const a = rnd() * TAU, r = rr(1.6, 5), top = i % 3 === 0; q.sprite = i & 1 ? SP.puff : SP.puff2; q.at(g.x + Math.cos(a) * r, top ? rr(12, 16) : rr(0.2, 1.3), z + Math.sin(a) * r); q.vel(Math.cos(a) * (top ? 2.5 : 3.5), top ? 0.3 : rr(0.2, 1.2), Math.sin(a) * (top ? 2.5 : 3.5)); q.orbit = top ? 1.6 : 2.6; q.delay = rr(top ? 0.35 : 0, life - 1.1); q.life = rr(0.7, 1.2); q.size(0.5, top ? 2.2 : 1.5); q.col(D, top ? 0.8 : 1, D, 0.45); q.emit(); }
@@ -172,7 +172,7 @@ function tornado(g: G) {
   q.def(); q.px = g.x; q.pz = z; q.grow = 1; q.out = 0.85; q.fadeIn = 0.05; q.mode = 1; q.spin = 7;
   for (let i = N(g, 230); i--;) { const a = rnd() * TAU; q.sprite = i % 3 ? SP.card : SP.leaf; q.at(g.x + Math.cos(a) * 0.9, 0.2, z + Math.sin(a) * 0.9); q.life = rr(1, 1.7); const o = rr(2.2, 5.6) / q.life; q.vel(Math.cos(a) * o, rr(11, 16.5) / q.life, Math.sin(a) * o); q.orbit = rr(4.2, 6); q.delay = rr(0.05, life - q.life); q.size(rr(0.12, 0.22)); q.col(i % 2 ? hot : i % 5 ? g.team : WHITE, i % 2 ? 0.9 : 1.1); q.emit(); }
   q.def(); q.px = g.x; q.pz = z; q.sprite = SP.spark; q.add = 0.8; q.stretch = 0.05; q.grow = 1; q.fadeIn = 0.1;
-  for (let i = N(g, 170); i--;) { const a = rnd() * TAU; q.at(g.x + Math.cos(a), 0.3, z + Math.sin(a)); q.life = rr(0.8, 1.4); const o = rr(1.4, 5.2) / q.life; q.vel(Math.cos(a) * o, rr(10, 17) / q.life, Math.sin(a) * o); q.orbit = rr(5, 7.5); q.delay = rr(0, life - q.life); q.size(0.09, 0.05); q.col(hot, 1.2); q.emit(); }
+  for (let i = N(g, 90); i--;) { const a = rnd() * TAU; q.at(g.x + Math.cos(a), 0.3, z + Math.sin(a)); q.life = rr(0.8, 1.4); const o = rr(1.4, 5.2) / q.life; q.vel(Math.cos(a) * o, rr(10, 17) / q.life, Math.sin(a) * o); q.orbit = rr(5, 7.5); q.delay = rr(0, life - q.life); q.size(0.09, 0.05); q.col(hot, 1.2); q.emit(); }
   // flung out when it dies
   g.y = 6; const oz = g.z; g.z = z; ring(g, life - 0.35, 34, 1, hot, g.team, 0.6);
   for (let i = N(g, 26); i--;) { const a = rnd() * TAU, y = rr(2, 13); sd.def(i % 3 ? SD.plate : SD.block).at(g.x + Math.cos(a) * 3, y, z + Math.sin(a) * 3).vel(-Math.sin(a) * rr(6, 15), rr(2, 8), Math.cos(a) * rr(6, 15)); sd.col(i % 2 ? g.team : [0.7, 0.72, 0.8], 0.9); sd.size(rr(0.2, 0.42)); sd.delay = life - 0.5; sd.life = rr(1.1, 1.7); sd.spin = 9; sd.emit(); }
@@ -185,7 +185,7 @@ function neon(g: G) {
   sh.def(SH.grid).at(g.x, 0.04, z).size(38).col(A, 1, B, 1.1); sh.life = 2.6; sh.add = 0.7; sh.seed = 3; sh.emit();
   sl.def(SL.wire).at(g.x, 0, z).size(1, 15).col(A, 1, B, 1); sl.life = 1.9; sl.add = 0.7; sl.emit();
   sl.def(SL.wire).at(g.x, 0, z).size(1, 9).col(B, 1.1, g.hot, 1); sl.life = 1.6; sl.delay = 0.35; sl.add = 0.7; sl.emit();
-  flash(g, 0, 10, B, 1.2, 0.3); for (let i = 0; i < 3; i++) ring(g, i * 0.42, 34, 1, i & 1 ? B : A, g.team, 0.9, 0.06, SH.thin, g.x, z);
+  flash(g, 0, 10, B, 1.2, 0.3); for (let i = 0; i < 3; i++) ring(g, i * 0.42, 34, 1, i & 1 ? B : A, g.team, 1.6, 0.06, SH.thin, g.x, z);
   // equaliser towers sweeping outwards
   for (let i = -6; i <= 6; i++) { const d = Math.abs(i), h = [11, 6.5, 9, 5, 7.5, 4, 5.5][d]; for (let p = 0; p < 2; p++) { sl.def(SL.pillar).at(g.x + i * 2.3, 0, z + g.in_ * (3 - d * 0.75)).size(0.55, 0.42, p ? h * 0.75 : h).col(i % 2 ? A : B, 1.15); sl.delay = 0.1 + d * 0.075 + p * 0.72; sl.life = 0.85; sl.add = 0.6; sl.emit(); } }
   q.def(); q.add = 0.35; q.rot = 0; q.out = 0.8; q.grow = 1;
@@ -195,17 +195,17 @@ function neon(g: G) {
 }
 
 function lava(g: G) {
-  const { q, sh, sl, sd } = g, z = g.z + g.in_ * 4, H: RGB = [2.1, 0.85, 0.1], R: RGB = [1.35, 0.13, 0.01], D: RGB = [0.05, 0.03, 0.035];
+  const { q, sh, sl, sd } = g, z = g.z + g.in_ * 4, H: RGB = [1.5, 0.42, 0.03], R: RGB = [0.95, 0.06, 0.005], D: RGB = [0.05, 0.03, 0.035];
   sh.def(SH.crack).at(g.x, 0.04, z).size(3, 15).col(H, 1, R, 1); sh.life = 3; sh.grow = 5; sh.seed = rnd(); sh.emit();
   floorGlow(g, 0, 20, [1.3, 0.25, 0.02], 2.7, 0.9, g.x, z); g.y = 1.5; g.z = z; flash(g, 0.12, 11, H, 1, 0.3); ring(g, 0.12, 27, 1, H, R, 0.9);
-  for (let i = 0; i < 3; i++) { const o = [0, -5.2, 5][i], h = [15, 7.5, 9][i], d = [0.12, 0.42, 0.7][i]; sl.def(SL.column).at(g.x + o, 0, z + g.in_ * (i ? 1.5 : 0)).size(0, i ? 0.95 : 1.75, h).col(H, 1, R, 1); sl.delay = d; sl.life = i ? 1.25 : 1.9; sl.add = 0.12; sl.seed = i; sl.emit(); sl.def(SL.column).at(g.x + o, 0, z + g.in_ * (i ? 1.5 : 0)).size(0, i ? 0.5 : 0.95, h * 0.85).col([2.4, 1.7, 0.6], 1, H, 1); sl.delay = d; sl.life = i ? 1.1 : 1.7; sl.add = 0.4; sl.emit(); }
+  for (let i = 0; i < 3; i++) { const o = [0, -5.2, 5][i], h = [17, 9, 11][i], d = [0.12, 0.42, 0.7][i]; sl.def(SL.column).at(g.x + o, 0, z + g.in_ * (i ? 1.5 : 0)).size(0, i ? 1.3 : 2.4, h).col(H, 1, R, 1); sl.delay = d; sl.life = i ? 1.25 : 1.9; sl.add = 0.12; sl.seed = i; sl.emit(); sl.def(SL.column).at(g.x + o, 0, z + g.in_ * (i ? 1.5 : 0)).size(0, i ? 0.65 : 1.25, h * 0.85).col([1.7, 0.95, 0.18], 1, H, 1); sl.delay = d; sl.life = i ? 1.1 : 1.7; sl.add = 0.4; sl.emit(); }
   for (let i = N(g, 30); i--;) {
     const m = i % 3, ox = [0, -5.2, 5][m], a = rnd() * TAU, s = rr(3, 10), vy = rr(12, 20), t0 = [0.15, 0.45, 0.72][m] + rnd() * 0.8, X = g.x + ox, vx = Math.cos(a) * s, vz = Math.sin(a) * s + g.in_ * 2, T = (2 * vy) / 19;
     arc(g, X, 0.3, z, vx, vy, vz, -19, 0, t0, T, 16, rr(0.24, 0.42), 0.36, RB.flame, [1.7, 0.42, 0.03], 1, 0.15);
     q.def(); q.sprite = SP.ember; q.at(X, 0.3, z).vel(vx, vy, vz); q.grav = -19; q.delay = t0; q.life = T; q.size(rr(0.45, 0.7), 0.4); q.out = 0.97; q.add = 0; q.col([2.3, 1.1, 0.2], 1, R, 1.1); q.emit();
     if (i % 2 === 0) { sh.def(SH.splat).at(X + vx * T, 0.05, z + vz * T).size(0.4, rr(1.1, 2)).col([1.7, 0.5, 0.04], 1, R, 1); sh.delay = t0 + T; sh.life = 1.2; sh.grow = 7; sh.add = 0.1; sh.seed = rnd(); sh.rot = rnd() * 6; sh.emit(); }
   }
-  for (let i = N(g, 34); i--;) { const a = rnd() * TAU; sd.def(SD.rock).at(g.x + rr(-1.5, 1.5), 0.5, z).vel(Math.cos(a) * rr(3, 13), rr(8, 19), Math.sin(a) * rr(3, 13) + g.in_ * 3); sd.col([0.13, 0.09, 0.09]); sd.size(rr(0.2, 0.55)); sd.delay = 0.12 + rnd() * 0.15; sd.life = rr(1.8, 2.7); sd.grav = 19; sd.emit(); }
+  for (let i = N(g, 34); i--;) { const a = rnd() * TAU; sd.def(SD.rock).at(g.x + rr(-1.5, 1.5), 0.5, z).vel(Math.cos(a) * rr(3, 13), rr(8, 19), Math.sin(a) * rr(3, 13) + g.in_ * 3); sd.col([0.06, 0.035, 0.035]); sd.size(rr(0.2, 0.55)); sd.delay = 0.12 + rnd() * 0.15; sd.life = rr(1.8, 2.7); sd.grav = 19; sd.emit(); }
   q.def(); q.grow = 1.6; q.fadeIn = 0.12; q.out = 0.3; q.drag = 1.4; q.grav = 2.2; q.alpha = 0.75; q.add = 0;
   for (let i = N(g, 52); i--;) { q.sprite = i & 1 ? SP.puff : SP.puff2; q.at(g.x + rr(-2, 2), rr(1, 8), z + rr(-2, 2)).burst(2, 7, true); q.delay = rr(0.15, 1.6); q.life = rr(1, 1.8); q.size(0.7, rr(1.8, 3)); q.spin = rr(-0.7, 0.7); q.col([0.5, 0.09, 0.03], 1, D, 1); q.emit(); }
   q.def(); q.sprite = SP.ember; q.add = 0.85; q.turb = 1.6; q.drag = 0.7; q.grav = 1; q.grow = 1; q.mode = 3;
@@ -269,17 +269,17 @@ function lightning(g: G) {
 }
 
 function bubbles(g: G) {
-  const { q, sh, sl } = g, C: RGB[] = [[0.3, 0.95, 1.2], [1.1, 0.45, 1.05], [0.45, 1.15, 0.7], g.hot], z = g.z + g.in_ * 3;
+  const { q, sh, sl } = g, C: RGB[] = [[0.08, 0.6, 0.95], [0.95, 0.16, 0.7], [0.15, 0.85, 0.35], g.hot, [0.35, 0.2, 1]], z = g.z + g.in_ * 5;
   ring(g, 0, 20, 0.8, [0.6, 1.2, 1.4], g.team, 0.6); floorGlow(g, 0, 16, g.team, 1.6, 0.6);
   q.def(); q.add = 0.05; q.alpha = 0.9; q.drag = 2.8; q.col([0.9, 1, 1.1], 1, [0.6, 0.8, 1], 1); q.out = 0.4;   // foam
   for (let i = N(g, 34); i--;) { q.sprite = i % 3 ? SP.puff : SP.puff2; q.at(g.x, 0.6, z).burst(6, 17, true); q.vy *= 0.35; q.life = rr(0.6, 1.2); q.size(0.5, 1.4); q.emit(); }
   const n = Math.round(16 + 14 * clamp(g.k));
   for (let i = 0; i < n; i++) {
-    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / n) * 11, big = i % 7 === 0, R = big ? rr(1.9, 2.6) : rr(0.7, 1.5), pop = 1.15 + (i / n) * 1.25 + rr(-0.08, 0.08), t0 = rnd() * 0.25, c = C[i % 4], vx = (Math.cos(a) * r) / pop, vz = (Math.sin(a) * r * 0.7 + g.in_ * 5) / pop, vy = rr(3, 8.5) / pop + 1, L = pop - t0;
+    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / n) * 16, big = i % 7 === 0, R = big ? rr(2.2, 3.1) : rr(0.9, 1.8), pop = 1.15 + (i / n) * 1.25 + rr(-0.08, 0.08), t0 = rnd() * 0.25, c = C[i % 5], vx = (Math.cos(a) * r) / pop, vz = (Math.sin(a) * r * 0.7 + g.in_ * 5) / pop, vy = rr(2, 13) / pop + 0.6, L = pop - t0;
     sl.def(SL.bubble).at(g.x, 1, z).size(0, R).col(c, 1); sl.vx = vx; sl.vy = vy; sl.vz = vz; sl.wob = 0.045; sl.seed = rnd() * 9; sl.delay = t0; sl.life = L; sl.add = 0.55; sl.emit();
     const X = g.x + vx * L, Y = 1 + vy * L, Z = z + vz * L;
-    sh.def(SH.thin).at(X, Y, Z).face().size(R, R * 2).col([1.2, 1.4, 1.5], 1, c, 1); sh.delay = pop; sh.life = 0.3; sh.param = 2; sh.add = 0.6; sh.emit();
-    if (big) { sh.def(SH.impact).at(X, Y, Z).face().size(R, R * 2.3).col([1.2, 1.4, 1.5], 1, c, 1.2); sh.delay = pop; sh.life = 0.25; sh.add = 0.5; sh.seed = rnd(); sh.emit(); }
+    sh.def(SH.thin).at(X, Y, Z).face().size(R, R * 2).col(c, 1.1); sh.delay = pop; sh.life = 0.3; sh.param = 2; sh.add = 0.6; sh.emit();
+    if (big) { sh.def(SH.impact).at(X, Y, Z).face().size(R, R * 2.3).col([0.9, 1, 1.1], 1, c, 1.1); sh.delay = pop; sh.life = 0.25; sh.add = 0.5; sh.seed = rnd(); sh.emit(); }
     q.def(); q.sprite = SP.drop; q.add = 0.15; q.grav = -9; q.drag = 1; q.out = 0.8; q.grow = 1;
     for (let j = N(g, big ? 24 : 11); j--;) { q.burst(1, 1); q.at(X + q.vx * R, Y + q.vy * R, Z + q.vz * R); const s = rr(2, 7); q.vx *= s; q.vy *= s; q.vz *= s; q.delay = pop; q.life = rr(0.5, 1); q.size(rr(0.06, 0.15), 0.04); q.col(c, 1); q.emit(); }
     q.def(); q.sprite = SP.bubble; q.add = 0.4; q.grav = 1; q.drag = 1.5; q.turb = 0.4; q.out = 0.95;
@@ -294,12 +294,12 @@ function sakura(g: G) {
   floorGlow(g, 0, 20, [1, 0.25, 0.45], 2, 0.75); ring(g, 0, 24, 1, P2, P1, 0.6);
   sh.def(SH.thin).at(g.x, y, z).norm(0, 0.12, g.in_).size(2, 13).col(P2, 1.1); sh.life = 0.9; sh.param = 1.4; sh.emit();
   q.def(); q.sprite = SP.petal; q.mode = 1; q.out = 0.8; q.grow = 1; q.drag = 1.7;
-  const n = N(g, 430);
+  const n = N(g, 620);
   for (let i = 0; i < n; i++) {
     // petals leave along a five-lobed rose, so the burst keeps the flower's outline
     const a = i * 2.39996, lobe = 0.45 + 0.55 * Math.abs(Math.cos(a * 2.5)), s = 30 * lobe * Math.sqrt((i + 1) / n), late = i % 3 === 0;
     q.at(g.x + Math.cos(a) * lobe * 3, y + Math.sin(a) * lobe * 3, z).vel(Math.cos(a) * s * (late ? 0.7 : 1), Math.sin(a) * s * (late ? 0.6 : 1) + 1, g.in_ * rr(1, 9)); q.turb = rr(0.5, 1.8); q.delay = late ? rr(0.9, 1.3) : rnd() * 0.05; q.life = rr(1.8, 3); q.grav = -rr(2.2, 4); q.spin = rr(2, 6);
-    q.size(rr(0.16, 0.34)); q.col(i % 4 === 0 ? [0.95, 0.16, 0.38] : i & 1 ? P1 : P2, 1); q.emit();
+    q.size(rr(0.2, 0.46)); q.col(i % 4 === 0 ? [0.95, 0.16, 0.38] : i & 1 ? P1 : P2, 1); q.emit();
   }
   // swirl drifting over the pitch
   q.px = g.x; q.pz = z + g.in_ * 6; q.drag = 0; q.turb = 1; q.grav = -0.4; q.fadeIn = 0.15;
@@ -327,7 +327,7 @@ function disco(g: G) {
 }
 
 function meteor(g: G) {
-  const { q, sh, sl, sd } = g, T = 0.55, z = g.z + g.in_ * 4, H: RGB = [2.2, 1.1, 0.25], R: RGB = [1.4, 0.2, 0.02], sx = g.x + 17, sy = 26, sz = z + g.in_ * 15, vx = (g.x - sx) / T, vy = (0.8 - sy) / T, vz = (z - sz) / T;
+  const { q, sh, sl, sd } = g, T = 0.55, z = g.z + g.in_ * 4, H: RGB = [1.6, 0.6, 0.08], R: RGB = [1.1, 0.12, 0.01], sx = g.x + 17, sy = 26, sz = z + g.in_ * 15, vx = (g.x - sx) / T, vy = (0.8 - sy) / T, vz = (z - sz) / T;
   sd.def(SD.rock).at(sx, sy, sz).vel(vx * 1.17, vy * 1.17 * 0.86, vz * 1.17).size(1.5).col([0.4, 0.13, 0.06]); sd.grav = 0; sd.glow = 1.2; sd.life = T; sd.spin = 10; sd.emit();
   for (const [w, c, l] of [[1.9, R, 0.5], [1.0, H, 0.34]] as [number, RGB, number][]) arc(g, sx, sy, sz, vx, vy, vz, 0, 0, 0, T, 18, w, l, RB.flame, c, 1, 0.4);
   q.def(); q.grow = 2; q.drag = 1; q.add = 0; q.alpha = 0.7; q.out = 0.2;
@@ -337,32 +337,32 @@ function meteor(g: G) {
   ring(g, T, 38, 1.2, H, R, 1.1); ring(g, T + 0.12, 26, 1, [0.55, 0.45, 0.42], [0.25, 0.2, 0.2], 1.6);
   sh.def(SH.crack).at(g.x, 0.045, z).size(5, 12).col(H, 1, R, 1); sh.delay = T; sh.life = 2.5; sh.grow = 9; sh.seed = 0.37; sh.emit();
   sl.def(SL.dome).at(g.x, 0, z).size(1, 15).col(H, 0.8, R, 0.9); sl.delay = T; sl.life = 0.75; sl.seed = 5; sl.emit();
-  for (let i = N(g, 64); i--;) { const a = rnd() * TAU, s = rr(4, 19); sd.def(i % 4 ? SD.rock : SD.block).at(g.x + Math.cos(a), 0.5, z + Math.sin(a)).vel(Math.cos(a) * s, rr(7, 20), Math.sin(a) * s); sd.col(i % 3 ? [0.2, 0.15, 0.15] : [0.32, 0.22, 0.18]); sd.size(rr(0.2, 0.8)); sd.glow = 1; if (i % 3 === 0) sd.col([0.8, 0.2, 0.04]); sd.grav = 20; sd.delay = T; sd.life = rr(1.5, 2.4); sd.spin = 9; sd.emit(); }
+  for (let i = N(g, 64); i--;) { const a = rnd() * TAU, s = rr(4, 19); sd.def(i % 4 ? SD.rock : SD.block).at(g.x + Math.cos(a), 0.5, z + Math.sin(a)).vel(Math.cos(a) * s, rr(7, 20), Math.sin(a) * s); sd.col(i % 3 ? [0.075, 0.05, 0.05] : [0.16, 0.09, 0.06]); sd.size(rr(0.2, 0.8)); sd.glow = 1; if (i % 3 === 0) sd.col([0.8, 0.2, 0.04]); sd.grav = 20; sd.delay = T; sd.life = rr(1.5, 2.4); sd.spin = 9; sd.emit(); }
   q.def(); q.drag = 2.4; q.grow = 2.4; q.out = 0.25; q.alpha = 0.9;   // dirt wall and mushroom
   for (let i = N(g, 84); i--;) { const a = rnd() * TAU, w = i % 3; q.sprite = i & 1 ? SP.puff : SP.puff2; q.at(g.x + Math.cos(a) * 1.5, 0.8, z + Math.sin(a) * 1.5); if (w) q.vel(Math.cos(a) * rr(14, 30), rr(1, 6), Math.sin(a) * rr(14, 30)); else q.vel(rr(-4, 4), rr(10, 28), rr(-4, 4)); q.delay = T + rnd() * 0.05; q.life = rr(1.1, 2.1); q.size(0.8, rr(1.6, 2.9)); q.add = w ? 0 : 0.15; q.col(w ? [0.5, 0.33, 0.24] : [1.6, 0.5, 0.06], 1, w ? [0.17, 0.13, 0.13] : [0.12, 0.07, 0.07], 1); q.spin = rr(-0.8, 0.8); q.emit(); }
   sparks(g, T, 170, 36, H, R, 0.11, 1.6, -13);
 }
 
 function phoenix(g: G) {
-  const { q, sh } = g, T0 = 0.4, z = g.z + g.in_ * 5, H: RGB = [2.2, 1.35, 0.35], O: RGB = [1.7, 0.45, 0.03], R: RGB = [1.1, 0.06, 0.05];
+  const { q, sh } = g, T0 = 0.4, z = g.z + g.in_ * 5, H: RGB = [1.6, 0.75, 0.1], O: RGB = [1.4, 0.28, 0.015], R: RGB = [0.95, 0.03, 0.03];
   flash(g, 0, 9, H, 1); floorGlow(g, 0, 22, [1.3, 0.35, 0.03], 2.6, 0.9, g.x, z); ring(g, 0.05, 26, 1, H, O, 0.8);
   q.def(); q.sprite = SP.flame; q.add = 0.35; q.grav = 9; q.drag = 1; q.stretch = 0.02; q.grow = 1; q.out = 0.4; q.col(H, 1, R, 1);
   for (let i = N(g, 60); i--;) { const a = rnd() * TAU, r = rr(0.5, 5); q.at(g.x + Math.cos(a) * r, 0.3, z + Math.sin(a) * r * 0.6).vel(-Math.cos(a) * r * 0.8, rr(3, 9), 0); q.delay = rnd() * 0.5; q.life = rr(0.4, 0.8); q.size(rr(0.5, 0.95), 0.2); q.emit(); }
   // Wing feathers: each one flies along its own line from the body, timed so the wings unfold, beat once and dissolve.
   const beats = Math.max(8, Math.round(20 * clamp(g.k, 0.4, 1))), hov = 2.0;
   for (let b = 0; b < beats; b++) {
-    const f = b / (beats - 1), t = T0 + f * hov, by = 3 + 5.5 * Math.sqrt(f) + 0.8 * Math.sin(f * 9), bz = z + g.in_ * f * 5, open = Math.min(1, f * 3.2), flap = Math.sin(f * 11 + 0.6) * 0.55 + 0.3;
+    const f = b / (beats - 1), t = T0 + f * hov, by = 4 + 6 * Math.sqrt(f) + 0.8 * Math.sin(f * 9), bz = z + g.in_ * f * 5, open = Math.min(1, f * 3.2), flap = Math.sin(f * 11 + 0.6) * 0.55 + 0.3;
     for (const s of [-1, 1]) {
-      const m = Math.round(26 * clamp(g.k, 0.45, 1));
+      const m = Math.round(30 * clamp(g.k, 0.45, 1));
       for (let j = 0; j < m; j++) {
-        const u = (j + rnd() * 0.7) / m, span = u * 9.5 * open, lift = Math.sin(u * 2.2) * 3.6 * (flap + 0.35) - u * u * 1.6, row = j % 3;
+        const u = (j + rnd() * 0.7) / m, span = u * 13 * open, lift = Math.sin(u * 2.2) * 5 * (flap + 0.35) - u * u * 1.6, row = j % 3;
         q.def(); q.sprite = row ? SP.flame : SP.spark; q.add = 0.3; q.out = 0.25; q.grow = 1; q.stretch = row ? 0.09 : 0.12; q.fadeIn = 0.1;
-        q.at(g.x + s * (0.4 + span), by + lift * open + 0.6, bz - g.in_ * u * 0.8); q.vel(s * (1 + u * 4.5), -(2.6 + (1 - Math.abs(u - 0.55)) * 5) * (0.45 + open * 0.55), -g.in_ * 1.2); q.drag = 1.6; q.delay = t; q.life = rr(0.34, 0.5); q.size((row ? 0.62 : 0.3) * (1.1 - u * 0.45), 0.14);
+        q.at(g.x + s * (0.4 + span), by + lift * open + 0.6, bz - g.in_ * u * 0.8); q.vel(s * (1 + u * 4.5), -(2.6 + (1 - Math.abs(u - 0.55)) * 5) * (0.45 + open * 0.55), -g.in_ * 1.2); q.drag = 1.6; q.delay = t; q.life = rr(0.34, 0.5); q.size((row ? 0.85 : 0.4) * (1.1 - u * 0.45), 0.14);
         q.col(u < 0.35 ? H : O, 1, u > 0.7 ? R : O, 1); q.emit();
       }
     }
     q.def(); q.add = 0.25; q.grow = 1; q.sprite = SP.flame; q.stretch = 0.05; q.out = 0.3;      // body, neck, head and tail
-    for (let j = 0; j < 9; j++) { const u = j / 8; q.at(g.x + rr(-0.1, 0.1), by - 1.4 + u * 4.4, bz + g.in_ * Math.max(0, u - 0.6) * 3.4).vel(0, -2.5, -g.in_); q.delay = t; q.life = 0.3; q.size(0.35 + 0.75 * Math.sin((0.15 + u * 0.75) * Math.PI) * (u > 0.75 ? 0.75 : 1), 0.25); q.col([2.3, 1.7, 0.7], 1, O, 1); q.emit(); }
+    for (let j = 0; j < 9; j++) { const u = j / 8; q.at(g.x + rr(-0.1, 0.1), by - 1.4 + u * 4.4, bz + g.in_ * Math.max(0, u - 0.6) * 3.4).vel(0, -2.5, -g.in_); q.delay = t; q.life = 0.3; q.size(0.45 + 0.9 * Math.sin((0.15 + u * 0.75) * Math.PI) * (u > 0.75 ? 0.75 : 1), 0.25); q.col([1.7, 0.95, 0.25], 1, O, 1); q.emit(); }
     for (let j = 0; j < 7; j++) { const u = (j + 0.5) / 7, w = (j % 3) - 1; q.at(g.x + w * u * 2.2, by - 1.6 - u * 4.6, bz - g.in_ * u * 2).vel(w * 1.4, -4, -g.in_); q.delay = t; q.life = rr(0.35, 0.55); q.size(0.55 - u * 0.25, 0.1); q.col(O, 1.1, R, 1); q.emit(); }
   }
   const te = T0 + hov; g.y = 9; g.z = z + g.in_ * 5; flash(g, te, 13, H, 1, 0.4); ring(g, te, 34, 1, H, O, 0.6);

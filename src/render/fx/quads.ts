@@ -44,7 +44,7 @@ void main(){
   mv.xy+=o;gl_Position=pull(mv,s*.7);
  }
  vec2 cell=vec2(mod(sp,8.),floor(sp/8.));
- vUv=vec2((cell.x+.5+q.x*.49)/8.,1.-(cell.y+.5-q.y*.49)/4.);
+ vUv=vec2((cell.x+.5+q.x*.49)/8.,1.-(cell.y+.5-q.y*.49)/8.);
  vC=vec4(mix(a3.xyz,a4.xyz,smoothstep(0.,.75,a))*shade,al);vAdd=a7.x;
 }`;
 const FS = /* glsl */`

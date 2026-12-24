@@ -119,7 +119,7 @@ export class World {
       }
     }
     if (R.items) itemStep(this, dt);
-    if (R.hoops && this.tick - this.kickTick === 32 && b.vx === 0 && b.vz === 0 && !this.ballGone) b.vz = 1000;
+    if (R.hoops && this.tick - this.kickTick === 32 && b.vx === 0 && b.vy === 0 && b.vz === 0 && !this.ballGone) b.vz = 1000;
     for (const p of this.pads) if (p.cd > 0) p.cd = Math.max(0, p.cd - dt);
 
     const asleep = this.ballGone || (b.vx === 0 && b.vy === 0 && b.vz === 0 && b.wx === 0 && b.wy === 0 && b.wz === 0);

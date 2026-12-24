@@ -26,3 +26,6 @@ Seven helper agents were building separate parts when the limit hit. Their unfin
 4. Career weaknesses must use the type in `src/bots/types.ts`. HUD needs the held power-up (`HudState.item`), hoops need a ring model and the item events need effects.
 5. Then the first drivable build and the Cloudflare Pages steps in the chat for the owner.
 Done and tested: physics (`tests/physics.test.ts`), air aim help (`tests/assist.test.ts`). Written, not yet run on screen: input, camera, match rules, recorder, session, replay viewer, puck, hoops, power-ups.
+
+## Usage rule (owner, 2026-12-24)
+Never go above 80% of the session limit. Check usage regularly; pause helpers and work before that point, push, and carry on after the session limit resets.

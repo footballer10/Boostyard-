@@ -10,6 +10,7 @@ import { EXPLOSIONS, TRAILS } from '../src/content/fxlist';
 import { S, toQ } from '../src/render/space';
 import type { CarInfo, CarPose, Frame, Quality, Team } from '../src/game/types';
 import type { SimEvent } from '../src/sim/world';
+import type { ItemId } from '../src/sim/items';
 
 interface Opt { scene: string; t: number; cam: string; trail: string; goal: string; team: Team; quality: Quality; slow: number; ground: string }
 const opt: Opt = { scene: 'boost', t: 1, cam: 'chase', trail: 'classic', goal: 'classic', team: 0, quality: 'high', slow: 1, ground: 'dark' };
@@ -80,6 +81,11 @@ const SCENES: Record<string, (t: number, dt: number) => void> = {
   },
   demo(t, dt) { const a = frame.cars[0], b = frame.cars[1]; a.y = -2600 + 2250 * t; a.vy = 2250; aim(a, Math.PI / 2); a.boosting = true; a.supersonic = true; b.x = 20; b.y = -1800 + 100; aim(b, 0.4); b.demoed = t >= 0.35; fire(0.35, dt, { type: 'demo', car: 0, other: 1, speed: 2250, x: 10, y: -1760, z: 40 }); },
   goal(t, dt) { const s = opt.team ? -1 : 1, b = frame.ball; b.visible = t < 0.2; b.y = s * (5300 - (0.2 - t) * 3000); b.x = 150; b.z = 250; b.vy = s * 3000; frame.cars.forEach((c, i) => { c.x = (i - 2.5) * 420 + 100; c.y = s * (2700 - (i % 3) * 500); aim(c, (s * Math.PI) / 2 + (i - 2) * 0.2); }); if (T - dt < 0.2 && T >= 0.2) fx.goal(opt.goal, opt.team, b.x, s * 5215, b.z); },
+  item(t, dt) {   // ?scene=item&goal=<item id>
+    const a = frame.cars[0], o = frame.cars[1], b = frame.ball, id = opt.goal as ItemId, sh = id === 'shield', y0 = sh ? 3700 : 600, u = Math.max(0, t - 0.3); a.y = -y0 + (sh ? 0 : id === 'turbo' ? 2300 * t - 900 : 500 * t); a.x = 250; a.vy = id === 'turbo' ? 2300 : 500; aim(a, sh ? -Math.PI / 2 : Math.PI / 2 + 0.2); a.boosting = id === 'turbo'; o.x = -500; o.y = -200; aim(o, -1);
+    b.x = -100; b.y = 300; b.z = 260; b.visible = true; if (id === 'punch' && u > 0.1) { b.y += 3400 * (u - 0.1); b.vy = 3400; } if (id === 'lift') { b.z = 92 + 1500 * u - 325 * u * u; }
+    const tgt = id === 'shove' || id === 'swap' ? { x: o.x, y: o.y, z: 17 } : id === 'lift' ? { x: b.x, y: b.y, z: 92 } : b; fire(0.3, dt, { type: 'item', car: 0, item: id, x: a.x, y: a.y, z: a.z, tx: tgt.x, ty: tgt.y, tz: tgt.z });
+  },
   win(_t, dt) { frame.cars.forEach((c, i) => { c.x = (i - 2.5) * 200; c.y = -600; aim(c, -Math.PI / 2); }); frame.ball.visible = false; if (T - dt < 0.1 && T >= 0.1) fx.confetti(opt.team); },
 };
 const v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -94,6 +100,8 @@ function place() {
     case 'mid': cam.position.set(14, 7, s * 12); cam.lookAt(0, 6, s * 48); break;
     case 'far': cam.position.set(-6, 3, -s * 25); cam.lookAt(0, 5, s * 50); break;
     case 'row': cam.position.set(0, 4.5, 24); cam.lookAt(0, 1.2, 14); break;
+    case 'item': cam.position.set(6.5, 4, 13); cam.lookAt(0.2, 1.7, 0); break;
+    case 'net': cam.position.set(7, 4.5, 30); cam.lookAt(-1, 2.6, 51); break;
     case 'high': cam.position.set(9, 7, 32); cam.lookAt(2, 3, 14); break;
     default: { v.set(0, 0, 1).applyQuaternion(c.quaternion); if (Math.abs(v.y) > 0.01 && opt.scene === 'air') v.set(-frame.ball.x + frame.cars[0].x, 0, -frame.ball.y + frame.cars[0].y).multiplyScalar(-1).normalize(); v.y = 0; v.normalize(); cam.position.copy(c.position).addScaledVector(v, 2.8); cam.position.y += 1.15; w.copy(c.position).addScaledVector(v, -3); w.y += 0.55; if (opt.scene === 'air') w.copy(ballM.position); cam.lookAt(w); }
   }

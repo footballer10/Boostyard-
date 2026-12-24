@@ -1,5 +1,5 @@
 // Moves the highlight around any screen with arrows or WASD. Real DOM focus is used, so there is always exactly one highlighted thing.
-const SEL = 'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+const SEL = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
 const nudges = new WeakMap<Element, (dir: -1 | 1) => boolean | void>(), acts = new WeakMap<Element, () => void>();
 // Left and right change this control instead of moving away from it. Return false to let the highlight move.
 export const onNudge = (el: Element, f: (dir: -1 | 1) => boolean | void) => { nudges.set(el, f); };

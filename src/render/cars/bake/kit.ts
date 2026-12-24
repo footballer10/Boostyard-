@@ -43,10 +43,10 @@ export class Kit {
   shell(mat: number, d: D3, cell?: number): Shell { const s = new Shell(this, mat, d, cell); this.shells.push(s); return s; }
   get cyF() { return this.wheel.fr + GROUND; } get cyR() { return this.wheel.rr + GROUND; }
   // Wheel openings, cut sharply so the dark inside starts at a clean edge
-  arches(s: Shell, gapF = 2.6, gapR = 2.6, x0 = 13, lift = 1.2): this {
-    const { fr, rr } = this.wheel, rf = fr + gapF, rb = rr + gapR, yf = this.cyF + lift, yr = this.cyR + lift;
-    s.cut(cylX(yf, WF, rf, x0, 99)).cut(cylX(yr, WR, rb, x0, 99));
-    s.label = (x, y, f) => (Math.hypot(y - yf, f - WF) < rf - 0.12 + 0.24 && x < 60 && this.inArch(x, y, f, yf, WF, rf, x0)) || this.inArch(x, y, f, yr, WR, rb, x0) ? M.WELL : undefined;
+  arches(s: Shell, gapF = 2.6, gapR = 2.6, x0F = 0, lift = 1.2): this {
+    const { fr, rr, fx, fw, rx, rw } = this.wheel, x0 = x0F || fx - fw / 2 - 6, x1 = rx - rw / 2 - 2, rf = fr + gapF, rb = rr + gapR, yf = this.cyF + lift, yr = this.cyR + lift;
+    s.cut(cylX(yf, WF, rf, x0, 99)).cut(cylX(yr, WR, rb, x1, 99));
+    s.label = (x, y, f) => this.inArch(x, y, f, yf, WF, rf, x0) || this.inArch(x, y, f, yr, WR, rb, x1) ? M.WELL : undefined;
     return this;
   }
   private inArch(x: number, y: number, f: number, cy: number, cf: number, r: number, x0: number) { return x > x0 - 0.3 && Math.hypot(y - cy, f - cf) < r + 0.05; }

@@ -51,7 +51,7 @@ export function contour(part: Part, partId: number, out: Raw, h0: number) {
       A[0] += a * a; A[1] += a * b; A[2] += a * c; A[3] += b * b; A[4] += b * c; A[5] += c * c; bb[0] += a * r; bb[1] += b * r; bb[2] += c * r;
     }
     const s = solve(A, bb) ?? [0, 0, 0];
-    let px = min(max(cx + s[0], X(i)), X(i) + h), py = min(max(cy + s[1], Y(j)), Y(j) + h), pf = min(max(cf + s[2], F(k)), F(k) + h);
+    const G = 0.4 * h; let px = max(0, min(max(cx + s[0], X(i) - G), X(i) + h + G)); const py = min(max(cy + s[1], Y(j) - G), Y(j) + h + G), pf = min(max(cf + s[2], F(k) - G), F(k) + h + G);
     if (i === 0) px = 0;
     const v = out.pos.length / 3; out.pos.push(px, py, pf); cell.set(id, v); return v;
   };

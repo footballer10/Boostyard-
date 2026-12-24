@@ -41,7 +41,7 @@ export function slider(label: string, min: number, max: number, stepBy: number, 
   el.value = (x) => set(x, false); draw(); return el;
 }
 export function toggle(label: string, v: boolean, on: (v: boolean) => void, help = ''): HTMLElement & { value(v: boolean): void } {
-  const t = h('b.tog-t'), el = row('tog', label, [t, h('span.tog', null, h('i'))], help) as HTMLElement & { value(v: boolean): void };
+  const t = h('b.tog-t'), el = row('sw', label, [t, h('span.tog', null, h('i'))], help) as HTMLElement & { value(v: boolean): void };
   const draw = () => { t.textContent = v ? 'On' : 'Off'; el.classList.toggle('on', v); el.setAttribute('aria-checked', String(v)); };
   const flip = () => { v = !v; draw(); on(v); };
   el.setAttribute('role', 'switch'); el.setAttribute('aria-label', label); el.onclick = flip; onAct(el, flip);

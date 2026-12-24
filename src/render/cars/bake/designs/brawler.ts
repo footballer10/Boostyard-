@@ -1,6 +1,6 @@
 // BRAWLER: muscle pickup. Tall bluff nose, blower through the bonnet, short cab, open bed with gas tanks and a light bar.
 import { Kit, M, WF, WR, noseAt, tailAt, sideAt, fender } from '../kit.ts';
-import { type P, hull, or, and, box, tube, side, front, cylF, outside, ahead, behind, above, inside, ball, cylX, cut } from '../sdf.ts';
+import { type P, hull, or, and, box, tube, side, front, facing, cylF, outside, ahead, behind, above, inside, ball, cylX, cut } from '../sdf.ts';
 export default () => {
   const k = new Kit('brawler', { fr: 17.5, rr: 19.5, fx: 38, rx: 38, fw: 16.5, rw: 19 });
   const prof: P[] = [[-55, -5], [-57.5, 0, 2], [-57, 28.5, 2.5], [-14, 28.5, 4], [22, 29.5, 20], [58, 29.5, 24], [74.5, 26.5, 4], [77, 18, 6], [76, -5]];
@@ -13,7 +13,7 @@ export default () => {
   s.cut(box(0, by + 30, (b0 + b1) / 2, bx, 30, (b1 - b0) / 2));
   s.label = (x, y, f, a, b, c) => x < bx + 0.06 && f > b0 - 0.06 && f < b1 + 0.06 && y < 28 && b < 0.99 + (y < by + 1 ? 1 : 0) ? M.BLACK : arch(x, y, f, a, b, c);
   s.inlay(and(1.2, side([[-8, 31.5, 1.5], [-7.6, 42.2, 2], [2.5, 42.6, 3], [12, 31.5, 3]]), outside(20)), 0.8, M.GLASS);
-  s.inlay(and(1.5, front([[-1, 32], [-1, 43.4], [25, 43, 3.5], [28.5, 32, 3]]), ahead(7)), 0.8, M.GLASS);
+  s.inlay(facing([[-1, -7], [-1, 8.4], [24.4, 8, 3.5], [29, -7, 3]], 39, 37.2, 18), 0.8, M.GLASS);
   s.inlay(and(1.2, front([[-1, 33], [-1, 42.6], [23, 42.4, 3], [25.5, 33, 3]]), and(0, behind(-5), ahead(-16))), 0.8, M.GLASS);
   // grille: deep slot with vertical teeth, square lamps
   s.inlay(and(0.8, front([[-1, 4], [-1, 21.5], [36.8, 21.5, 2.5], [36.8, 9, 3], [23, 4, 2]]), ahead(60)), 2.4, M.BLACK);

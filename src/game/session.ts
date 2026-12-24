@@ -19,6 +19,7 @@ import type { CarInfo, Frame, Team } from './types';
 export interface Script {          // drills and tutorials plug in here
   start(m: Match): void; tick(m: Match): void; event(e: SimEvent, m: Match): void; reset(m: Match): void;
   hint: string; hud?: HudState['drill']; done: boolean; result?: MatchOutcome['drill'];
+  markers?: { x: number; y: number; z: number; r: number; on: boolean }[];     // rings to drive or fly through
 }
 export interface NetLink {         // online play plugs in here
   host: boolean; ping: number;
@@ -114,6 +115,7 @@ export class Session {
     let steps = 0; while (this.acc >= DT && steps < 30) { this.tick(); this.acc -= DT; steps++; if ((this.mode as string) !== 'live' || !this.alive) return; } if (steps >= 30) this.acc = 0;
     blend(this.A, this.B, this.acc / DT, this.frame); this.net?.smooth(this.frame, real);
     this.liveCamera(real);
+    this.d.view.markers(this.script?.markers);
     this.d.view.draw(this.frame, real * scale, real);
     this.sound(real, scale); this.hudFrame(real);
     if (this.replayAt >= 0) { this.replayAt -= real; if (this.replayAt < 0) this.beginReplay(); }

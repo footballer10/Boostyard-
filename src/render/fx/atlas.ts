@@ -5,12 +5,14 @@ export const SP = {
   glow: 0, puff: 1, puff2: 2, spark: 3, twinkle: 4, star: 5, bubble: 6, ink: 7,
   pixel: 8, snow: 9, heart: 10, note: 11, petal: 12, leaf: 13, flame: 14, chevron: 15,
   halo: 16, donut: 17, shard: 18, card: 19, drop: 20, bolt: 21, hex: 22, wisp: 23,
+  // icons that pop over a car when it uses a power-up
+  iMagnet: 32, iPunch: 33, iFreeze: 34, iHook: 35, iShove: 36, iTurbo: 37, iSwap: 38, iShield: 39, iLift: 40,
   coin: 24, pixelO: 25, cross: 26, ember: 27, snow2: 28, note2: 29, flame2: 30, rock: 31,
 } as const;
 const N = 8, C = 128;
 
 export function makeAtlas(): THREE.CanvasTexture {
-  const cv = document.createElement('canvas'); cv.width = N * C; cv.height = N * C / 2;
+  const cv = document.createElement('canvas'); cv.width = N * C; cv.height = N * C;
   const g = cv.getContext('2d')!;
   const col = (r: number, s = 0, a = 1) => `rgba(${Math.round(r * 255)},${Math.round(s * 255)},0,${a})`;
   let sd = 7; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -81,6 +83,20 @@ export function makeAtlas(): THREE.CanvasTexture {
   cell(SP.cross, () => { g.fillStyle = col(1, 0.5); g.fillRect(-0.18, -0.85, 0.36, 1.7); g.fillRect(-0.85, -0.18, 1.7, 0.36); });
   cell(SP.ember, () => disc(0, 0, 0.8, rad(0.8, [0, col(1, 1, 1)], [0.35, col(1, 0.6, 1)], [0.6, col(0.9, 0, 0.8)], [0.8, col(0.7, 0, 0.2)], [1, col(0.6, 0, 0)])));
   cell(SP.rock, () => { poly([-0.7, 0.2, -0.5, -0.6, 0.2, -0.85, 0.75, -0.3, 0.6, 0.55, -0.1, 0.85], col(0.55)); poly([-0.7, 0.2, -0.5, -0.6, 0.2, -0.85, 0.1, -0.1], col(1)); poly([0.2, -0.85, 0.75, -0.3, 0.1, -0.1], col(0.8)); });
+
+  // power-up icons: white shape on a round badge
+  const badge = (i: number, f: () => void) => cell(i, () => { disc(0, 0, 0.98, col(0.95, 1)); disc(0, 0, 0.86, col(0.5)); disc(0, -0.06, 0.8, col(0.72)); g.fillStyle = g.strokeStyle = col(1, 1); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 0.17; f(); });
+  const line = (...p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+  const W = col(1, 1);
+  badge(SP.iMagnet, () => { g.lineCap = 'butt'; g.lineWidth = 0.24; g.beginPath(); g.moveTo(-0.32, -0.42); g.lineTo(-0.32, 0.08); g.arc(0, 0.08, 0.32, Math.PI, 0, true); g.lineTo(0.32, -0.42); g.stroke(); g.strokeStyle = col(0.3); g.lineWidth = 0.07; line(-0.46, -0.2, -0.18, -0.2); line(0.18, -0.2, 0.46, -0.2); });
+  badge(SP.iPunch, () => { for (const x of [-0.34, -0.12, 0.1, 0.32]) { g.beginPath(); g.roundRect(x - 0.1, -0.42, 0.2, 0.46, 0.09); g.fill(); } g.beginPath(); g.roundRect(-0.44, -0.12, 0.86, 0.52, 0.14); g.fill(); g.strokeStyle = col(0.4); g.lineWidth = 0.06; line(-0.36, 0.1, 0.1, 0.1, 0.16, -0.02); });
+  badge(SP.iFreeze, () => { g.lineWidth = 0.11; for (let i = 0; i < 6; i++) { g.save(); g.rotate((i * TAU) / 6); line(0, 0, 0, -0.56); line(-0.15, -0.5, 0, -0.34, 0.15, -0.5); g.restore(); } });
+  badge(SP.iHook, () => { g.beginPath(); g.arc(0, -0.42, 0.12, 0, TAU); g.stroke(); line(0, -0.28, 0, 0.44); g.beginPath(); g.arc(0, 0.04, 0.42, 0.25, Math.PI - 0.25); g.stroke(); line(-0.5, 0.12, -0.41, -0.06); line(0.5, 0.12, 0.41, -0.06); });
+  badge(SP.iShove, () => { for (const x of [-0.42, -0.08]) line(x, -0.36, x + 0.3, 0, x, 0.36); g.lineWidth = 0.14; line(0.5, -0.42, 0.5, 0.42); });
+  badge(SP.iTurbo, () => { for (const y of [-0.4, -0.02, 0.36]) line(-0.36, y + 0.12, 0, y - 0.18, 0.36, y + 0.12); });
+  badge(SP.iSwap, () => { line(-0.42, -0.2, 0.36, -0.2); line(0.14, -0.42, 0.4, -0.2, 0.14, 0.02); line(0.42, 0.24, -0.36, 0.24); line(-0.14, 0.02, -0.4, 0.24, -0.14, 0.46); });
+  badge(SP.iShield, () => { g.beginPath(); g.moveTo(0, -0.56); g.quadraticCurveTo(0.25, -0.38, 0.48, -0.38); g.quadraticCurveTo(0.5, 0.3, 0, 0.56); g.quadraticCurveTo(-0.5, 0.3, -0.48, -0.38); g.quadraticCurveTo(-0.25, -0.38, 0, -0.56); g.fillStyle = W; g.fill(); });
+  badge(SP.iLift, () => { g.beginPath(); g.arc(0, -0.18, 0.25, 0, TAU); g.fill(); line(-0.42, 0.5, -0.42, 0.18); line(0.42, 0.5, 0.42, 0.18); line(-0.22, 0.42, 0, 0.22, 0.22, 0.42); });
 
   const t = new THREE.CanvasTexture(cv);
   t.premultiplyAlpha = true; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true;

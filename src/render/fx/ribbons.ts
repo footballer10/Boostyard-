@@ -61,7 +61,7 @@ function segGeo() {
 }
 export class Ribbons extends InstPool {
   time = 0;
-  constructor(shared: Shared, cap: number, order: number, scene: THREE.Object3D) { super(segGeo(), cap, 7, material(shared, VS, FS), order, scene); }
+  constructor(shared: Shared, cap: number, order: number, scene: THREE.Object3D, reserved = 0) { super(segGeo(), cap, 7, material(shared, VS, FS), order, scene, reserved); }
   private put(o: number, r: Ribbon, x: number, y: number, z: number, t: number, dx: number, dy: number, dz: number, along: number) {
     const d = this.data;
     d[o] = r.x; d[o + 1] = r.y; d[o + 2] = r.z; d[o + 3] = r.t; d[o + 4] = x; d[o + 5] = y; d[o + 6] = z; d[o + 7] = t;
@@ -69,6 +69,14 @@ export class Ribbons extends InstPool {
     d[o + 16] = r.r; d[o + 17] = r.g; d[o + 18] = r.b; d[o + 19] = r.alpha; d[o + 20] = r.nx; d[o + 21] = r.ny; d[o + 22] = r.nz; d[o + 23] = r.life;
     d[o + 24] = r.style; d[o + 25] = r.along; d[o + 26] = along; d[o + 27] = r.add;
   }
+  // A piece in a reserved slot, for lines that are redrawn every frame (hook and magnet beams).
+  hold(i: number, r: Ribbon, x: number, y: number, z: number) {
+    const dx = x - r.x, dy = y - r.y, dz = z - r.z, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; r.t = this.time; r.life = 1;
+    if (r.dx === 0 && r.dy === 0 && r.dz === 0) { r.dx = dx / L; r.dy = dy / L; r.dz = dz / L; }
+    this.put(this.slot(i, this.time + 0.2), r, x, y, z, this.time, dx / L, dy / L, dz / L, r.along + L);
+    r.x = x; r.y = y; r.z = z; r.dx = dx / L; r.dy = dy / L; r.dz = dz / L; r.along += L; r.w0 = r.width;
+  }
+  hide(i: number) { const o = i * this.vecs * 4; if (this.data[o + 23] !== 0) { this.slot(i, this.time + 0.05); this.data[o + 23] = 0; } }
   // Leads the ribbon to a new point: one new piece per drawn frame (or per `min` metres).
   to(r: Ribbon, x: number, y: number, z: number, t = this.time, min = 1e-3) {
     if (!r.on) { r.on = true; r.x = x; r.y = y; r.z = z; r.t = t; r.dx = r.dy = r.dz = 0; r.w0 = r.fromZero ? 0 : r.width; return; }

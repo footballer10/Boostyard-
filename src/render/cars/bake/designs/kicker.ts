@@ -1,6 +1,6 @@
 // KICKER: stubby hot hatch. Upright tail, round eyes, fat arches, big roof wing.
 import { Kit, M, WF, WR, noseAt, tailAt, sideAt, fender } from '../kit.ts';
-import { type P, hull, or, and, box, tube, side, front, torusF, ball, outside, ahead, behind, above, inside } from '../sdf.ts';
+import { type P, hull, or, and, box, tube, side, front, facing, torusF, ball, outside, ahead, behind, above, inside } from '../sdf.ts';
 export default () => {
   const k = new Kit('kicker', { fr: 16.5, rr: 17.5, fx: 38, rx: 38.5, fw: 16, rw: 17 });
   const prof: P[] = [[-54, -7], [-56.5, 2, 4], [-55.5, 15, 6], [-52, 27, 5], [24, 27.5, 30], [56, 24.5, 26], [73, 19.5, 7], [76, 8, 10], [75, -7]];
@@ -17,7 +17,7 @@ export default () => {
   // glass: side windows with a solid pillar, windscreen, hatch
   s.inlay(and(1.2, side([[-37, 29, 2.5], [-34, 38.8, 3], [-10, 39.8, 1.5], [-10, 29, 1.5]]), outside(20)), 0.8, M.GLASS);
   s.inlay(and(1.2, side([[-6, 29, 1.5], [-6, 39.8, 1.5], [-1.5, 39.6, 4], [12, 29, 3]]), outside(20)), 0.8, M.GLASS);
-  s.inlay(and(1.5, front([[-1, 30], [-1, 40.6], [22.5, 40.2, 3.5], [28.5, 30, 3]]), ahead(4)), 0.8, M.GLASS);
+  s.inlay(facing([[-1, -6.4], [-1, 10.6], [22, 10.4, 3.5], [28.6, -6.4, 3]], 50, 33.2, 17), 0.8, M.GLASS);
   s.inlay(and(1.2, front([[-1, 29.4], [-1, 39.8], [23.5, 39.4, 3.5], [29, 29.4, 3]]), behind(-41)), 0.8, M.GLASS);
   // face: dark band with round eyes
   s.inlay(and(0.8, front([[-1, 6.2], [-1, 15.6], [20, 15.6, 2], [24, 18.2, 3], [36.6, 17.8, 5.5], [36.6, 3, 5.5], [24, 2.6, 3], [20, 6.2, 2]]), ahead(60)), 1.2, M.BLACK);

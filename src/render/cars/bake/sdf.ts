@@ -111,3 +111,8 @@ export function ellF(t: [number, number][], kx: number, ky: number, cy: number):
   const R = crv(...t);
   return (x, y, f) => { const a = x / kx, b = (y - cy) / ky, r = Math.hypot(a, b) || 1e-6, g = Math.hypot(a / kx, b / ky) / r, s = R(f + 0.5) - R(f - 0.5); return (r - R(f)) / Math.sqrt(g * g + s * s); };
 }
+// A window seen square-on: points are (sideways, along the slope), pivot (cy, cf), the glass normal leans up by `deg`.
+export function facing(p: P[], deg: number, cy: number, cf: number): D3 {
+  const d = poly(p), c = cos(deg * PI / 180), s = sin(deg * PI / 180);
+  return (x, y, f) => { const a = y - cy, b = f - cf, n = b * c + a * s; return max(d(x, a * c - b * s), -9 - n, n - 14); };
+}

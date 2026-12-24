@@ -119,8 +119,8 @@ export class Route {
     return this.len;
   }
   // to a point facing hq at the end
-  toPose(x: number, y: number, h: number, r1: number, qx: number, qy: number, hq: number, r2: number) {
-    this.len = 1e9;
+  toPose(x: number, y: number, h: number, r1: number, qx: number, qy: number, hq: number, r2: number, w1 = 0, w2 = 0) {
+    this.len = 1e9; let low = 1e9;      // w1, w2: turning sides to stick to when it hardly matters
     const nx = -Math.sin(h), ny = Math.cos(h), mx = -Math.sin(hq), my = Math.cos(hq);
     for (let s1 = -1; s1 <= 1; s1 += 2) for (let s2 = -1; s2 <= 1; s2 += 2) {
       const p1 = s1 * r1, p2 = s2 * r2, dx = qx + p2 * mx - x - p1 * nx, dy = qy + p2 * my - y - p1 * ny, D2 = dx * dx + dy * dy, k = p2 - p1;
@@ -129,8 +129,8 @@ export class Route {
       let a = mod2pi(s1 * (u - h)), b = mod2pi(s2 * (hq - u)), fix = 0;
       if (a > TAU - 0.3) { fix += (TAU - a) * r1; a = 0; }
       if (b > TAU - 0.3) { fix += (TAU - b) * r2; b = 0; }
-      const len = a * r1 + L + b * r2 + fix;
-      if (len < this.len) { this.len = len; this.a1 = a; this.s1 = s1; this.r1 = r1; this.line = L; this.a2 = b; this.s2 = s2; this.r2 = r2; this.ux = ux; this.uy = uy; }
+      const len = a * r1 + L + b * r2 + fix, cost = len + (w1 && s1 !== w1 && a > 0.3 ? 250 : 0) + (w2 && s2 !== w2 && b > 0.3 ? 250 : 0);
+      if (cost < low) { low = cost; this.len = len; this.a1 = a; this.s1 = s1; this.r1 = r1; this.line = L; this.a2 = b; this.s2 = s2; this.r2 = r2; this.ux = ux; this.uy = uy; }
     }
     return this.len;
   }

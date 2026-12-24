@@ -57,6 +57,19 @@ export class View {
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.post.setSize(w, h, pr);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
+  private rings: THREE.Mesh[] = [];
+  // Rings for training. The next one is bright, the later ones faint.
+  markers(list?: { x: number; y: number; z: number; r: number; on: boolean }[]) {
+    if (!list?.length) { for (const r of this.rings) r.visible = false; return; }
+    let first = true;
+    for (let i = 0; i < Math.max(list.length, this.rings.length); i++) {
+      let r = this.rings[i]; const m = list[i];
+      if (!r) { r = this.rings[i] = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 10, 48), new THREE.MeshBasicMaterial({ color: 0x8dffb0, transparent: true, toneMapped: false })); this.scene.add(r); }
+      r.visible = !!m && m.on; if (!m || !m.on) continue;
+      toV(m.x, m.y, m.z, r.position); r.scale.setScalar(m.r * 0.01); r.lookAt(this.camera.position);
+      const q = r.material as THREE.MeshBasicMaterial; q.opacity = first ? 1 : 0.28; q.color.setRGB(first ? 0.6 : 0.4, first ? 2.2 : 0.8, first ? 1 : 0.9); first = false;
+    }
+  }
   draw(f: Frame, dt: number, realDt: number) {
     this.time += dt;
     for (let i = 0; i < this.cars.length; i++) this.cars[i].update(f.cars[i], dt, this.time);

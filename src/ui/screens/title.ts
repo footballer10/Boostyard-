@@ -45,7 +45,7 @@ export const welcome: ScreenFactory = (ui): Screen => {
         toggle('Help me land on my wheels', s.input.landingAssist, (v) => { s.input.landingAssist = v; ui.game.applySettings(); }), toggle('Help me aim in the air', s.input.aerialAssist, (v) => { s.input.aerialAssist = v; ui.game.applySettings(); }),
         h('div.btns', null, btn('Start with the tutorial', () => finish(true), { kind: 'primary', icon: 'play', sub: 'One trick at a time' }), btn('Go to the main menu', () => finish(false))));
     }
-    ui.keepFocus();
+    ui.keepFocus('.wl-b [data-first]');
   };
   queueMicrotask(() => { if (!el.isConnected) return; draw(); });
   return { el, scrim: 'full', leave: () => test?.stop(), onBack: () => { if (step > 0) { step--; draw(); } else ui.go('title', undefined, { reset: true }); return true; }, onKey: (e) => !!test?.key(e) };

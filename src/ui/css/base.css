@@ -27,6 +27,7 @@ html { font-size: clamp(14.5px, min(1.111vw, 1.86vh), 23px); }
 .num { font-family: var(--display); font-weight: 850; font-stretch: 85%; font-variant-numeric: tabular-nums; }
 
 /* layers */
+.menu .hud-root { visibility: hidden; }
 .layer { position: absolute; inset: 0; pointer-events: auto; }
 .layer[inert] { pointer-events: none; }
 .scrim { position: absolute; inset: 0; background: var(--ink-9); opacity: 0; transition: opacity .3s; pointer-events: none; }

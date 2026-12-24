@@ -45,8 +45,8 @@ void main(){
  else if(st==2.){float s=fbm(vec2(abs(fract(u+v*.55-t*.75)-.5)*9.,v*7.-t*2.5+sd)),s2=vn(vec2(abs(fract(u*2.+v*1.3-t*1.1)-.5)*7.,v*16.));
   float e=smoothstep(.0,.55,nv);A=smoothstep(.3,.62,s*.75+s2*.35)*e*smoothstep(1.,.75,v)*smoothstep(0.,.1,a)*(1.-smoothstep(.8,1.,a));c=mix(vC2.rgb,c,smoothstep(.35,.8,s+.25*s2-.1));}
  else if(st==3.){float s=fbm(vec2(abs(fract(u*2.)-.5)*5.,v*4.-t*7.));float e=nv;A=smoothstep(.02,.22,e+s*.35-.18*v-smoothstep(.75,1.,a)*.9);c=mix(vC2.rgb,c,smoothstep(.45,1.05,e*.75+s*.55));c+=smoothstep(.95,1.15,e*.75+s*.55)*hi*.6;A*=smoothstep(1.,.85,v+s*.18);}
- else if(st==4.){float s=.5+.5*dot(n,normalize(vec3(.35,.8,.4)));float g=pow(max(0.,dot(reflect(-V,n),normalize(vec3(.35,.8,.4)))),14.);c=mix(vC2.rgb,c,s)+g*.8;A=(1.-smoothstep(.82,1.,a));add=0.;}
- else if(st==5.){float rim=pow(1.-nv,2.2);vec3 ir=.55+.45*cos(6.2832*(nv*1.4+v*.7+t*.12+vec3(0.,.33,.67)));float g=smoothstep(.965,.985,dot(n,normalize(vec3(-.35,.75,.5)+V*.6)));A=clamp(rim*.95+.07+g,0.,1.);c=mix(vC.rgb,ir*hi,.45)*(.5+rim)+g*1.4;}
+ else if(st==4.){n=normalize(n+.55*vec3(sin(u*57.+v*4.),0.,cos(u*44.-v*5.)));float s=.5+.5*dot(n,normalize(vec3(.35,.8,.4)));float g=pow(max(0.,dot(reflect(-V,n),normalize(vec3(.35,.8,.4)))),14.);c=mix(vC2.rgb,c,s)+g*.8;A=(1.-smoothstep(.82,1.,a));add=0.;}
+ else if(st==5.){float rim=pow(1.-nv,2.2);vec3 ir=.55+.45*cos(6.2832*(nv*1.4+v*.7+t*.12+vec3(0.,.33,.67)));float g=smoothstep(.965,.985,dot(n,normalize(vec3(-.35,.75,.5)+V*.6)));A=clamp(rim*.95+.07+g,0.,1.);c=mix(vC.rgb,ir*hi,.3)*(.45+.75*rim)+g*1.1;A=clamp(rim*.85+.1+g,0.,1.);}
  else if(st==6.){vec2 g=vec2(u*26.,v*15.),i=floor(g),q=abs(fract(g)-.5);float e=smoothstep(.5,.42,max(q.x,q.y));float r=h21(i+sd),tw=step(.86,fract(r*7.+t*.8+dot(V.xz,vec2(1.7,2.3))));
   c=mix(vec3(.10,.11,.15),mix(c,vC2.rgb,step(.5,r))*.75,.25+.6*r)*(.35+.8*nv)+tw*mix(vec3(1),c,.4)*1.8;c*=mix(.15,1.,e);A=1.;add=0.;}
  else if(st==7.){A=pow(nv,1.3)*pow(1.-v,1.1)*(.75+.35*vn(vec2(v*9.-t*2.,u*4.)))*smoothstep(0.,.1,a)*(1.-smoothstep(.85,1.,a));}

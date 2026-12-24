@@ -10,7 +10,8 @@ import type { GameApi, HudApi, MatchOutcome, MatchRequest } from './api';
 import { modeConfig, modeBall } from './modes';
 import type { Clip } from './recorder';
 import { Session } from './session';
-import type { NetLink, Script } from './session';
+import type { NetLink } from './session';
+import { makeScript } from '../training/runner';
 import { loadSettings, saveSettings } from './settings';
 import { newFrame, snapSize, capture, blend } from './snapshot';
 import type { ArenaId, CarLook } from './types';
@@ -20,7 +21,7 @@ import { ClipViewer } from './viewer';
 export class Game implements GameApi {
   settings = loadSettings(); view: View; audio = new GameAudio() as GameAudio & GameApi['audio']; keyboard: Keyboard; hud!: HudApi;
   session: Session | null = null; onPause: (() => void) | null = null;
-  makeScript: ((r: MatchRequest) => Script | null) | null = null; net: NetLink | null = null;
+  net: NetLink | null = null;
   private lastClip: Clip | null = null; private best: Clip[] = []; private demo: Backdrop | null = null; private viewer: ClipViewer | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -38,7 +39,7 @@ export class Game implements GameApi {
   }
   async play(r: MatchRequest, net: NetLink | null = null): Promise<MatchOutcome> {
     this.backdrop(false); this.viewer?.stop();
-    const s = (this.session = new Session(r, { view: this.view, audio: this.audio, keys: this.keyboard, hud: this.hud, settings: this.settings, makeBot: (id, slot) => new Bot(id, slot.profile!), config: modeConfig, ballKind: modeBall }, this.makeScript?.(r) ?? null, net || this.net));
+    const s = (this.session = new Session(r, { view: this.view, audio: this.audio, keys: this.keyboard, hud: this.hud, settings: this.settings, makeBot: (id, slot) => new Bot(id, slot.profile!), config: modeConfig, ballKind: modeBall }, makeScript(r, this.settings.input.keys, () => this.session?.cam.ballCam ?? true), net || this.net));
     if (s.net) s.net.onCall = (car, c) => s.gotCall(car, c);
     await s.start();
     const o = await s.done;

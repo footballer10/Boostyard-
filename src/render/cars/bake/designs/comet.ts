@@ -9,7 +9,7 @@ export default () => {
   const fF = and(1.4, drop(-1, WF - 2, 38, 25.5, 24.6, 36, 10.6), above(-5)), fR = and(1.4, drop(-1, WR + 3, 29, 32, 26.4, 36, 11.4), above(-5));
   const sill = hull({ side: [[-20, -6], [-20, 5, 3], [36, 5, 3], [36, -6]], plan: [[-20, 35], [36, 35]], sect: [[-6, -3], [0, 0], [6, -2]], r: 2.5 });
   const skin = or(4.5, fus, fF, fR, sill), s = k.shell(M.PAINT, and(0, skin, above(-6)));
-  k.arches(s, 2.4, 2.4, 13, 0.6); const arch = s.label!;
+  k.arches(s, 2.2, 2.2, 29.4, 0.6); const arch = s.label!;
   // cockpit
   const pit: D3 = and(0, (x, _y, f) => (Math.hypot(x / 14.5, (f + 1) / 15) - 1) * 14, above(16)); s.cut(pit);
   s.label = (x, y, f, a, b, c) => pit(x, y, f) < 0.07 && !(b > 0.4 && y > 20) ? M.SEAT : arch(x, y, f, a, b, c);

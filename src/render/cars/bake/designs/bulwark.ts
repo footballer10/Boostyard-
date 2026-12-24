@@ -1,6 +1,6 @@
 // BULWARK: armoured van. Slab sides, slit windows, bolted plates, ram bar, roof beacon.
 import { Kit, M, WF, WR, noseAt, tailAt, sideAt, topAt } from '../kit.ts';
-import { type P, hull, or, and, box, tube, side, front, top, outside, ahead, behind, above, inside, cylX, cylY, cylF, ball, pitch } from '../sdf.ts';
+import { type P, hull, or, and, box, tube, side, front, facing, top, outside, ahead, behind, above, inside, cylX, cylY, cylF, ball, pitch } from '../sdf.ts';
 export default () => {
   const k = new Kit('bulwark', { fr: 18, rr: 18.5, fx: 37.5, rx: 37.5, fw: 18, rw: 18 });
   const prof: P[] = [[-55, -5], [-57, 2, 1.5], [-56, 42, 3], [-50, 49, 3], [8, 50.5, 4], [22, 48, 3], [37, 31.5, 3], [68, 27, 5], [75.5, 21, 3], [77, 0, 2], [74, -5]];
@@ -10,7 +10,7 @@ export default () => {
   const skin = and(0, or(0.8, main, arF, arR), above(-5)), s = k.shell(M.PAINT, skin);
   k.arches(s, 2.8, 2.6);
   // slit glass
-  s.inlay(and(0.8, front([[-1, 35], [-1, 44.4], [28.5, 44.4, 1.6], [31.4, 35, 1.6]]), ahead(15)), 1.6, M.GLASS);
+  s.inlay(facing([[-1, -6.4], [-1, 5.6], [28, 5.6, 1.6], [30.6, -6.4, 1.6]], 42, 39.7, 29.5), 1.6, M.GLASS);
   k.add(M.PAINT, and(0.8, side([[22, 47], [22.5, 51.5, 1], [32, 48, 1], [31, 46, 0.5]]), inside(34)), { cell: 0.8 });   // brow
   s.inlay(and(0.8, side([[2, 33.5, 1.5], [2, 42, 1.5], [15.5, 42, 2], [23, 33.5, 1.5]]), outside(20)), 1.4, M.GLASS);
   for (const f of [-36, -15]) s.inlay(and(0.8, side([[f - 7.5, 34.5, 1.4], [f - 7.5, 40.5, 1.4], [f + 7.5, 40.5, 1.4], [f + 7.5, 34.5, 1.4]]), outside(20)), 1.6, M.GLASS);

@@ -69,7 +69,7 @@ export class UI {
   private typing() { const a = document.activeElement; return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement; }
   private top(): HTMLElement { return this.dialogs.at(-1)?.el || this.host; }
   get current() { return this.stack.at(-1)?.name; }
-  show(on: boolean) { this.open = on; this.menus.hidden = !on; this.game.keyboard.enabled = !on; if (!on) { (document.activeElement as HTMLElement | null)?.blur?.(); this.track = undefined; } }
+  show(on: boolean) { this.open = on; this.menus.hidden = !on; this.box.classList.toggle('menu', on); this.game.keyboard.enabled = !on; if (!on) { (document.activeElement as HTMLElement | null)?.blur?.(); this.track = undefined; } }
 
   // ---- screens ----
   go(name: string, arg?: unknown, o: { replace?: boolean; reset?: boolean } = {}) {

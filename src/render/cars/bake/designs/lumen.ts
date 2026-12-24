@@ -3,7 +3,7 @@ import { Kit, M, WF, WR, noseAt, tailAt, fender } from '../kit.ts';
 import { type P, type D3, hull, or, and, box, side, front, top, outside, ahead, behind, above, inside, cylX, tube } from '../sdf.ts';
 export default () => {
   const k = new Kit('lumen', { fr: 18, rr: 18.5, fx: 38.5, rx: 38.5, fw: 13, rw: 14 });
-  const prof: P[] = [[-54, -7], [-58, 6, 8], [-55, 24, 8], [-40, 27, 14], [20, 27, 40], [58, 24, 26], [76, 11, 12], [78, -1, 6], [73, -7]];
+  const prof: P[] = [[-54, -7], [-58, 6, 8], [-55, 24, 8], [-40, 27, 14], [20, 27, 40], [58, 25.6, 24], [76, 12.5, 12], [78, -1, 6], [73, -7]];
   const main = hull({ side: prof, plan: [[-58, 37], [-34, 43], [-4, 39.6], [22, 40], [52, 43.4], [78, 34]], sect: [[-7, -5], [2, -0.4], [9, 0], [17, -1.4], [27, -7]], crown: 0.0014, bowF: 0.009, bowR: 0.006, r: 6 });
   const base = and(0, or(5, main, fender(prof, k.cyF + 1, WF, 25.4, 24, 45.8, 4.5), fender(prof, k.cyR + 1, WR, 26, 24, 46.2, 4.5)), above(-7));
   const cprof: P[] = [[-55, 16], [-52, 26, 8], [-24, 46, 34], [6, 47, 34], [52, 21, 40], [56, 14]];

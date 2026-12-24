@@ -22,7 +22,7 @@ export class Shot {
   cx = 0; cy = 0; h = 0;                  // car on the flat map at the touch, and its heading
   tx = 0; ty = 0; tz = 0;                 // car position for aerials
   l = 0; speed = 0; eta = 0;              // ball right of the car's middle, speed there, seconds needed
-  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0;
+  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0;
   copy(o: Shot) { Object.assign(this, o); return this; }
 }
 
@@ -34,122 +34,163 @@ export interface PlanInput {
 }
 const P: Pose = { x: 0, y: 0, h: 0, v: 0, side: 0, w: 0 };
 const route = new Route(), direct = new Route();
-const heads = new Float64Array(10);
+const STEPS = [0, 0.07, 0.14, 0.25, 0.4, 0.6, 0.85, 1.15, 1.5, 1.9, 2.4, 3];
 
 export class Planner {
   best = new Shot(); found = false; soonest = 9;    // soonest: seconds to the first possible touch
   private t = new Shot();
+  // the meeting point being looked at
+  private I!: PlanInput; private i = 0; private T = 0; private time = 0; private tg = 0; private wait = 0; private boost = 0; private slow = 1000;
+  private kind: Kind = 'ground'; private side: Side = 0; private qx = 0; private qy = 0; private up = 0; private extra = 0;
+  private bx = 0; private by = 0; private bz = 0; private bvx = 0; private bvy = 0; private bvz = 0; private fvx = 0; private fvy = 0; private fvz = 0;
+  private vEnd = 1400; private h0 = 0; private flying = false;
+
+  // Ball at sample i, and how it could be reached. False if it can't be hit there by this player.
+  private look(i: number): boolean {
+    const I = this.I, { w, path, sh, skill } = I, s = w.arena.shape, R = w.rules.ballRadius;
+    this.i = i; this.T = path.timeOf(i); const t = this.time = (this.T - w.tick) / 120, ahead = Math.max(0, t - 0.2); this.tg = t - this.wait;
+    const bx = this.bx = path.px[i] + I.nx * ahead, by = this.by = path.py[i] + I.ny * ahead, bz = this.bz = Math.max(w.rules.puck ? 31 : R, path.pz[i] + I.nz * ahead * 0.6);
+    const vx = this.bvx = path.vx[i], vy = this.bvy = path.vy[i], vz = this.bvz = path.vz[i];
+    this.fvx = vx; this.fvy = vy; this.fvz = vz; this.side = 0; this.qx = bx; this.qy = by; this.up = bz - 37.75; this.extra = 0; this.kind = 'ground';
+    if (this.tg <= 0) return false;
+    const wx = s.hx - Math.abs(bx), wy = s.hy - Math.abs(by);
+    if (bz > 330 && (wx < R + 75 || (wy < R + 75 && Math.abs(bx) > s.goalW + 100))) {
+      if (!skill.wall || bz > 1500) return false;
+      const side = this.side = wx < wy ? wallSide(bx > 0 ? -1 : 1, 0, 0) : wallSide(0, by > 0 ? -1 : 1, 0);
+      toFlat(bx, by, bz, side, s); this.qx = flat.x; this.qy = flat.y; this.up = Math.min(wx, wy) - 37.75; this.kind = 'wall';
+      // ball speed on the flat map: up the wall is one of the flat directions
+      if (side === 1) { this.fvx = vz; this.fvz = -vx; } else if (side === 2) { this.fvx = -vz; this.fvz = vx; } else if (side === 3) { this.fvy = vz; this.fvz = -vy; } else { this.fvy = -vz; this.fvz = vy; }
+      return true;
+    }
+    if (bz > R + 42) {
+      if (!skill.jump) return false;
+      this.up = 18; const h = bz - 37.75 - 18;
+      if (bz < sh.jumps.top1 + 95) { this.kind = 'jump'; this.extra = sh.jumps.time(h, false); }
+      else if (skill.double && bz < sh.jumps.top2 + 80) { this.kind = 'double'; this.extra = sh.jumps.time(h, true); }
+      else return false;
+    }
+    return true;
+  }
+  // Straight there, no matter which way the car faces on arrival.
+  private straight(): number {
+    if (Math.hypot(this.qx - P.x, this.qy - P.y) - 160 > 2300 * this.tg) return 9;
+    const d = driveTime(direct, this.I.sh.travel, P, this.qx, this.qy, this.boost, 155);
+    this.vEnd = this.I.sh.travel.endSpeed; this.h0 = Math.atan2(direct.uy, direct.ux);
+    return Math.max(d, this.extra);
+  }
+
   // Looks at many meeting points and headings and keeps the one that promises most.
   plan(I: PlanInput): boolean {
-    const { w, c, sh, path, skill, judge } = I, s = w.arena.shape, R = w.rules.ballRadius, now = w.tick;
-    this.found = false; this.soonest = 9; this.best.value = -9;
-    poseOf(c, s, P); let wait = 0;
-    const flying = !c.onGround;
-    if (flying) { const L = findLanding(c, w.arena, w.rules.gravity); wait = L.t + 0.08; landPose(L, s, P); }
-    const boost = w.rules.unlimitedBoost ? 100 : c.boost * (skill.boostSense > 0.3 ? 1 : 0.5);
-    const from = Math.max(0, Math.ceil((now + 6 - path.t0) / STEP)), end = path.goalAt >= 0 ? path.goalAt : path.n;
-    let left = skill.slices, stride = 2;
-    const top1 = sh.jumps.top1 + 95, top2 = sh.jumps.top2 + 80, low = R + 42;
-    for (let i = from; i < end && left > 0; i += stride) {
-      const T = path.timeOf(i), t = (T - now) / 120, look = Math.max(0, t - 0.2), tg = t - wait;
-      if (t > I.maxT) break;
-      const bx = path.px[i] + I.nx * look, by = path.py[i] + I.ny * look, bz = Math.max(R, path.pz[i] + I.nz * look * 0.6);
-      const bvx = path.vx[i], bvy = path.vy[i], bvz = path.vz[i];
-      let some = false;
-      // in the air
-      if (I.allowAir && skill.aerial && bz > (flying ? 160 : 330) && (flying ? !c.flipping : c.uz > 0.85) && t > 0.25 && (skill.fastAerial || (bz < 1000 && t < 2.4))) {
-        some = this.tryAir(I, i, t, bx, by, bz, bvx, bvy, bvz) || some;
-      }
-      if (tg > 0) {
-        // on the floor or a wall
-        let side: Side = 0, qx = bx, qy = by, up = bz - 37.75, extra = 0, kind: Kind = 'ground', ok = true;
-        const wx = s.hx - Math.abs(bx), wy = s.hy - Math.abs(by), nearWall = bz > 330 && (wx < R + 75 || (wy < R + 75 && Math.abs(bx) > s.goalW + 100));
-        if (nearWall) {
-          ok = skill.wall && bz < 1500;
-          side = wx < wy ? wallSide(bx > 0 ? -1 : 1, 0, 0) : wallSide(0, by > 0 ? -1 : 1, 0);
-          toFlat(bx, by, bz, side, s); qx = flat.x; qy = flat.y; up = Math.min(wx, wy) - 37.75; kind = 'wall';
-        } else if (bz > low) {
-          up = 18;
-          const h = bz - 37.75 - up;
-          if (!skill.jump) ok = false;
-          else if (bz < top1) { kind = 'jump'; extra = sh.jumps.time(h, false); }
-          else if (skill.double && bz < top2) { kind = 'double'; extra = sh.jumps.time(h, true); }
-          else ok = false;
-        }
-        if (ok && Math.hypot(qx - P.x, qy - P.y) - 160 < 2300 * tg) {
-          const dt = driveTime(direct, sh.travel, P, qx, qy, boost, 155);
-          if (Math.max(dt, extra) + 0.03 <= tg) {
-            some = true;
-            if (t < this.soonest) this.soonest = t;
-            this.tryGround(I, kind, side, T, t, tg, wait, extra, qx, qy, up, bx, by, bz, bvx, bvy, bvz, boost, sh.travel.endSpeed);
-          }
-        }
-      }
-      if (some) { left--; const done = skill.slices - left; stride = done < 3 ? 2 : done < 6 ? 3 : done < 8 ? 5 : 8; }
+    const { w, c, sh, path, skill } = I, s = w.arena.shape, now = w.tick;
+    this.I = I; this.found = false; this.soonest = 9; this.best.value = -9;
+    poseOf(c, s, P); this.wait = 0;
+    const flying = this.flying = !c.onGround;
+    if (flying) { const L = findLanding(c, w.arena, w.rules.gravity); this.wait = L.t + 0.08; landPose(L, s, P); }
+    this.boost = w.rules.unlimitedBoost ? 100 : c.boost * (skill.boostSense > 0.3 ? 1 : 0.5); this.slow = clamp(P.v, 650, 1250);
+    const from = Math.max(0, Math.ceil((now + 6 - path.t0) / STEP)), end = Math.min(path.goalAt >= 0 ? path.goalAt : path.n, path.at(now + I.maxT * 120) + 1);
+    if (I.allowAir && skill.aerial) this.air(from, end);
+    // the first moment it can be reached at all
+    let i = from, first = -1;
+    for (; i < end; i += 2) {
+      if (!this.look(i)) continue;
+      const d = this.straight();
+      if (d + 0.03 <= this.tg) { first = i; break; }
+      if (d - this.tg > 0.5 && d < 9 && this.kind === 'ground') i += 4;
     }
+    if (first < 0) return this.found;
+    if (this.time < this.soonest) this.soonest = this.time;
+    const n = Math.min(skill.slices, STEPS.length), t0 = this.time;
+    // 1: take it as it comes, at different moments
+    const m = Math.max(1, Math.round(n * 0.7));
+    for (let k = 0; k < m; k++) {
+      const j = Math.max(first, path.at(now + (t0 + STEPS[k]) * 120)); if (j >= end) break;
+      if (k > 0 && (!this.look(j) || this.straight() + 0.03 > this.tg)) continue;
+      this.rateAt(this.h0, Math.max(this.extra, this.tg * 0.97), direct.len - 155, this.vEnd, direct.s1, 0);
+    }
+    if (n === 1) return this.found;
+    // 2: go round to line it up for something better, as soon as that is possible
+    const J = I.judge, aims = n < 5 ? 1 : 2, by = w.ball.py * J.f;
+    for (let a = 0; a < aims; a++) this.aim(a, first, end, n);
+    if (by < -800) this.aim(2, first, end, n);
+    if (n >= 5 && by > 1200) this.aim(3, first, end, n);
+    for (let a = 0; a < J.nm && a < 2 && J.passing > 0.1; a++) if (J.mates[a].y * J.f > by - 1200) this.aim(4 + a, first, end, n);
+    if (I.last) this.aim(9, first, end, n);
     return this.found;
   }
 
-  private tryGround(I: PlanInput, kind: Kind, side: Side, T: number, t: number, tg: number, wait: number, extra: number, qx: number, qy: number, up: number,
-    bx: number, by: number, bz: number, bvx: number, bvy: number, bvz: number, boost: number, vEnd: number) {
-    const { w, sh, judge: J, skill } = I, s = w.arena.shape, R = w.rules.ballRadius, G = J.goal, f = J.f;
-    // ball speed on the flat map: outward along the wall is one of the flat axes
-    let fvx = bvx, fvy = bvy, fvz = bvz;
-    if (side === 1) { fvx = bvz; fvz = -bvx; } else if (side === 2) { fvx = -bvz; fvz = bvx; } else if (side === 3) { fvy = bvz; fvz = -bvy; } else if (side === 4) { fvy = -bvz; fvz = bvy; }
-    let n = 0;
-    const h0 = Math.atan2(direct.uy, direct.ux); heads[n++] = h0;
-    const slow = clamp(P.v, 650, 1250);
-    const want = (gx: number, gy: number) => {           // heading that sends the ball towards a point
-      let dx = gx - qx, dy = gy - qy; const D = Math.hypot(dx, dy) || 1; dx /= D; dy /= D;
-      const a = fvx * dx + fvy * dy, px = fvx - a * dx, py = fvy - a * dy, k = 1.4 * clamp(vEnd, 700, 2000);
-      heads[n++] = Math.atan2(dy * k - 0.72 * py, dx * k - 0.72 * px);
-    };
-    const level = skill.level;
-    if (skill.slices > 1) {
-      if (side === 0) {
-        if (level < 5) want(G.x, G.y);
-        else { want(G.x - G.w * 0.62, G.y); want(G.x + G.w * 0.62, G.y); }
-        if (by * f < -1200) want(clamp(bx * 2.2 + (bx >= 0 ? 600 : -600), -s.hx, s.hx), by + f * 2600);
-        if (level >= 5 && by * f > 1500) want(G.x + clamp(-bx, -500, 500), G.y - f * 900);
-        for (let i = 0; i < J.nm && i < 2 && J.passing > 0.1; i++) { const m = J.mates[i]; if (m.y * f > by * f - 1200) want(m.x + m.vx * 1.1, m.y + m.vy * 1.1 + f * 500); }
-      } else want(side < 3 ? qx * 0.7 : 0, side < 3 ? G.y : qy * 0.7);
+  private heading(a: number): number {
+    const { judge: J, w, last } = this.I, G = J.goal, f = J.f, s = w.arena.shape, qx = this.qx, qy = this.qy;
+    if (a === 9) return last!.h;
+    let gx: number, gy: number;
+    if (this.side) { gx = this.side < 3 ? qx * 0.7 : (a ? 900 : -900); gy = this.side < 3 ? G.y : qy * 0.7; }
+    else if (a < 2) { gx = this.I.skill.level < 5 ? G.x : G.x + (a ? 0.6 : -0.6) * G.w; gy = G.y; }
+    else if (a === 2) { gx = clamp(this.bx * 2.2 + (this.bx >= 0 ? 600 : -600), -s.hx, s.hx); gy = this.by + f * 2600; }
+    else if (a === 3) { gx = G.x + clamp(-this.bx, -500, 500); gy = G.y - f * 900; }
+    else { const m = J.mates[a - 4]; gx = m.x + m.vx * 1.1; gy = m.y + m.vy * 1.1 + f * 500; }
+    let dx = gx - qx, dy = gy - qy; const D = Math.hypot(dx, dy) || 1; dx /= D; dy /= D;
+    const v = this.fvx * dx + this.fvy * dy, px = this.fvx - v * dx, py = this.fvy - v * dy, k = 1.4 * clamp(this.vEnd, 700, 2000);
+    return Math.atan2(dy * k - 0.72 * py, dx * k - 0.72 * px);
+  }
+  // Seconds needed to arrive at the current meeting point with heading h.
+  private eta = 0; private len = 0; private speed = 0;
+  private lined(h: number): number {
+    const { sh } = this.I, slow = this.slow, run = 60 + 0.1 * slow, ch = Math.cos(h), s = Math.sin(h);
+    const v2 = clamp(P.v + 500, 900, 1500);
+    route.toPose(P.x, P.y, P.h, turnRadius(slow) * 1.18, this.qx - ch * (155 + run), this.qy - s * (155 + run), h, turnRadius(v2) * 1.18);
+    if (route.len > 1e8) return 9;
+    this.len = route.len + run;
+    const turn = route.a1 * route.r1 > 200 ? route.a1 * route.r1 : 0;
+    let eta = (turn / slow) * 1.06 + sh.travel.time(this.len - turn, turn ? slow : P.v, turn > 500 ? this.boost * 0.7 : this.boost); this.speed = sh.travel.endSpeed;
+    if (route.a2 > 0.4) { const m = driveSpeed(route.r2); if (this.speed > m) { eta += route.a2 * route.r2 * (1 / m - 1 / this.speed); this.speed = m; } }
+    return Math.max(eta, this.extra);
+  }
+  private aim(a: number, first: number, end: number, n: number) {
+    const { path } = this.I; let i = first, tries = 0;
+    for (; i < end && tries < 7; tries++) {
+      if (!this.look(i)) { i += 3; continue; }
+      const h = this.heading(a), eta = this.lined(h), slack = this.tg - eta, need = a === 9 ? -0.04 : 0.04;
+      if (eta > 8) { i += 8; continue; }
+      if (slack < need) { i = Math.max(i + 1, path.at(this.I.w.tick + (eta + this.wait + 0.05) * 120)); continue; }
+      this.rateAt(h, eta, this.len, this.speed, route.s1, route.s2);
+      // a little later may suit a bouncing ball better
+      if (n < 8 || a > 1 || this.bz < 100) return;
+      const j = i;
+      for (const d of [5, 11]) { if (j + d >= end || !this.look(j + d)) continue; const h2 = this.heading(a), e2 = this.lined(h2); if (this.tg - e2 >= need) this.rateAt(h2, e2, this.len, this.speed, route.s1, route.s2); }
+      return;
     }
-    const flip = kind !== 'ground' && kind !== 'wall' && skill.dodge ? 380 : skill.dodge && kind === 'ground' ? 250 : 0;
-    const lim = s.hx - 90, limY = s.hy - 90;
-    for (let k = 0; k < n; k++) {
-      const h = heads[k], ch = Math.cos(h), shh = Math.sin(h);
-      let len: number, speed = vEnd, eta: number;
-      if (k > 0) {
-        if (Math.abs(wrap(h - h0)) < 0.05) continue;
-        const run = 60 + 0.1 * slow;
-        const x = qx - ch * (155 + run), y = qy - shh * (155 + run);
-        const v2 = clamp(P.v + 500, 900, 1500);
-        route.toPose(P.x, P.y, P.h, turnRadius(slow) * 1.18, x, y, h, turnRadius(v2) * 1.18);
-        if (route.len > 1e8) continue;
-        len = route.len + run;
-        const turn = route.a1 * route.r1 > 200 ? route.a1 * route.r1 : 0;
-        eta = turn / slow + sh.travel.time(len - turn, turn ? slow : P.v, boost); speed = sh.travel.endSpeed;
-        if (route.a2 > 0.5) { const m = driveSpeed(route.r2); if (speed > m) { eta += (route.a2 * route.r2) * (1 / m - 1 / speed); speed = m; } }
-        if ((globalThis as any).DBG) console.log('cand', t.toFixed(2), kind, 'h', h.toFixed(2), 'len', len | 0, 'a1', route.a1.toFixed(2), 'a2', route.a2.toFixed(2), 'eta', eta.toFixed(2));
-        if (Math.max(eta, extra) + 0.05 > tg) continue;
-      } else { len = direct.len - 155; eta = Math.max(extra, tg * 0.97); }
-      speed = clamp(Math.max(len / tg, Math.min(speed, (len / tg) * 1.25)), 300, CAR_MAX_SPEED);
-      const vz = kind === 'jump' || kind === 'double' ? 120 : 0, vv = Math.min(CAR_MAX_SPEED, speed + flip);
-      const nl = level < 3 ? 1 : 5;
-      for (let j = 0; j < nl; j++) {
-        const l = nl === 1 ? 0 : (j - 2) * 36;
-        hitBall(ch, shh, l, up, ch * vv, shh * vv, vz, fvx, fvy, fvz, R, w.rules.hitPower, w.rules.ballMass);
-        if (hit.power < 60) continue;
-        const cx = qx - ch * hit.gap + shh * l, cy = qy - shh * hit.gap - ch * l;
-        if (side === 0 && (Math.abs(cx) > lim || (Math.abs(cy) > limY && Math.abs(cx) > s.goalW - 60))) continue;
-        let vx = hit.vx, vy = hit.vy, vzz = hit.vz;
-        if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
-        const r = J.rate(bx, by, bz, vx, vy, vzz);
-        if ((globalThis as any).DBG) console.log('   res', t.toFixed(2), 'h', h.toFixed(2), 'l', l, 'sp', speed | 0, 'v', vx | 0, vy | 0, vzz | 0, 'r', r.toFixed(2), 'pg', J.pGoal.toFixed(2));
-        this.offer(I, r, t, eta + wait, T, h, (S) => {
-          S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed;
-        });
-      }
+  }
+
+  // Works out what each part of the car's nose would do to the ball, and keeps the best.
+  private rateAt(h: number, eta: number, len: number, vEnd: number, s1: number, s2: number) {
+    const { w, judge: J, skill } = this.I, s = w.arena.shape, R = w.rules.ballRadius, { kind, side, tg, qx, qy, bx, by, bz, up } = this;
+    const ch = Math.cos(h), shh = Math.sin(h), flip = !skill.dodge || kind === 'wall' ? 0 : kind === 'ground' ? 250 : 380;
+    const speed = clamp(Math.max(len / tg, Math.min(vEnd, (len / tg) * 1.25)), 300, CAR_MAX_SPEED);
+    const vz = kind === 'jump' || kind === 'double' ? 120 : 0, vv = Math.min(CAR_MAX_SPEED, speed + flip), lim = s.hx - 90, limY = s.hy - 90;
+    const nl = skill.level < 3 ? 1 : 5;
+    for (let j = 0; j < nl; j++) {
+      const l = nl === 1 ? 0 : (j - 2) * 36;
+      hitBall(ch, shh, l, up, ch * vv, shh * vv, vz, this.fvx, this.fvy, this.fvz, R, w.rules.hitPower, w.rules.ballMass);
+      if (hit.power < 60) continue;
+      const cx = qx - ch * hit.gap + shh * l, cy = qy - shh * hit.gap - ch * l;
+      if (side === 0 && (Math.abs(cx) > lim || (Math.abs(cy) > limY && Math.abs(cx) > s.goalW - 60))) continue;
+      let vx = hit.vx, vy = hit.vy, vzz = hit.vz;
+      if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
+      const r = J.rate(bx, by, bz, vx, vy, vzz);
+      const S = this.offer(r, this.time, eta + this.wait, this.T, h);
+      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; }
+    }
+  }
+
+  private air(from: number, end: number) {
+    const { w, c, skill, path } = this.I, R = w.rules.ballRadius, fly = this.flying;
+    if (fly ? c.flipping || c.pz < 60 : c.uz < 0.85) return;
+    let left = Math.ceil(skill.slices / 2), step = 2;
+    for (let i = from; i < end && left > 0; i += step) {
+      const t = (path.timeOf(i) - w.tick) / 120; if (t < 0.25) continue; if (t > 3.2) break;
+      const z = path.pz[i];
+      if (z < (fly ? 160 : 330) || (!skill.fastAerial && (z > 1000 || t > 2.4))) continue;
+      const k = Math.max(0, t - 0.2), I = this.I;
+      if (this.tryAir(I, i, t, path.px[i] + I.nx * k, path.py[i] + I.ny * k, Math.max(R, z + I.nz * k * 0.6), path.vx[i], path.vy[i], path.vz[i])) { left--; step = 4; }
     }
   }
 
@@ -171,19 +212,20 @@ export class Planner {
     if (hit.power < 60) return false;
     const r = J.rate(bx, by, bz, hit.vx, hit.vy, hit.vz) - 0.03 - F.boost * 0.0012;
     if (t < this.soonest) this.soonest = t;
-    this.offer(I, r, t, t * 0.95, path.timeOf(i), h, (S) => {
-      S.kind = 'aerial'; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y;
-    });
+    const S = this.offer(r, t, t * 0.95, path.timeOf(i), h);
+    if (S) { S.kind = 'aerial'; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y; }
     return true;
   }
 
-  private offer(I: PlanInput, r: number, t: number, eta: number, T: number, h: number, fill: (S: Shot) => void) {
-    const J = I.judge, first = sigmoid((I.foeT - t + 0.04) / 0.11);
+  // Returns the record to fill in when this is the best so far.
+  private offer(r: number, t: number, eta: number, T: number, h: number): Shot | null {
+    const I = this.I, J = I.judge, first = sigmoid((I.foeT - t + 0.04) / 0.11);
     let v = first * r - (1 - first) * I.loseCost - t * 0.075;
-    if (I.last && Math.abs(I.last.tick - T) <= 10 && Math.abs(wrap(I.last.h - h)) < 0.3) v += 0.06;     // stick with a plan
-    if (v <= this.best.value) return;
-    const S = this.t; fill(S); S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first; S.born = I.path.born;
-    const o = this.best; this.best = S; this.t = o; this.found = true;
+    if (I.last && Math.abs(I.last.tick - T) <= 14 && Math.abs(wrap(I.last.h - h)) < 0.3) v += 0.08;     // stick with a plan
+    if (v <= this.best.value) return null;
+    const S = this.t; this.t = this.best; this.best = S; this.found = true;
+    S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first; S.born = I.path.born;
+    return S;
   }
 }
 
@@ -203,7 +245,7 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
   const vr = clamp(Q.v, 500, 2300), need = Math.hypot(dx, dy) / Math.max(0.05, left);
   if (fwd > straight * 1.1) {
     const x = S.cx - ch * straight, y = S.cy - sh * straight;
-    run.toPose(Q.x, Q.y, Q.h, turnRadius(Math.min(vr, Math.max(900, need))) * 1.12, x, y, S.h, turnRadius(clamp(Math.max(vr, need), 700, 1900)) * 1.12);
+    run.toPose(Q.x, Q.y, Q.h, turnRadius(Math.min(vr, Math.max(900, need))) * 1.12, x, y, S.h, turnRadius(clamp(Math.max(vr, need), 700, 1900)) * 1.12, S.s1, S.s2);
     if (run.len > 1e8 || run.len > Math.hypot(dx, dy) * 2.2 + 600) run.toPoint(Q.x, Q.y, Q.h, turnRadius(vr) * 1.1, S.cx, S.cy);
     else run.len += straight;
     len = run.len;
