@@ -9,6 +9,13 @@ const canvas = document.getElementById('c') as HTMLCanvasElement, quality = get(
 const pose = (o: Partial<CarPose> = {}): CarPose => ({ x: 0, y: 0, z: 17, qx: 0, qy: 0, qz: Math.SQRT1_2, qw: Math.SQRT1_2, vx: 0, vy: 0, vz: 0, boost: 0, steer: 0, sus: [25.255, 25.255, 22.755, 22.755], touch: [true, true, true, true], boosting: false, supersonic: false, sliding: false, ground: true, demoed: false, ...o });
 const look = (o: Record<string, string> = {}) => ({ body: get('body', 'kicker'), paint: get('paint', 'team'), accent: get('accent', 'white'), wheels: get('wheels', 'fiver'), trail: 'classic', explosion: 'classic', ...o });
 async function main() {
+  if (view.startsWith('garage') || view === 'thumbs') {
+    const { Garage } = await import('../src/render/cars/garage'); await preloadBodies(); const g = new Garage(canvas, quality); w.garage = g;
+    if (view === 'garagelineup') g.showLineup([{ look: look({ body: 'talon' }), team: 0 }, { look: look(), team: 0 }, { look: look({ body: 'brawler', paint: 'cloud' }), team: 0 }]); else g.show(look(), +get('team', '0') as Team);
+    if (view === 'thumbs') { const { PAINTS } = await import('../src/content/cosmetics'), d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#1b2230;display:flex;flex-wrap:wrap;align-content:flex-start'; document.body.append(d); for (const p of PAINTS) { const i = new Image(); i.src = await g.thumbnail(look({ paint: p.id }), +get('team', '0') as Team, 176); i.style.width = '156px'; d.append(i); } await new Promise(r => setTimeout(r, 300)); }
+    else { g.start(); await new Promise(r => setTimeout(r, 1500)); g.stop(); }
+    w.done = true; return;
+  }
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#3c4c60'); scene.environmentIntensity = 0.6; r.toneMappingExposure = 0.8; const env = get('env', '1') === '1' ? new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.02).texture : null;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: view === 'chase' ? '#2f7d3a' : '#3a4450', roughness: 0.8 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);

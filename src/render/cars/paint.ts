@@ -23,7 +23,7 @@ export function makeMaterial(q: Quality): CarMaterial {
       attribute vec4 aData; uniform vec4 uPal[${SLOTS}]; uniform vec4 uPar[${SLOTS}];
       varying vec4 vPal; varying vec4 vPar; varying vec3 vCar; varying vec2 vMuv;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      int slot = int(aData.x + 0.5); vPal = uPal[slot]; vPar = uPar[slot]; vCar = vec3(aData.y / 255.0, slot == ${M.PAINT} ? 1.0 : 0.0, position.y); vMuv = uv;`);
+      int slot = int(aData.x + 0.5); vPal = uPal[slot]; vPar = uPar[slot]; vCar = vec3(aData.y / 255.0, slot == ${M.PAINT} ? 1.0 : 0.0, slot <= ${M.TEAM} ? 1.0 : 0.0); vMuv = uv;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vPal; varying vec4 vPar; varying vec3 vCar; varying vec2 vMuv;
       uniform sampler2D uMask; uniform vec3 uSecond; uniform vec3 uTeam; uniform vec4 uFx; uniform float uDim; vec3 carGlow;`)
@@ -38,12 +38,13 @@ export function makeMaterial(q: Quality): CarMaterial {
       base = mix(base, pb, body) * mix(1.0, mix(0.22, 1.0, mk.r), body);
       diffuseColor.rgb = base; diffuseColor.rgb *= uDim;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPar.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPar.y;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += carGlow;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += carGlow + diffuseColor.rgb * vCar.z * 0.13;'   // a little fill so team colours never go dark in shade
+)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       #ifdef USE_CLEARCOAT
         material.clearcoat = vPar.z;
       #endif`)
-      .replace('#include <aomap_fragment>', `float cao = vCar.x; reflectedLight.indirectDiffuse *= cao; reflectedLight.directDiffuse *= mix(1.0, cao, 0.45);
+      .replace('#include <aomap_fragment>', `float cao = vCar.x; reflectedLight.indirectDiffuse *= mix(cao, 1.0, 0.25 * vCar.z); reflectedLight.directDiffuse *= mix(1.0, cao, 0.45);
       float sao = clamp(cao * 1.25 - 0.05, 0.0, 1.0); reflectedLight.indirectSpecular *= sao; reflectedLight.directSpecular *= mix(1.0, sao, 0.6);
       #ifdef USE_CLEARCOAT
         clearcoatSpecularIndirect *= sao;

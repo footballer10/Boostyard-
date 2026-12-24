@@ -59,7 +59,7 @@ export class Stage {
     const li = buildLights(st.beams, [...st.glows, ...sc.glows], sh); this.beams = li.beams; this.root.add(li.beams, li.glows);
     this.pads = new Pads(pads, sh); this.root.add(this.pads.group);
     this.keyDir.copy(sh.uKey.value as THREE.Vector3); this.sun.color.copy(new THREE.Color().setRGB(...col(t.key))); this.sun.intensity = t.keyPower * 1.15;
-    this.fill.color.setRGB(...col(t.sky)); this.fill.groundColor.setRGB(...col(t.ground)); this.fill.intensity = t.ambient * 0.45; this.placeSun(); this.setQuality(this.quality);
+    this.fill.color.setRGB(...col(t.sky)); this.fill.groundColor.setRGB(...col(t.ground)); this.fill.intensity = t.ambient * 0.95; this.placeSun(); this.setQuality(this.quality);
     this.root.traverse((o) => { o.matrixAutoUpdate = o.name === 'blimp' || o.name === 'shuttle'; o.updateMatrix(); }); this.showing = ''; this.screen();
   }
   private placeSun() {

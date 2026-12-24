@@ -59,7 +59,7 @@ export class Session {
     this.objectivesDone = (req.objectives || []).map(() => false);
     this.hud = { phase: 'intro', score: [0, 0], clock: '', overtime: false, lastTen: false, timed: this.match.timed, boost: 0, boosting: false, unlimited: this.match.rules.unlimitedBoost, speed: 0, supersonic: false, canFlip: true, inAir: false, ballCam: true, me: this.me,
       cars: cars.map((c) => ({ name: c.name, team: c.team, boost: 0, demoed: false, me: c.me, bot: c.bot, respawn: 0, sx: 0, sy: 0, onScreen: false, dist: 0 })), ball: { onScreen: true, angle: 0, dist: 0, height: 0 }, fps: 60, ping: 0, showScores: false, skipHold: 0,
-      objectives: (req.objectives || []).map((o) => ({ text: o.text, done: false, failed: false, progress: '' })), hint: '' };
+      stats: this.match.stats, objectives: (req.objectives || []).map((o) => ({ text: o.text, done: false, failed: false, progress: '' })), hint: '' };
   }
   async start() {
     const { view, audio, hud, req } = { ...this.d, req: this.req }, w = this.match.world, kind = this.d.ballKind(req);

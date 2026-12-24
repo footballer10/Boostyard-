@@ -23,7 +23,7 @@ export function buildStands(sh: Shell, t: Theme, shared: Shared, solid: Geo): St
   const cut = (p: { x: number; z: number }) => d.gd > 0 && Math.abs(p.z) > d.hz - 0.1 && Math.abs(p.x) < d.gw + 0.6, K0 = Math.ceil((d.gh + 0.5 - Y0) / RH) + 1;
   const glows: Glow[] = [], beams: Beam[] = [];
   const sA = col(t.seatsA), sB = col(t.seatsB), con = col(t.concrete), steel = col(t.steel), strip = col(t.strip), under = col(t.roofUnder), top = col(t.roofTop);
-  const teamA = (z: number): V3 => mix3(sA, col(z > 0 ? BLUE : ORANGE), 0.34 * smooth(0.1, 0.55, Math.abs(z) / d.hz)), teamB = (z: number): V3 => mix3(sB, col(z > 0 ? BLUE : ORANGE), 0.4 * smooth(0.1, 0.55, Math.abs(z) / d.hz));
+  const teamA = (z: number): V3 => mix3(sA, col(z > 0 ? BLUE : ORANGE), 0.2 * smooth(0.1, 0.55, Math.abs(z) / d.hz)), teamB = (z: number): V3 => mix3(sB, col(z > 0 ? BLUE : ORANGE), 0.24 * smooth(0.1, 0.55, Math.abs(z) / d.hz));
   // terraces
   const M: OutlinePoint[] = []; for (let i = 0; i + 1 < O.length; i++) M.push({ x: (O[i].x + O[i + 1].x) / 2, z: (O[i].z + O[i + 1].z) / 2, nx: (O[i].nx + O[i + 1].nx) / 2, nz: (O[i].nz + O[i + 1].nz) / 2, s: 0 });
   const led = new Geo();
@@ -152,7 +152,7 @@ export function buildStands(sh: Shell, t: Theme, shared: Shared, solid: Geo): St
       if (rowsFor(M[i]) <= k || (k < K0 && cut(M[i]))) continue; const A = O[i], B = O[i + 1], a = at(A, dd + 0.45, y), b = at(B, dd + 0.45, y), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / sp));
       for (let j = 0; j < n; j++) {
         if (r() < 0.10) continue; const f = (j + 0.5 + (r() - 0.5) * 0.35) / n, s = lerp(A.s, B.s, f); const ai = Math.abs((((s / len) * sh.ribs) % 1) - 0.5) * (len / sh.ribs); if (ai < 0.62) continue;
-        const p: V3 = [lerp(a[0], b[0], f), y - 0.05, lerp(a[2], b[2], f)], ts = smooth(0.02, 0.5, Math.abs(p[2]) / d.hz) * 0.78; const q = r(); const c = q < ts ? mix3(p[2] > 0 ? blue : orange, [1, 1, 1], r() * 0.35) : pal[Math.floor(r() * pal.length)];
+        const p: V3 = [lerp(a[0], b[0], f), y - 0.05, lerp(a[2], b[2], f)], ts = smooth(0.02, 0.5, Math.abs(p[2]) / d.hz) * 0.6; const q = r(); const c = q < ts ? mix3(p[2] > 0 ? blue : orange, [1, 1, 1], r() * 0.35) : pal[Math.floor(r() * pal.length)];
         people.push([p, mul3(c, 0.55 + r() * 0.45), r()]);
         if (r() < 0.016 && k > 1) flags.push({ p: [p[0], p[1] + 1.2, p[2]], yaw: Math.atan2(M[i].nx, M[i].nz), c: p[2] > 0 ? blue : orange, c2: r() < 0.5 ? [1, 1, 1] : pal[Math.floor(r() * pal.length)], s: 1.3 + r() * 1.1, seed: r() });
       }

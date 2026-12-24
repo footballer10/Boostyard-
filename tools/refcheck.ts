@@ -59,7 +59,7 @@ if (process.argv[2] === 'write') {
     const b = q.b || FAR; Object.assign(w.ball, { px: b[0], py: b[1], pz: b[2], vx: b[3], vy: b[4], vz: b[5] });
     let maxP = 0, maxV = 0, maxB = 0, maxBV = 0, li = 0, end = 0;
     for (let t = 0; t < q.n; t++) {
-      for (const i of q.i) if (i[0] === t) w.cars[i[1]].controls = { throttle: i[2], steer: i[3], pitch: i[4], yaw: i[5], roll: i[6], jump: !!i[7], boost: !!i[8], slide: !!i[9] };
+      for (const i of q.i) if (i[0] === t) w.cars[i[1]].controls = { throttle: i[2], steer: i[3], pitch: i[4], yaw: i[5], roll: i[6], jump: !!i[7], boost: !!i[8], slide: !!i[9], item: false };
       w.step();
       const r = ref[k][li];
       if (r && r[0] === t + 1) {

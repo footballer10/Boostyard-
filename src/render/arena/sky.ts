@@ -65,11 +65,11 @@ const SKY: Record<ArenaId, string> = {
     float R=.86; float cs=dot(d,uPl), a=acos(clamp(cs,-1.,1.));
     float edge=R-a; 
     if(edge>0.){ float s=sin(a)/sin(R); vec3 tn=normalize(d-uPl*cs); vec3 n=normalize(tn*s-uPl*sqrt(max(1.-s*s,0.)));
-      float la=fbm3(n*2.6+5.)+.25*fbm3(n*9.); float land=smoothstep(.60,.64,la); float ice=smoothstep(.72,.8,abs(n.y+.1)+.12*fbm3(n*6.));
+      float la=fbm3(n*4.2+5.)+.25*fbm3(n*15.); float land=smoothstep(.60,.64,la); float ice=smoothstep(.90,.96,abs(dot(n,vec3(.86,.12,.49)))+.12*fbm3(n*6.));
       vec3 sea=mix(${c3('#06306e')},${c3('#1277b0')},smoothstep(.48,.62,la)); vec3 gr=mix(${c3('#3f7a45')},${c3('#c09a5c')},smoothstep(.35,.62,fbm3(n*5.+2.)));
-      vec3 s3=mix(sea,gr,land); s3=mix(s3,vec3(.85,.93,1.),ice); vec3 wn=n*vec3(3.,6.,3.); float cw=fbm3(wn+fbm3(wn*.8)*1.6); float cm=smoothstep(.50,.72,cw); 
-      float dl=dot(n,uSun); float day=smoothstep(-.12,.35,dl); s3=mix(s3,vec3(1.),cm*.85); s3=s3*(day*1.25+.012); s3+=${c3('#ffb060')}*smoothstep(.70,.80,fbm3(n*24.))*land*(1.-day)*1.2;
-      float fr=pow(clamp(s,0.,1.),7.); c=mix(s3,${c3('#58b8ff')}*(day*1.2+.02),fr*.75); }
+      vec3 s3=mix(sea,gr,land); s3=mix(s3,vec3(.85,.93,1.),ice); vec3 wn=n*vec3(6.,11.,6.); float cw=fbm3(wn+fbm3(wn*.8)*1.6); float cm=smoothstep(.55,.70,cw)*.85; 
+      float dl=dot(n,uSun); float day=smoothstep(-.12,.35,dl); s3=mix(s3,vec3(1.),cm*.85); s3=s3*(day*.62+.012); s3+=${c3('#ffb060')}*smoothstep(.70,.80,fbm3(n*24.))*land*(1.-day)*1.2;
+      float fr=pow(clamp(s,0.,1.),22.); c=mix(s3,${c3('#58b8ff')}*(day*.9+.02),fr*.6); }
     vec3 tn2=normalize(d-uPl*cs); float dl2=smoothstep(-.35,.5,dot(tn2,uSun)); float o=max(-edge,0.); c+=${c3('#4aa8ff')}*(exp(-o*26.)*.85+exp(-o*7.)*.13)*step(edge,0.)*(dl2*1.2+.06);
     float s2=acos(clamp(dot(d,uSun),-1.,1.)); c+=vec3(1.,.93,.82)*(exp(-s2*16.)*.9+exp(-s2*4.)*.10); c=mix(c,vec3(2.),1.-smoothstep(.026,.03,s2));
     return c; }`,
@@ -77,7 +77,7 @@ const SKY: Record<ArenaId, string> = {
 const SKY_HEAD = `uniform vec3 uSun; ${NOISE_GLSL}
 vec2 rot(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x-s*p.y,s*p.x+c*p.y); }
 float toSun(vec3 d){ return dot(normalize(d.xz+1e-5),normalize(uSun.xz))*.5+.5; }`;
-export const PLANET_DIR = dirOf(18, -24);
+export const PLANET_DIR = dirOf(20, -21);
 
 export class Sky {
   cube: THREE.WebGLCubeRenderTarget; dome: THREE.Mesh; private env: THREE.WebGLRenderTarget | null = null;

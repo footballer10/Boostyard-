@@ -118,7 +118,7 @@ export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number,
   } else if (t.id === 'neon') {
     windows = ['#7fb8ff', '#ff9ae0', '#ffe0a0']; plinth(g, sh, -40, col('#15183a'), col('#ff2fc0'));
     const pal = ['#232a5e', '#2c2360', '#1c2f5c', '#341f58', '#1f2348'].map(col), neon = ['#ff2fb0', '#22e0ff', '#8a5cff', '#ff5a3c', '#3dffb0', '#ffd23c'].map(col);
-    city([[128, 165, 34, 34, 84], [185, 260, 54, 46, 136], [300, 470, 80, 60, 220]], -40, pal, 0.5, () => 1, neon);
+    city([[128, 165, 30, 30, 78], [185, 260, 50, 46, 140], [300, 470, 80, 70, 250]], -40, pal, 0.5, () => 1, neon);
     g.kind = [0, 0, 0, 0]; g.color = col('#0c0e26'); g.box(0, -42, 0, 1400, 2, 1400);
     // sky bridges and a holo ring
     for (let i = 0; i < 7; i++) { const a = i * 51 + 12, A = polar(a, 150), B = polar(a + 21, 175), y = 26 + (i % 3) * 13; g.kind = [0, 0, 0, 0]; g.color = col('#2a2e62'); g.beam([A[0], y, A[1]], [B[0], y + 3, B[1]], 1.8); g.kind = [2, 2, 0, 0]; g.color = neon[i % 6]; g.beam([A[0], y + 2.2, A[1]], [B[0], y + 5.2, B[1]], 0.3); }
@@ -132,7 +132,7 @@ export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number,
   } else if (t.id === 'snow') {
     windows = ['#ffb860', '#ffd89a', '#ffb860']; const B = -14;
     const hgt = (x: number, z: number, R: number) => { const v = smooth(120, 420, R), m = ridge(x * 0.0040 + 5, z * 0.0040 + 2, 6); return B + fbm(x * 0.02, z * 0.02, 3) * 14 * smooth(90, 170, R) + v * (m * 330 - 40) * (0.55 + 0.75 * vn(x * 0.0026 + 1, z * 0.0026 + 4)); };
-    g.kind = [4, 0.55, 0, 0]; terrain(g, 84, 1150, 200, 46, hgt, (x, z, y, ny) => mix3(mix3(col('#3b4a68'), col('#5d6c8c'), vn(x * 0.05, y * 0.12 + z * 0.05)), col('#e8f2ff'), smooth(0.52, 0.72, ny + (vn(x * 0.03, z * 0.03) - 0.5) * 0.25)));
+    g.kind = [4, 0.54, 1, 0]; terrain(g, 84, 1150, 230, 52, hgt, (x, z, y) => mix3(col('#2c4480'), col('#5272b0'), vn(x * 0.05, y * 0.12 + z * 0.05)));
     plinth(g, sh, B - 4, col('#5d7288'), col('#bfeaff'));
     g.kind = [4, 0.62, 0, 0]; let trees = 0; for (let i = 0; i < 2600 && trees < 620 * (0.5 + dense * 0.5); i++) { const az = r() * 360, R = 104 + r() ** 1.6 * 330, [x, z] = polar(az, R); if (Math.abs(x) < sh.d.hx + 50 && Math.abs(z) < sh.d.hz + 44) continue; if (vn(x * 0.02 + 40, z * 0.02) < 0.42) continue; const y = hgt(x, z, R); if (y > 120) continue; const h = 7 + r() * 11, c = mix3(col('#173c40'), col('#2a5f58'), r()); trees++; for (let k = 0; k < 3; k++) { const y0 = y + h * (0.10 + k * 0.27), w = h * (0.29 - k * 0.075); g.lathe(x, z, [[w, y0], [0, y0 + h * 0.42]], 6, 1, 1, [mul3(c, 0.55), mix3(c, [0.85, 0.93, 1], 0.55)], true); } }
     // lodges with warm windows
