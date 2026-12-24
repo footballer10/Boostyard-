@@ -1,7 +1,7 @@
 // Streams music from public/audio/music. Each mood has a short playlist; songs blend into each other and remember their place.
 export type TrackId = 'menu' | 'garage' | 'career' | 'match' | 'replay' | 'victory';
 const LISTS: Record<TrackId, { files: string[]; level: number; resume: boolean }> = {
-  menu: { files: ['menu1', 'menu2', 'menu3'], level: 0.75, resume: true }, garage: { files: ['garage'], level: 0.7, resume: true }, career: { files: ['career'], level: 0.7, resume: true },
+  menu: { files: ['menu1', 'menu2'], level: 0.75, resume: true }, garage: { files: ['garage'], level: 0.7, resume: true }, career: { files: ['career'], level: 0.7, resume: true },
   match: { files: ['match1', 'match2', 'match3'], level: 0.42, resume: true }, replay: { files: ['replay'], level: 0.75, resume: false }, victory: { files: ['victory'], level: 0.8, resume: false },
 };
 interface Deck { el: HTMLAudioElement; gain: GainNode; file: string; track: TrackId; dying: boolean }

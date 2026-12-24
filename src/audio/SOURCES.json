@@ -1,0 +1,178 @@
+[
+ {
+  "file": "music/menu1.mp3",
+  "title": "Maximum Overdrive",
+  "author": "Bogart VGM",
+  "url": "https://opengameart.org/content/maximum-overdrive",
+  "licence": "CC-BY 3.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/menu2.mp3",
+  "title": "Space City",
+  "author": "MintoDog",
+  "url": "https://opengameart.org/content/space-city",
+  "licence": "CC0 1.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/garage.mp3",
+  "title": "Midnight Cruiser",
+  "author": "Zane Little Music",
+  "url": "https://opengameart.org/content/midnight-cruiser",
+  "licence": "CC0 1.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/career.mp3",
+  "title": "Cyber Runner",
+  "author": "ansimuz",
+  "url": "https://opengameart.org/content/cyber-runner-music",
+  "licence": "CC0 1.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/match1.mp3",
+  "title": "Another Step Back [v2] (Loop Box #4)",
+  "author": "Of Far Different Nature",
+  "url": "https://opengameart.org/content/funky-house-bass-heavy-dnb-orchestral-dreamy-pads-hard-electro-loop-box-4",
+  "licence": "CC-BY 4.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/match2.mp3",
+  "title": "Rush (Escape)",
+  "author": "Of Far Different Nature",
+  "url": "https://opengameart.org/content/escape-album-14-tracks-deep-massive",
+  "licence": "CC-BY 4.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/match3.mp3",
+  "title": "Force Field (Loop Box #2)",
+  "author": "Of Far Different Nature",
+  "url": "https://opengameart.org/content/huge-loop-box-2-heavy-bass-music-for-action-racing-fighting-rpg-adventure-and-cutscenes",
+  "licence": "CC-BY 4.0",
+  "changes": "loudness adjusted and re-encoded"
+ },
+ {
+  "file": "music/replay.mp3",
+  "title": "Vengeance Electro [v2] (Loop Box #4)",
+  "author": "Of Far Different Nature",
+  "url": "https://opengameart.org/content/funky-house-bass-heavy-dnb-orchestral-dreamy-pads-hard-electro-loop-box-4",
+  "licence": "CC-BY 4.0",
+  "changes": "loudness adjusted and re-encoded, start point moved"
+ },
+ {
+  "file": "music/victory.mp3",
+  "title": "Victory Party [v2] (Loop Box #4)",
+  "author": "Of Far Different Nature",
+  "url": "https://opengameart.org/content/funky-house-bass-heavy-dnb-orchestral-dreamy-pads-hard-electro-loop-box-4",
+  "licence": "CC-BY 4.0",
+  "changes": "loudness adjusted and re-encoded, start point moved"
+ },
+ {
+  "file": "sfx/crowd_*.mp3",
+  "title": "Free Crowd Cheering Sounds",
+  "author": "Gregor Quendel",
+  "url": "https://opengameart.org/content/free-crowd-cheering-sounds",
+  "licence": "CC-BY 4.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/skid_loop.mp3",
+  "title": "Car tire squeal skid loop",
+  "author": "qubodup",
+  "url": "https://opengameart.org/content/car-tire-squeal-skid-loop",
+  "licence": "CC-BY 3.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/hit_hard1.mp3, hit_hard2.mp3, hit_smash.mp3 (layer)",
+  "title": "Boom Pack 1",
+  "author": "dklon",
+  "url": "https://opengameart.org/content/boom-pack-1",
+  "licence": "CC-BY 3.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/demo.mp3, goal_boom.mp3 (layer)",
+  "title": "Chunky Explosion",
+  "author": "Joth",
+  "url": "https://opengameart.org/content/chunky-explosion",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/goal_boom.mp3, hit_smash.mp3 (layer)",
+  "title": "Cannon hit",
+  "author": "Thimras",
+  "url": "https://opengameart.org/content/cannon-hit",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/boost_loop.mp3 (layer)",
+  "title": "Sci-Fi Sounds",
+  "author": "Kenney",
+  "url": "https://opengameart.org/content/sci-fi-sounds",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/ui_*.mp3 (layers)",
+  "title": "Interface Sounds",
+  "author": "Kenney",
+  "url": "https://opengameart.org/content/interface-sounds",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/boost_start, hit_smash, goal_boom, ex_pop, ex_fireworks, it_punch (layers)",
+  "title": "25 CC0 bang / firework SFX",
+  "author": "rubberduck",
+  "url": "https://opengameart.org/content/25-cc0-bang-firework-sfx",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/hit_*, jump, land_hard, bump*, demo, ex_pop, it_hook (layers)",
+  "title": "100 CC0 SFX",
+  "author": "rubberduck",
+  "url": "https://opengameart.org/content/100-cc0-sfx",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/hit_* (layer)",
+  "title": "100 CC0 SFX #2",
+  "author": "rubberduck",
+  "url": "https://opengameart.org/content/100-cc0-sfx-2",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/land_hard (possible layer)",
+  "title": "100 CC0 metal and wood SFX",
+  "author": "rubberduck",
+  "url": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "sfx/hit_mid2, land, land_hard, bump*, demo, ex_glass, ex_fire, it_freeze (layers)",
+  "title": "75 CC0 breaking / falling / hit sfx",
+  "author": "rubberduck",
+  "url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "licence": "CC0 1.0",
+  "changes": "edited, mixed with other layers and re-encoded"
+ },
+ {
+  "file": "all other sfx, and the synthesised layers",
+  "title": "Boostyard sound effects",
+  "author": "Made for this game",
+  "url": "",
+  "licence": "Original work",
+  "changes": ""
+ }
+]
