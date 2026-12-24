@@ -15,6 +15,7 @@ import type { Clip } from './recorder';
 import type { Settings } from './settings';
 import { blend, capture, newFrame, snapSize } from './snapshot';
 import type { CarInfo, Frame, Team } from './types';
+import { ITEMS, canUse } from '../sim/items';
 
 export interface Script {          // drills and tutorials plug in here
   start(m: Match): void; tick(m: Match): void; event(e: SimEvent, m: Match): void; reset(m: Match): void;
@@ -280,6 +281,10 @@ export class Session {
     const b = f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
     h.ball.angle = Math.atan2((this.p.x - 0.5) * (this.p.behind ? -1 : 1), (0.5 - this.p.y) * (this.p.behind ? -1 : 1)); h.ball.dist = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z); h.ball.height = b.z;
     h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = 0; h.hint = this.script?.hint || ''; h.drill = this.script?.hud;
+    if (w.rules.items && me) {
+      const I = w.items, k = this.me, id = I.has[k] || I.act[k] || '', o = (h.item ??= { id: '', name: '', ready: false, wait: 0, active: 0 });
+      o.id = id; o.name = id ? ITEMS[id].name : ''; o.ready = !!I.has[k] && canUse(w, k); o.wait = I.has[k] ? 0 : Math.max(0, I.wait[k] ?? 0); o.active = I.act[k] ? I.left[k] : 0;
+    }
     this.hudT += dt;
     if (this.hudT > 0.25) {
       this.hudT = 0; v.stage.setScore(m.score[0], m.score[1], h.clock);
