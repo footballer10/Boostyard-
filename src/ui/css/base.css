@@ -1,5 +1,5 @@
-@font-face { font-family: 'Anybody'; src: url('/fonts/anybody-latin-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-style: normal; font-display: block; }
-@font-face { font-family: 'Anybody'; src: url('/fonts/anybody-latin-wdth-italic.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-style: italic; font-display: block; }
+@font-face { font-family: 'Anybody'; src: url('/fonts/anybody-latin-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-style: normal; font-display: block; ascent-override: 97%; descent-override: 27%; line-gap-override: 0%; }
+@font-face { font-family: 'Anybody'; src: url('/fonts/anybody-latin-wdth-italic.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-style: italic; font-display: block; ascent-override: 97%; descent-override: 27%; line-gap-override: 0%; }
 @font-face { font-family: 'Archivo'; src: url('/fonts/archivo-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: block; }
 
 /* The system: solid slabs of night blue over the live arena. One corner of every slab carries the curve where the pitch
@@ -41,6 +41,7 @@ html { font-size: clamp(14.5px, min(1.111vw, 1.86vh), 23px); }
 .top .kick { display: block; font: 650 1rem/1.2 var(--text); color: var(--mist); margin-bottom: .4rem; }
 .top .sp { flex: 1; }
 .main { min-height: 0; position: relative; }
+.mv { display: inline-flex; gap: .15rem; } .mv .i { width: 1.7rem; height: 1.7rem; padding: .5rem; background: var(--chalk); color: var(--ink-9); border-radius: .3rem; }
 .foot { height: 3.9rem; display: flex; align-items: center; gap: 1.5rem; color: var(--mist); font-size: .95rem; font-weight: 600; }
 .foot .hint { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
 .foot button.hint { cursor: pointer; }
@@ -49,14 +50,14 @@ html { font-size: clamp(14.5px, min(1.111vw, 1.86vh), 23px); }
 .scroll { overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--ink-5) transparent; overscroll-behavior: contain; }
 
 /* player badge */
-.me { display: flex; align-items: center; gap: 1rem; }
+.badge-me { display: flex; align-items: center; gap: 1rem; }
 .me-lv { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; background: var(--sun); color: var(--ink-9); font: 900 1.25rem/1 var(--display); font-stretch: 85%; border-radius: .25rem .25rem .25rem 1rem; }
 .me-n b { display: block; font-size: 1.05rem; line-height: 1.15; font-weight: 750; }
 .me-n small { color: var(--mist); font-size: .92rem; }
-.me .bar { width: 8.5rem; margin-top: .35rem; display: block; }
+.badge-me .bar { width: 8.5rem; margin-top: .35rem; display: block; }
 .coins { display: inline-flex; align-items: center; gap: .35em; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .coins .i { color: var(--sun); }
-.me .coins { font: 850 1.35rem/1 var(--display); font-stretch: 85%; }
+.badge-me .coins { font: 850 1.35rem/1 var(--display); font-stretch: 85%; }
 
 .bar { display: block; height: .45rem; background: rgba(190, 202, 255, .2); overflow: hidden; border-radius: .1rem; }
 .bar i { display: block; height: 100%; background: var(--sun); transform-origin: 0 50%; transition: transform .7s var(--out); }

@@ -9,7 +9,7 @@ const parse = <T>(s: string | null): T | null => { try { return s ? (JSON.parse(
 interface Basic { name: string; look: CarLook; title: string; xp: number; coins: number }
 
 class Profile {
-  save: Basic; ui: UiMemory; private timer = 0; private subs = new Set<() => void>();
+  save: Basic; ui: UiMemory; private timer = 0; private frozen = false; private subs = new Set<() => void>();
   constructor() {
     this.save = { name: 'Rookie', look: defaultLook(), title: '', xp: 0, coins: 0, ...parse<Partial<Basic>>(safeStore(KEY)) };
     this.ui = { onboarded: false, quick: {}, seen: [], tab: {}, ...parse<Partial<UiMemory>>(safeStore(UI_KEY)) };
@@ -20,7 +20,10 @@ class Profile {
   get coins() { return this.save.coins; }
   level() { const l = Math.floor(this.save.xp / 1000) + 1; return { level: l, k: (this.save.xp % 1000) / 1000, into: this.save.xp % 1000, need: 1000 }; }
   commit() { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.flush(), 400); for (const f of this.subs) f(); }
-  flush() { clearTimeout(this.timer); safeStore(KEY, JSON.stringify(this.save)); safeStore(UI_KEY, JSON.stringify(this.ui)); }
+  // Stop writing, for example just before a reload with an imported save.
+  freeze() { clearTimeout(this.timer); this.frozen = true; }
+  wipe() { this.freeze(); safeStore(KEY, null); safeStore(UI_KEY, null); }
+  flush() { clearTimeout(this.timer); if (this.frozen) return; safeStore(KEY, JSON.stringify(this.save)); safeStore(UI_KEY, JSON.stringify(this.ui)); }
   onChange(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f); }; }
 }
 export const profile = new Profile();

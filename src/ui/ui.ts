@@ -39,7 +39,7 @@ export class UI {
   inMatch = false; private request: MatchRequest | null = null;
 
   constructor(root: HTMLElement, readonly game: GameApi) {
-    this.box = h('div.by'); const hudBox = h('div.hud-root'); this.hud = new Hud(hudBox, game, () => this.open);
+    this.box = h('div.by'); const hudBox = h('div.hud-root'); this.hud = new Hud(hudBox, game);
     this.scrim = h('div.scrim'); this.host = h('div.layer'); this.over = h('div.layer.over', { hidden: true }); this.toasts = h('div.toasts', { role: 'status' });
     this.menus = h('div.layer', { hidden: true }, this.scrim, this.host, this.over);
     this.box.append(hudBox, this.menus, this.toasts); root.append(this.box);
@@ -143,11 +143,11 @@ export class UI {
     return h('div.page', { class: o.cls }, h('header.top', null, h('div', null, o.kick && h('span.kick', null, o.kick), h('h1', null, title)), h('div.sp'), o.right, o.badge !== false && this.badge()), h('div.main', null, o.tabs?.el, body), this.foot(o.hints));
   }
   foot(extra?: Kid, back = 'Back') {
-    return h('footer.foot', null, h('span.hint', null, h('kbd', null, '↑↓←→'), 'Move'), h('span.hint', null, h('kbd', null, 'Enter'), 'Choose'), back && h('button.hint', { tabIndex: -1, onclick: () => this.doBack() }, h('kbd', null, 'Esc'), back), extra, h('span.help'));
+    return h('footer.foot', null, h('span.hint', null, h('span.mv', null, icon('up'), icon('down'), icon('left'), icon('right')), 'Move'), h('span.hint', null, h('kbd', null, 'Enter'), 'Choose'), back && h('button.hint', { tabIndex: -1, onclick: () => this.doBack() }, h('kbd', null, 'Esc'), back), extra, h('span.help'));
   }
   badge() {
     const p = profile.level();
-    return h('div.me', null, h('div.me-n', null, h('b', null, profile.name), h('small', null, profile.titleName), h('span.bar', null, h('i', { style: { transform: `scaleX(${p.k})` } }))), h('div.me-lv', { title: 'Your level' }, p.level), h('span.coins', null, icon('coin'), Math.round(profile.coins).toLocaleString('en-GB')));
+    return h('div.badge-me', null, h('div.me-n', null, h('b', null, profile.name), h('small', null, profile.titleName), h('span.bar', null, h('i', { style: { transform: `scaleX(${p.k})` } }))), h('div.me-lv', { title: 'Your level' }, p.level), h('span.coins', null, icon('coin'), Math.round(profile.coins).toLocaleString('en-GB')));
   }
   toast(text: string, o: ToastOpts = {}) {
     const t = h('div.toast', { class: o.kind || '' }, icon(o.icon || (o.kind === 'bad' ? 'warn' : o.kind === 'good' ? 'check' : 'info')), h('div', null, text, o.sub && h('small', null, o.sub)));
