@@ -1,3 +1,10 @@
 import type { Kit } from '../kit.ts';
 import kicker from './kicker.ts';
-export const DESIGNS: Record<string, () => Kit> = { kicker };
+import brawler from './brawler.ts';
+import dunebug from './dunebug.ts';
+import talon from './talon.ts';
+import comet from './comet.ts';
+import bulwark from './bulwark.ts';
+import lumen from './lumen.ts';
+import nimbus from './nimbus.ts';
+export const DESIGNS: Record<string, () => Kit> = { kicker, brawler, dunebug, talon, comet, bulwark, lumen, nimbus };

@@ -9,7 +9,7 @@ const HALF = [5000, 1900];                                     // triangles for 
 const oct = (x: number, y: number, z: number) => { const s = Math.abs(x) + Math.abs(y) + Math.abs(z); let u = x / s, v = y / s; if (z < 0) { const a = (1 - Math.abs(v)) * (u < 0 ? -1 : 1), b = (1 - Math.abs(u)) * (v < 0 ? -1 : 1); u = a; v = b; } return [Math.round(u * 32767), Math.round(v * 32767)]; };
 for (const id of ids.length ? ids : Object.keys(DESIGNS)) {
   const t0 = Date.now(), kit = DESIGNS[id](), parts = kit.finish(), raw: Raw = { pos: [], tri: [], lab: [], part: [] };
-  parts.forEach((p, i) => { const n = raw.lab.length; contour(p, i, raw, fast ? 1.5 : 1); if (raw.lab.length === n) console.log(`  part ${i} (mat ${p.mat}) is empty`); });
+  parts.forEach((p, i) => { const n = raw.lab.length; contour(p, i, raw, fast ? 1.2 : 0.85); if (raw.lab.length === n) console.log(`  part ${i} (mat ${p.mat}) is empty`); });
   const t1 = Date.now(), m = cullAndLabel(raw, parts), t2 = Date.now(), wh = kit.wheels(), all = [wh, ...parts.map(p => p.d)];
   const occ = (x: number, y: number, f: number) => { let d = 99; for (const q of all) { const v = q(x, y, f); if (v < d) d = v; } return d; };
   const lods: Final[] = []; simplify(m, HALF, r => lods.push(finish(r, parts, occ)));

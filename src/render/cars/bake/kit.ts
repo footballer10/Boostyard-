@@ -1,20 +1,27 @@
 // Helpers shared by all car designs.
-import { type D3, rmax, or, cut, cylX, cylF, and, grow, hull, below, torusF, box, tube, side } from './sdf.ts';
+import { type D3, type P, rmax, or, cut, cylX, cylF, and, grow, hull, below, torusF, box, tube, side } from './sdf.ts';
 import type { Part } from './mesh.ts';
 import { M, type BodyMeta } from '../mats.ts';
 export const WF = 51.25, WR = -33.75, GROUND = -17;
+
+// Where a straight line meets a surface: from the front, from the rear, from the side, from above
+const march = (g: (t: number) => number, a: number, b: number) => { const s = Math.sign(b - a) * 0.25; for (let t = a; (b - t) * s > 0; t += s) if (g(t) < 0) { let lo = t - s, hi = t; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (g(m) < 0) hi = m; else lo = m; } return hi; } return b; };
+export const noseAt = (d: D3, x: number, y: number) => march(t => d(x, y, t), 90, 0);
+export const tailAt = (d: D3, x: number, y: number) => march(t => d(x, y, t), -75, 0);
+export const sideAt = (d: D3, y: number, f: number) => march(t => d(t, y, f), 60, 0);
+export const topAt = (d: D3, x: number, f: number) => march(t => d(x, t, f), 62, -10);
 
 export class Shell {
   cuts: D3[] = []; pock: { open: D3; depth: number }[] = []; label?: Part['label'];
   constructor(public kit: Kit, public mat: number, public base: D3, public cell?: number) {}
   // Set a piece of another material into the surface: `open` = where, `depth` = how far below the surface.
-  inlay(open: D3, depth: number, mat: number, gap = 0.45, opt: Partial<Part> = {}): this {
+  inlay(open: D3, depth: number, mat: number, gap = 0.5, opt: Partial<Part> = {}): this {
     const b = this.base; this.pock.push({ open, depth });
-    this.kit.parts.push({ mat, d: (x, y, f) => { const q = b(x, y, f); if (q > 5 || q < -9) return Math.abs(q) - 4; return Math.max(q + depth, -(q + depth + 1.6), open(x, y, f) + (gap > 0 ? 0 : gap) - 0.25); }, cell: this.cell, ...opt }); return this;
+    this.kit.parts.push({ mat, d: (x, y, f) => { const q = b(x, y, f); if (q > 5 || q < -9) return Math.abs(q) - 4; return Math.max(q + depth, -(q + depth + 3.6), open(x, y, f) - gap); }, cell: this.cell, ...opt }); return this;
   }
   // A plate standing slightly proud of the surface
   plate(open: D3, height: number, mat: number, r = 0.35): this {
-    const b = this.base; this.kit.parts.push({ mat, d: (x, y, f) => { const q = b(x, y, f); if (q > 6 || q < -6) return Math.abs(q) - 4; return rmax(Math.max(-(q + 1.2), q - height), open(x, y, f), r); }, cell: this.cell }); return this;
+    const b = this.base; this.kit.parts.push({ mat, d: (x, y, f) => { const q = b(x, y, f); if (q > 6 || q < -6) return Math.abs(q) - 4; return rmax(Math.max(-(q + 3), q - height), open(x, y, f), r); }, cell: this.cell }); return this;
   }
   cut(d: D3): this { this.cuts.push(d); return this; }
   solid(): D3 {
@@ -27,6 +34,8 @@ export class Shell {
     };
   }
 }
+// Bulge around a wheel, ending where the side profile of the body ends
+export const fender = (prof: P[], cy: number, cf: number, r: number, x0: number, x1: number, rd = 2.4): D3 => and(rd, cylX(cy, cf, r, x0, x1), side(prof));
 export class Kit {
   parts: Part[] = []; shells: Shell[] = []; nozzles: BodyMeta['nozzles'] = [];
   constructor(public id: string, public wheel: BodyMeta['wheel']) {}

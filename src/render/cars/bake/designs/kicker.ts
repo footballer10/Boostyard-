@@ -1,59 +1,53 @@
 // KICKER: stubby hot hatch. Upright tail, round eyes, fat arches, big roof wing.
-import { Kit, M, WF, WR } from '../kit.ts';
-import { hull, or, and, cut, box, tube, side, front, cylF, cylX, torusF, ball, rmin, outside, ahead, behind, above, below, grow, pitch, roll, yaw } from '../sdf.ts';
+import { Kit, M, WF, WR, noseAt, tailAt, sideAt, fender } from '../kit.ts';
+import { type P, hull, or, and, box, tube, side, front, torusF, ball, outside, ahead, behind, above, inside } from '../sdf.ts';
 export default () => {
-  const k = new Kit('kicker', { fr: 16.5, rr: 18, fx: 36.5, rx: 37, fw: 16, rw: 17 });
-  // lower body
+  const k = new Kit('kicker', { fr: 16.5, rr: 17.5, fx: 38, rx: 38.5, fw: 16, rw: 17 });
+  const prof: P[] = [[-54, -7], [-56.5, 2, 4], [-55.5, 15, 6], [-52, 27, 5], [24, 27.5, 30], [56, 24.5, 26], [73, 19.5, 7], [76, 8, 10], [75, -7]];
   const main = hull({
-    side: [[-49, -7], [-52, 0, 5], [-50.5, 14, 6], [-47, 25, 4], [22, 25.5, 30], [54, 22.5, 22], [72, 17, 9], [77, 6, 8], [75, -7]],
-    plan: [[-52, 38], [-34, 40.5], [0, 38.5], [30, 39], [52, 40.5], [76, 37]], sect: [[-7, -2], [2, 0], [12, 0], [20, -1.6], [26, -5]], crown: 0.0028, bowF: 0.0062, bowR: 0.0038, r: 4,
+    side: prof, plan: [[-56, 40], [-34, 42.6], [0, 41.2], [30, 41.6], [52, 42.4], [76, 39.5]], sect: [[-7, -2.4], [1, -0.2], [9, 0], [17, 0], [22, -1.6], [28, -5]], crown: 0.0022, bowF: 0.0052, bowR: 0.0036, r: 4.5,
   });
-  const blister = (cy: number, cf: number, r: number, x1: number) => and(3.2, cylX(cy, cf, r, 10, x1), above(-7));
-  const base = and(0, or(3.5, main, blister(k.cyF + 1, WF, 24, 45.6), blister(k.cyR + 1, WR, 25.6, 46.6)), above(-7));
-  // cabin joined to the body
+  const base = and(0, or(2.2, main, fender(prof, k.cyF + 1.2, WF, 24.2, 20, 46), fender(prof, k.cyR + 1.2, WR, 24.6, 20, 47)), above(-7));
   const cab = hull({
-    side: [[-50, 14], [-48.5, 26, 4], [-41, 42.5, 5.5], [2, 44.5, 16], [27, 22, 4], [27, 14]],
-    plan: [[-50, 34], [-30, 36], [0, 36], [27, 33]], sect: [[20, 0], [26, -1], [44, -8.5]], crown: 0.0032, bowF: 0.0055, bowR: 0.0035, r: 5, mid: -10,
+    side: [[-53, 14], [-52, 28, 4], [-45, 44.5, 6], [0, 47, 18], [29.5, 23, 4], [29, 14]],
+    plan: [[-53, 36.5], [-30, 38.5], [0, 38.5], [29, 36]], sect: [[22, 0], [28, -0.8], [38, -4.6], [47, -9.5]], crown: 0.003, bowF: 0.005, bowR: 0.0034, r: 5, mid: -10,
   });
-  const s = k.shell(M.PAINT, or(2.2, base, cab));
-  k.arches(s);
-  // glass
-  s.inlay(and(1.2, side([[-39, 27.2, 2.5], [-33, 38.5, 3], [-9.5, 39.6, 2], [-9.5, 27.2, 1.5]]), outside(20)), 0.75, M.GLASS);
-  s.inlay(and(1.2, side([[-6, 27.2, 1.5], [-6, 39.7, 2], [1, 39.8, 4], [16.5, 27.2, 2.5]]), outside(20)), 0.75, M.GLASS);
-  const ws = front([[-40, 26.6], [-40, 40.4], [40, 40.4], [40, 26.6]]);
-  s.inlay(and(1.5, front([[-1, 26.4], [-1, 40.4], [22.5, 40.4, 3], [29.5, 26.4, 2.5]]), ahead(5)), 0.75, M.GLASS);
-  s.inlay(and(1.2, front([[-1, 28.5], [-1, 38.6], [21, 38.6, 3], [26.5, 28.5, 3]]), behind(-40)), 0.75, M.GLASS);
-  void ws;
-  // face: a dark grille band with round eyes
-  s.inlay(and(0.8, front([[-1, 5.5], [-1, 15], [24, 15, 1], [37, 16.5, 5], [38, 4.5, 5], [22, 5.5, 1]]), ahead(60)), 1.2, M.BLACK);
-  k.add(M.CHROME, torusF(27.5, 10.6, 69.6, 6.6, 1.15), { cell: 0.7 });
-  k.add(M.HEAD, ball(27.5, 10.6, 68.6, 5.6, 1, 1, 0.35), { cell: 0.8 });
-  for (const y of [8.2, 12]) k.add(M.ACCENT, box(8, y, 74.6 - (y - 8) * 0.12, 9.5, 0.75, 1.4, 0.5), { cell: 0.7 });
-  // front bumper
-  const lip = hull({ side: [[56, -9.5], [56, -5], [77, -4.6, 1.5], [80, -8, 1]], plan: [[50, 41], [78, 38]], sect: [[-9, 0], [0, 0]], bowF: 0.0062, r: 0.8, crown: 0 });
-  k.add(M.BLACK, lip);
-  s.inlay(and(0.8, front([[-1, -3.6], [-1, 2.6], [17, 2.6, 1.5], [21, -3.6, 1.5]]), ahead(60)), 2, M.BLACK);
-  s.inlay(and(0.8, front([[26, -3.5, 1], [28, 1.6, 1], [37, 1.6, 2], [37, -3.5, 1]]), ahead(60)), 1.4, M.NEON);
-  // hood scoop
-  k.add(M.PAINT, and(1.4, side([[28, 20], [30, 27.6, 5], [45, 27.4, 1], [47, 20]]), (x) => x - 11), { cell: 0.8 });
-  k.add(M.BLACK, box(0, 25, 46, 9, 1.35, 0.9, 0.5), { cell: 0.7 });
-  // side skirts, handles, mirrors
-  k.add(M.BLACK, box(38.5, -7.5, 8.6, 4.6, 2, 24, 1.2));
-  k.add(M.TEAM, box(42.2, -5.6, 8.6, 1.1, 0.8, 22, 0.5), { cell: 0.8 });
-  k.add(M.BLACK, box(38.6, 21, -5, 0.9, 0.9, 3.6, 0.5), { cell: 0.7 });
-  k.add(M.BLACK, tube(1.1, [32, 27, 14], [40, 28.5, 14]), { cell: 0.7 });
-  k.add(M.PAINT, and(1.4, box(42, 29.8, 13.5, 4.2, 3, 3, 1.6), behind(15.4)), { cell: 0.8 });
-  k.add(M.CHROME, box(42, 29.8, 10.4, 3.2, 2.1, 0.6, 0.4), { cell: 0.7 });
-  // tail
-  s.inlay(and(0.8, front([[-1, 14.5], [-1, 22], [38, 22, 3], [39, 13, 3], [24, 14.5, 1]]), behind(-40)), 1.1, M.BLACK);
-  for (const [x, w] of [[33, 4.6], [21.5, 5.2]] as const) k.add(M.TAIL, front([[x - w, 15.8], [x - w + 0.8, 20.6], [x + w, 20.6], [x + w, 15.8]], -55, -49.2 + (33 - x) * -0.17, 1.4, 0.5), { cell: 0.8 });
-  s.inlay(and(0.8, front([[-1, -5], [-1, 4], [27, 4, 3], [31, -5, 2]]), behind(-40)), 1.6, M.BLACK);
-  k.nozzle(9.5, 1.2, -50, 7.2, 10);
-  for (const x of [21, 26.5]) k.add(M.BLACK, box(x, -4.5, -50.5, 0.7, 4.6, 4.5, 0.5), { cell: 0.8 });
-  // roof wing
-  k.add(M.TEAM, and(1.1, side([[-59, 42.8, 0.8], [-59, 45.4, 0.8], [-37, 46, 3], [-33, 42, 1]]), (x, _y, f) => x - (27.5 - (f + 59) * 0.05)), { cell: 0.8 });
-  k.add(M.BLACK, side([[-60, 38.5, 1], [-60.5, 48, 1.5], [-47, 46.5, 2], [-41, 37, 1]], 27.4, 29.2, 0, 0.6), { cell: 0.8 });
-  // twin roof stripe ribs
-  k.add(M.BLACK, tube(0.7, [22, 44.0, -34], [22.3, 44.6, -8]), { cell: 0.7 });
+  const skin = or(2, base, cab), s = k.shell(M.PAINT, skin);
+  k.arches(s, 2.6, 2.2);
+  // glass: side windows with a solid pillar, windscreen, hatch
+  s.inlay(and(1.2, side([[-37, 29, 2.5], [-34, 38.8, 3], [-10, 39.8, 1.5], [-10, 29, 1.5]]), outside(20)), 0.8, M.GLASS);
+  s.inlay(and(1.2, side([[-6, 29, 1.5], [-6, 39.8, 1.5], [-1.5, 39.6, 4], [12, 29, 3]]), outside(20)), 0.8, M.GLASS);
+  s.inlay(and(1.5, front([[-1, 30], [-1, 40.6], [22.5, 40.2, 3.5], [28.5, 30, 3]]), ahead(4)), 0.8, M.GLASS);
+  s.inlay(and(1.2, front([[-1, 29.4], [-1, 39.8], [23.5, 39.4, 3.5], [29, 29.4, 3]]), behind(-41)), 0.8, M.GLASS);
+  // face: dark band with round eyes
+  s.inlay(and(0.8, front([[-1, 6.2], [-1, 15.6], [20, 15.6, 2], [24, 18.2, 3], [36.6, 17.8, 5.5], [36.6, 3, 5.5], [24, 2.6, 3], [20, 6.2, 2]]), ahead(60)), 1.2, M.BLACK);
+  const ex = 28.4, ey = 10.4, ef = noseAt(skin, ex, ey) - 0.8;
+  k.add(M.CHROME, torusF(ex, ey, ef, 6.5, 1.25), { cell: 0.7 });
+  k.add(M.GLASS, ball(ex, ey, ef - 1.2, 5.8, 1, 1, 0.42), { cell: 0.8 });
+  k.add(M.HEAD, torusF(ex, ey, ef + 0.7, 4.5, 0.75), { cell: 0.55 }).add(M.CHROME, ball(ex, ey, ef + 0.4, 2.3, 1, 1, 0.7), { cell: 0.6 });
+  for (const y of [8.8, 12.9]) { const g = noseAt(skin, 9, y); k.add(M.ACCENT, box(8.5, y, g - 0.2, 10, 0.85, 1.6, 0.6), { cell: 0.7 }); }
+  // bumper: intake, corner running lights, splitter
+  s.inlay(and(0.8, front([[-1, -4], [-1, 1.8], [16, 1.8, 1.5], [19.5, -4, 1.5]]), ahead(60)), 2, M.BLACK);
+  s.inlay(and(0.8, front([[24, -4, 1], [25.5, -0.4, 1], [36.5, -0.4, 1], [36.5, -4, 1]]), ahead(60)), 0.6, M.NEON);
+  k.add(M.BLACK, hull({ side: [[56, -9.5], [56, -5.6], [77, -5.4, 1.2], [79.5, -8.2, 1]], plan: [[50, 42], [78, 40]], sect: [[-9, 0], [0, 0]], bowF: 0.0042, r: 0.8, crown: 0 }));
+  // bonnet scoop
+  k.add(M.PAINT, and(1.6, side([[30, 22], [33, 30.4, 5], [47.5, 29.4, 1.2], [50, 22]]), inside(11.5)), { cell: 0.8 });
+  k.add(M.BLACK, box(0, 27.3, 48.6, 9.2, 1.25, 0.9, 0.5), { cell: 0.7 });
+  // skirts, handles, mirrors, filler cap side
+  k.add(M.BLACK, box(39.6, -7.6, 8.4, 4.6, 2, 24, 1.2));
+  k.add(M.TEAM, box(43.6, -5.4, 8.4, 1, 0.85, 21, 0.5), { cell: 0.8 });
+  k.add(M.BLACK, box(sideAt(skin, 22, -5), 22, -5, 0.9, 1, 3.6, 0.6), { cell: 0.7 });
+  k.add(M.BLACK, tube(1.2, [34, 29, 15], [41, 30.4, 15]), { cell: 0.7 });
+  k.add(M.PAINT, and(1.5, box(43, 31.8, 14.5, 4.4, 3.2, 3.2, 1.8), ahead(12.2)), { cell: 0.8 });
+  k.add(M.CHROME, box(43, 31.8, 11.9, 3.5, 2.3, 0.6, 0.4), { cell: 0.7 });
+  // tail: dark band, twin blocks of light, diffuser, two big nozzles
+  s.inlay(and(0.8, front([[-1, 14.8], [-1, 23.4], [35, 23.4, 3], [37.6, 20, 3], [37.2, 13.4, 3], [26, 14.8, 1]]), behind(-40)), 1.1, M.BLACK);
+  for (const x of [31.4, 20.4]) { const g = tailAt(skin, x, 18.8); k.add(M.TAIL, front([[x - 4.8, 15.8], [x - 4.2, 21.8], [x + 4.6, 21.8], [x + 4.8, 15.8]], g - 0.9, g + 3, 1.6, 0.6), { cell: 0.8 }); }
+  s.inlay(and(0.8, front([[-1, -5.4], [-1, 5.2], [24, 5.2, 4], [31, -5.4, 2]]), behind(-40)), 1.8, M.BLACK);
+  k.nozzle(9.8, 0.6, -56, 7.8, 11);
+  for (const x of [21.5, 27]) k.add(M.BLACK, box(x, -5.4, -55, 0.8, 4, 3.6, 0.6), { cell: 0.8 });
+  // roof wing on end plates
+  k.add(M.TEAM, and(1.2, side([[-62, 46.4, 0.9], [-62.4, 49.4, 0.9], [-39, 49.8, 3], [-32, 44, 1]]), (x, _y, f) => x - (29.5 - (f + 59) * 0.05)), { cell: 0.8 });
+  k.add(M.BLACK, side([[-62, 41, 1.5], [-63.5, 52, 2], [-47, 50, 2], [-41, 40, 1]], 29.2, 31.2, 0, 0.8), { cell: 0.8 });
   return k;
 };

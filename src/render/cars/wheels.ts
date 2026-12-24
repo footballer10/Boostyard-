@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { M } from './mats';
 const { cos, sin, PI } = Math;
-class Build {
+export class Build {
   p: number[] = []; n: number[] = []; m: number[] = []; ao: number[] = [];
   tri(a: number[], b: number[], c: number[], na: number[], nb: number[], nc: number[], mat: number, ao = 1) { this.p.push(...a, ...b, ...c); this.n.push(...na, ...nb, ...nc); this.m.push(mat, mat, mat); this.ao.push(ao, ao, ao); }
   flat(q: number[][], mat: number, ao = 1) {
@@ -22,6 +22,8 @@ class Build {
       if (prof[i][1] > 1e-4) this.tri(A, C, D, Nn(n0, a0), Nn(n1, a1), Nn(n0, a1), mat, o);
     }
   }
+  // Same, listed from the rim inwards
+  face(prof: [number, number][], seg: number, mat: number, ao: number[] | number = 1, smooth = false) { this.lathe(prof.slice().reverse(), seg, mat, typeof ao === 'number' ? ao : ao.slice().reverse(), smooth); }
   // A plate cut from a polygon in the wheel plane, with a bevelled edge. pts = [radius, angle]; face x may vary with radius.
   plate(pts: [number, number][], face: (r: number) => number, depth: number, bevel: number, mat: number, rot = 0, edgeMat = mat) {
     const q = pts.map(([r, a]) => [r * cos(a + rot), r * sin(a + rot), r]), n = q.length; let cy = 0, cz = 0; for (const v of q) { cy += v[0] / n; cz += v[1] / n; }
@@ -43,17 +45,17 @@ const ring = (n: number, f: (a: number, i: number) => void) => { for (let i = 0;
 
 const RIMS: Record<string, (b: Build, lo: boolean) => void> = {
   fiver(b) { ring(5, a => b.plate([[0.15, -0.75], [0.36, -0.36], [0.675, -0.27], [0.675, 0.27], [0.36, 0.36], [0.15, 0.75]], r => 0.4 - (1 - r) * 0.06 - (r < 0.3 ? 0.03 : 0), 0.2, 0.03, M.RIM, a)); cap(b, 0.17, 0.42, M.ACCENT); },
-  dish(b, lo) { b.lathe([[0.4, 0.66], [0.12, 0.52], [0.1, 0.42], [0.2, 0.4], [0.24, 0.16], [0.24, 0]], lo ? 14 : 26, M.RIM, [0.75, 0.6, 0.7, 1, 1]); if (!lo) ring(10, a => b.plate([[0.42, -0.07], [0.5, -0.06], [0.5, 0.06], [0.42, 0.07]], () => 0.19, 0.1, 0.012, M.CHROME, a)); ring(5, a => b.plate([[0.24, -0.2], [0.34, -0.15], [0.34, 0.15], [0.24, 0.2]], () => 0.26, 0.08, 0.012, M.BLACK, a)); cap(b, 0.14, 0.34, M.ACCENT); },
+  dish(b, lo) { b.face([[0.4, 0.66], [0.12, 0.52], [0.1, 0.42], [0.2, 0.4], [0.24, 0.16], [0.24, 0]], lo ? 14 : 26, M.RIM, [0.75, 0.6, 0.7, 1, 1]); if (!lo) ring(10, a => b.plate([[0.42, -0.07], [0.5, -0.06], [0.5, 0.06], [0.42, 0.07]], () => 0.19, 0.1, 0.012, M.CHROME, a)); ring(5, a => b.plate([[0.24, -0.2], [0.34, -0.15], [0.34, 0.15], [0.24, 0.2]], () => 0.26, 0.08, 0.012, M.BLACK, a)); cap(b, 0.14, 0.34, M.ACCENT); },
   tri(b) { ring(3, a => { b.plate([[0.12, -1], [0.34, -0.62], [0.675, -0.46], [0.675, 0.46], [0.34, 0.62], [0.12, 1]], r => 0.36 + r * 0.05, 0.24, 0.035, M.RIM, a); b.plate([[0.36, -0.2], [0.6, -0.24], [0.6, 0.24], [0.36, 0.2]], r => 0.385 + r * 0.05, 0.05, 0.012, M.BLACK, a); }); cap(b, 0.19, 0.43, M.ACCENT); },
   split(b) { ring(6, a => { for (const s of [-1, 1]) b.plate([[0.2, -0.16 * s], [0.36, -0.03 * s], [0.68, 0.2 * s], [0.68, 0.38 * s], [0.38, 0.2 * s], [0.2, 0.3 * s]], r => 0.34 + r * 0.09, 0.16, 0.02, M.RIM, a); }); b.plate(Array.from({ length: 12 }, (_, i) => [0.25, i / 12 * 2 * PI]), () => 0.375, 0.15, 0.03, M.RIM); cap(b, 0.13, 0.42, M.ACCENT); },
   mesh(b, lo) { const n = lo ? 8 : 10; ring(n, a => { for (const s of [-1, 1]) b.plate([[0.17, 0.0 * s], [0.67, 0.42 * s], [0.67, 0.53 * s], [0.17, 0.34 * s]], r => (s > 0 ? 0.33 : 0.315) + r * 0.1, 0.09, 0.014, M.RIM, a); }); cap(b, 0.2, 0.4, M.ACCENT); },
   star(b) { ring(10, a => { const F = (r: number) => 0.44 - (0.68 - r) * 0.28; const c = [F(0.12) + 0.05, 0.12 * cos(a), 0.12 * sin(a)], t = [0.42, 0.68 * cos(a), 0.68 * sin(a)]; for (const s of [-1, 1]) { const e = [0.27, 0.34 * cos(a + s * 0.314), 0.34 * sin(a + s * 0.314)], z = [0.36, 0.1 * cos(a + s * 0.314), 0.1 * sin(a + s * 0.314)], w = [c, t, e, z]; b.flat(s > 0 ? w : w.reverse(), M.RIM); const back = [t, [0.2, t[1], t[2]], [0.05, e[1], e[2]], e]; b.flat(s > 0 ? back : back.reverse(), M.RIM, 0.5); } }); cap(b, 0.15, 0.46, M.ACCENT); },
   turbine(b, lo) { const n = lo ? 10 : 14; ring(n, a => { const A = [0.42, 0.68, 0.34], L = (r: number, t: number, x: number) => [x, r * cos(a + t), r * sin(a + t)], q = [L(0.2, 0, 0.42), L(0.44, 0.1, 0.44), L(0.68, 0.34, 0.42), L(0.68, 0.62, 0.22), L(0.44, 0.42, 0.24), L(0.2, 0.42, 0.3)]; void A; b.flat(q, M.RIM); const e = [L(0.2, 0, 0.42), L(0.2, 0, 0.2), L(0.44, 0.1, 0.2), L(0.44, 0.1, 0.44)], e2 = [L(0.44, 0.1, 0.44), L(0.44, 0.1, 0.2), L(0.68, 0.34, 0.2), L(0.68, 0.34, 0.42)]; b.flat(e, M.RIM, 0.6); b.flat(e2, M.RIM, 0.6); }); cap(b, 0.24, 0.45, M.ACCENT); },
-  aero(b, lo) { b.lathe([[0.43, 0.66], [0.47, 0.5], [0.48, 0.2], [0.48, 0]], lo ? 14 : 28, M.RIM, 1, true); ring(7, a => b.plate([[0.3, -0.16], [0.59, -0.05], [0.59, 0.12], [0.3, 0.06]], r => 0.497 - Math.max(0, r - 0.45) * 0.18, 0.03, 0.01, M.NEON, a)); cap(b, 0.15, 0.51, M.BLACK); },
+  aero(b, lo) { b.face([[0.43, 0.66], [0.47, 0.5], [0.48, 0.2], [0.48, 0]], lo ? 14 : 28, M.RIM, 1, true); ring(7, a => b.plate([[0.3, -0.16], [0.59, -0.05], [0.59, 0.12], [0.3, 0.06]], r => 0.497 - Math.max(0, r - 0.45) * 0.18, 0.03, 0.01, M.NEON, a)); cap(b, 0.15, 0.51, M.BLACK); },
   hex(b) { const hx = (r: number, o = 0): [number, number][] => Array.from({ length: 6 }, (_, i) => [r, i / 6 * 2 * PI + o]); b.plate(hx(0.655), () => 0.42, 0.2, 0.06, M.RIM); b.plate(hx(0.4, PI / 6), () => 0.465, 0.05, 0.03, M.BLACK); ring(6, a => b.plate([[0.42, -0.16], [0.53, -0.13], [0.53, 0.13], [0.42, 0.16]], () => 0.45, 0.05, 0.012, M.ACCENT, a + PI / 6)); b.plate(hx(0.2), () => 0.5, 0.05, 0.03, M.RIM); },
-  halo(b, lo) { const s = lo ? 16 : 30; b.lathe([[0.38, 0.655], [0.44, 0.62], [0.44, 0.52], [0.36, 0.49]], s, M.NEON); b.lathe([[0.36, 0.49], [0.28, 0.45], [0.2, 0.2], [0.2, 0]], s, M.BLACK, [0.7, 0.8, 1]); ring(5, a => b.plate([[0.2, -0.2], [0.47, -0.07], [0.47, 0.07], [0.2, 0.2]], r => 0.25 + r * 0.2, 0.08, 0.015, M.RIM, a)); cap(b, 0.2, 0.33, M.ACCENT); },
+  halo(b, lo) { const s = lo ? 16 : 30; b.face([[0.38, 0.655], [0.44, 0.62], [0.44, 0.52], [0.36, 0.49]], s, M.NEON); b.face([[0.36, 0.49], [0.28, 0.45], [0.2, 0.2], [0.2, 0]], s, M.BLACK, [0.7, 0.8, 1]); ring(5, a => b.plate([[0.2, -0.2], [0.47, -0.07], [0.47, 0.07], [0.2, 0.2]], r => 0.25 + r * 0.2, 0.08, 0.015, M.RIM, a)); cap(b, 0.2, 0.33, M.ACCENT); },
 };
-function cap(b: Build, r: number, x: number, mat: number) { b.lathe([[x - 0.1, r], [x - 0.025, r], [x, r * 0.8], [x + 0.005, 0]], 12, mat); }
+function cap(b: Build, r: number, x: number, mat: number) { b.face([[x - 0.1, r], [x - 0.025, r], [x, r * 0.8], [x + 0.005, 0]], 12, mat); }
 
 const cache = new Map<string, THREE.BufferGeometry>();
 export function wheelGeometry(id: string, lo: boolean): THREE.BufferGeometry {
@@ -66,7 +68,7 @@ export function wheelGeometry(id: string, lo: boolean): THREE.BufferGeometry {
   b.lathe([[0.36, 0.655], [0.45, 0.665], [0.475, 0.69], [0.465, 0.73], [0.41, 0.745]], seg, M.RIM2, [0.8, 1, 1, 1]);
   b.lathe([[-0.02, 0.01], [-0.02, 0.655], [0.38, 0.655]], lo ? 12 : seg, M.WELL, [0.7, 0.5]);
   if (!lo) b.lathe([[0.05, 0.12], [0.05, 0.5], [0.0, 0.5]], 18, M.METAL, [0.7, 0.7]);
-  b.lathe([[-0.4, 0.7], [-0.3, 0.6], [-0.25, 0]].reverse() as [number, number][], 12, M.WELL, 0.8);
+  b.lathe([[-0.4, 0.7], [-0.3, 0.6], [-0.25, 0]], 12, M.WELL, 0.8);
   (RIMS[id] ?? RIMS.fiver)(b, lo);
   const g = b.done(); cache.set(key, g); return g;
 }

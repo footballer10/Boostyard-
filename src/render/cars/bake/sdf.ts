@@ -106,3 +106,8 @@ export function hull(h: Hull): D3 {
     return rmax(s(ff, yy), (x - W) / sqrt(1 + sl * sl + st * st), r);
   };
 }
+// Round fuselage along f: radius table, stretched sideways (kx) and up (ky), centred at height cy
+export function ellF(t: [number, number][], kx: number, ky: number, cy: number): D3 {
+  const R = crv(...t);
+  return (x, y, f) => { const a = x / kx, b = (y - cy) / ky, r = Math.hypot(a, b) || 1e-6, g = Math.hypot(a / kx, b / ky) / r, s = R(f + 0.5) - R(f - 0.5); return (r - R(f)) / Math.sqrt(g * g + s * s); };
+}
