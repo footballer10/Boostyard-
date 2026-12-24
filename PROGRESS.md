@@ -6,3 +6,4 @@
 - Units: game units (1 cm, z up, left-handed) in sim; metres, y up in three.js. Convert only with `src/render/space.ts`.
 - Online: host runs the real match; guests predict the whole match and correct from host pictures (`src/net/play.ts`, `state.ts`). Lobby, rejoin and handover in `src/net/lobby.ts`; connection routes copied from the arcade repo (`src/net/transport`). `?net=local` links tabs of one browser for tests. Checked with three tabs: join, match, host leaves, next player hosts. NOT yet checked over the real internet.
 - Training drills and tutorials are data in `src/training/catalog.ts`; `runner.ts` plays them. Career logic: `src/career/index.ts`.
+- Hosting: the owner set up a Cloudflare WORKER named `boostyard` (not Pages). `wrangler.jsonc` + `worker/index.ts` serve `dist` and `/api/scores`, with D1 connected there, so no dashboard binding is needed. boostyard.pages.dev belongs to someone else: never link to it.
