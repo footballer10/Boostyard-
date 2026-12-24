@@ -1,3 +1,4 @@
+import { leaving } from './move';
 import { Game } from './game/game';
 import { UI } from './ui/ui';
 import { modeConfig } from './game/modes';
@@ -7,7 +8,8 @@ app.innerHTML = '<canvas id="game"></canvas><div id="ui"></div>';
 const css = document.createElement('style');
 css.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:#fff}#game{position:fixed;inset:0;width:100%;height:100%;display:block}#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}';
 document.head.appendChild(css);
-try {
+
+if (!leaving) try {
   const game = new Game(document.getElementById('game') as HTMLCanvasElement);
   const ui = new UI(document.getElementById('ui')!, game); game.hud = ui.hud; game.onPause = () => ui.openPause();
   // for automated play tests
