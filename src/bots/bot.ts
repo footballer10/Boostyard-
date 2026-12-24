@@ -1,0 +1,444 @@
+import type { Car, Controls } from '../sim/car';
+import { noControls } from '../sim/car';
+import type { World } from '../sim/world';
+import type { BotProfile, Call } from './types';
+import type { Skill } from './skill';
+import { skillFor } from './skill';
+import { sharedFor, driveTime, landPose } from './shared';
+import type { Shared } from './shared';
+import { AerialRun, JumpRun, Planner, Shot, approach, driveShot } from './shots';
+import { Judge } from './value';
+import { Flip, HalfFlip, SpeedFlip, recover } from './moves';
+import type { Move } from './moves';
+import { Route, poseOf, speedTo, steerAngle, turnRadius } from './drive';
+import type { Pose } from './drive';
+import { findLanding } from './air';
+import { STEP } from './predict';
+import type { Path } from './predict';
+import { Rng, clamp, lerp, wrap } from './util';
+
+type Mode = 'kickoff' | 'shoot' | 'go' | 'hunt' | 'idle';
+
+export class Bot {
+  debug: { state: string; target?: [number, number, number] } = { state: 'idle' };
+  readonly skill: Skill;
+  humans: number[] = [];                  // car ids of human teammates, if the game wants to tell
+  private rng: Rng;
+  private out: Controls = noControls();
+  private judge = new Judge();
+  private planner = new Planner();
+  private shot = new Shot(); private hasShot = false;
+  private jump = new JumpRun(); private jumpOn = false;
+  private fly = new AerialRun(); private flyOn = false;
+  private move: Move | null = null;
+  private mode: Mode = 'idle';
+  private next = 0; private tick = -1;
+  private gx = 0; private gy = 0; private fast = 1; private face: 0 | 1 = 1; private why = '';
+  private steer = 0; private thr = 0;
+  private P: Pose = { x: 0, y: 0, h: 0, v: 0, side: 0, w: 0 };
+  private route = new Route();
+  private ex = 0; private ey = 0; private ez = 0; private errTick = -1e9;
+  private callKind: Call = null; private callFrom = -1; private callEnd = -1;
+  private lazy = 0; private lazyTill = -1;
+  private aggr: number;
+  private kickPlan = 0; private kickSide = 1; private kickWait = 0; private kicked = false;
+  private slow = 0; private slowX = 0; private slowY = 0;
+  private restT = 0; private noFlip = 0;
+  private sh!: Shared; private c!: Car; private w!: World; private path!: Path; private f = 1;
+
+  constructor(public carId: number, public profile: BotProfile) {
+    this.skill = skillFor(profile);
+    this.rng = new Rng((profile.seed ?? 0) * 977 + carId * 131 + 7);
+    this.aggr = profile.aggression ?? (profile.style === 'chaser' ? 0.85 : profile.style === 'demo' ? 0.75 : profile.style === 'keeper' ? 0.25 : 0.5);
+    if (profile.weakness === 'overcommits') this.aggr = Math.min(1, this.aggr + 0.35);
+    this.reset();
+  }
+  reset() {
+    this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.mode = 'idle'; this.next = 0; this.tick = -1; this.callKind = null; this.lazyTill = -1;
+    this.steer = 0; this.thr = 0; this.kicked = false; this.kickPlan = 0; this.errTick = -1e9; this.restT = 0; this.noFlip = 0;
+  }
+  call(c: Call, from: number) { this.callKind = c; this.callFrom = from; this.callEnd = c ? 480 : -1; this.next = 0; }
+
+  think(w: World): Controls {
+    const out = this.out;
+    if (!this.c || this.c.id !== this.carId || this.w !== w || w.cars.indexOf(this.c) < 0) { this.w = w; this.c = w.cars.find((q) => q.id === this.carId)!; this.sh = sharedFor(w); }
+    const c = this.c;
+    if (!c) return out;
+    if (w.tick < this.tick || w.tick > this.tick + 240) { this.move = null; this.next = 0; this.hasShot = this.jumpOn = this.flyOn = false; this.errTick = -1e9; this.noFlip = 0; if (this.callEnd > 600) this.callEnd = -1; }
+    this.tick = w.tick;
+    this.sh.update();
+    this.path = this.sh.pred.view(this.skill.react);
+    if (this.callEnd >= 0 && this.callEnd-- === 0) this.callKind = null;
+    out.pitch = out.yaw = out.roll = out.steer = out.throttle = 0; out.jump = out.boost = out.slide = false;
+    if (c.demoed) { this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.next = 0; return out; }
+    if (w.ballGone) { this.idle(w); return out; }
+    poseOf(c, w.arena.shape, this.P);
+    if (this.kickoffTime(w)) { this.kickoff(w); this.finish(); return out; }
+    this.kicked = false; this.kickPlan = 0;
+
+    if (this.move) { this.debug.state = this.move.name; if (this.move.step(c, w, out)) { this.move = null; this.next = 0; } else return out; }
+    if (this.flyOn && this.runAerial(w)) return out;
+    if (this.jumpOn && this.runJump(w)) return out;
+    if (w.tick >= this.next) { this.decide(w); this.next = w.tick + this.skill.planEvery; }
+    if (this.move) { this.debug.state = (this.move as Move).name; if ((this.move as Move).step(c, w, out)) this.move = null; return out; }
+    if (!c.onGround) { this.debug.state = 'recover'; recover(c, w, out, this.gx, this.gy, this.mode === 'go'); return out; }
+    if (c.uz < -0.4) { out.jump = w.tick % 20 < 3; out.throttle = 1; return out; }     // drop off the ceiling
+    if (this.mode === 'shoot' && this.hasShot) this.followShot(w);
+    else this.drive(w);
+    this.finish();
+    return out;
+  }
+
+  // Keys don't move instantly for less practised players.
+  private finish() {
+    const o = this.out, k = this.skill;
+    if (o.steer !== this.steer) this.steer += clamp(o.steer - this.steer, -k.slew, k.slew);
+    if (Math.abs(this.steer) < 0.02) this.steer = 0;
+    o.steer = clamp(this.steer, -1, 1);
+    if (this.w.rules.unlimitedBoost ? false : this.c.boost <= 0) o.boost = false;
+  }
+  private idle(w: World) {
+    const c = this.c, o = this.out; this.debug.state = 'idle'; this.move = null; this.jumpOn = this.flyOn = this.hasShot = false; this.next = 0;
+    if (!c.onGround) { recover(c, w, o); return; }
+    poseOf(c, w.arena.shape, this.P);
+    speedTo(this.P.v, 700, o, false); steerAngle(this.P, wrap(Math.atan2(-this.P.y, -this.P.x) - this.P.h), o); this.finish();
+  }
+
+  // ---------------------------------------------------------------- deciding
+  private rank = 0; private mates = 0; private foes = 0; private myT = 9; private foeT = 9; private foeCar: Car | null = null;
+  private look(w: World) {
+    const c = this.c, R = this.sh.reach, J = this.judge, b = w.ball;
+    J.setup(w, c.team); this.f = J.f; const f = J.f;
+    J.nf = J.nm = 0; this.foeT = 9; this.foeCar = null; let ahead = 0; this.mates = this.foes = 0;
+    const want = (o: Car, t: number, going: boolean) => {
+      const behind = (o.py - b.py) * f; // positive: on the wrong side of the ball
+      return t + (behind > 200 ? 0.35 + Math.min(0.6, behind / 4000) : 0) - (going ? 0.25 : 0);
+    };
+    const i0 = w.cars.indexOf(c); this.myT = R[i0]?.t ?? 9;
+    const busy = busyOf(w);
+    let mine = want(c, this.myT, this.hasShot);
+    if (this.callKind === 'yours') mine -= 3;
+    for (let i = 0; i < w.cars.length; i++) {
+      const o = w.cars[i]; if (o === c) continue;
+      if (o.team === c.team) {
+        this.mates++; if (o.demoed) continue;
+        J.add(J.mates, J.nm++, o.px, o.py, o.pz, o.vx, o.vy);
+        let t = want(o, R[i]?.t ?? 9, (busy.get(o.id) ?? -1) > w.tick);
+        if (this.callKind === 'mine' && o.id === this.callFrom) t -= 3;
+        if (t < mine || (t === mine && o.id < c.id)) ahead++;
+      } else {
+        this.foes++; if (o.demoed) continue;
+        J.add(J.foes, J.nf++, o.px, o.py, o.pz, o.vx, o.vy);
+        const t = R[i]?.t ?? 9; if (t < this.foeT) { this.foeT = t; this.foeCar = o; }
+      }
+    }
+    J.me.x = c.px; J.me.y = c.py; J.me.vx = c.vx; J.me.vy = c.vy;
+    const st = this.profile.style, k = this.skill;
+    J.passing = this.mates ? k.pass + (this.callKind === 'pass' ? 0.5 : 0) : 0;
+    J.keeping = st === 'dribbler' ? 0.6 : 0; J.aimErr = k.aim * 0.3;
+    // how strictly it plays its role
+    if (w.tick >= this.lazyTill) { this.lazyTill = w.tick + 300; this.lazy = this.rng.next() < (1 - k.rotate) * 0.7 ? 1 : 0; }
+    this.rank = ahead;
+    if (this.mates && ahead > 0) {
+      if (this.lazy) this.rank = 0;
+      else if (st === 'chaser') this.rank = Math.max(0, ahead - 1 + (this.rng.next() < 0.3 ? 1 : 0));
+    }
+    if (st === 'keeper' && this.mates && this.callKind !== 'yours') {
+      const own = this.path.py[this.path.at(w.tick + 60)] * f < -2200;
+      if (ahead === 0 && !own && this.myT > 0.9) this.rank = this.mates;
+      else if (ahead > 0) this.rank = this.mates;
+    }
+    if (this.callKind === 'defend' || (this.callKind === 'mine' && this.mates)) this.rank = Math.max(this.rank, 1);
+  }
+
+  private decide(w: World) {
+    const c = this.c, k = this.skill, f0 = this.f; void f0;
+    if (!k) return;
+    this.look(w);
+    const f = this.f, path = this.path, b = w.ball, st = this.profile.style;
+    // judging the flight: a slowly changing mistake
+    if (w.tick > this.errTick + 90 || w.tick < this.errTick) { this.errTick = w.tick; this.ex = this.rng.gauss() * k.read; this.ey = this.rng.gauss() * k.read; this.ez = this.rng.gauss() * k.read; }
+    const danger = path.goalAt >= 0 && path.goalTeam !== c.team, scoring = path.goalAt >= 0 && path.goalTeam === c.team;
+    const goalT = path.goalAt >= 0 ? (path.timeOf(path.goalAt) - w.tick) / 120 : 9;
+    const last = this.isLast(w);
+    const i1 = path.at(w.tick + 60), byF = path.py[i1] * f;
+    const deep = byF < -2600;
+    let go = this.rank === 0 || (danger && goalT < 3.5);
+    if (scoring && goalT < 2.5) go = false;
+    if (this.callKind === 'boost' && !danger && c.boost < 80) go = false;
+    if (go) {
+      const loseCost = (last ? 0.5 : 0.22) * (1.25 - this.aggr) * (c.py * f < b.py * f - 200 ? 0.5 : 1);
+      const ok = this.planner.plan({ w, c, sh: this.sh, path, judge: this.judge, skill: k, foeT: this.foeT, nx: this.ex, ny: this.ey, nz: this.ez, aggression: this.aggr,
+        last: this.hasShot ? this.shot : null, loseCost, allowAir: true, maxT: danger ? goalT : 4.5 });
+      const best = this.planner.best;
+      let thr = lerp(-0.12, -0.42, this.aggr);
+      if (deep || danger) thr = -9;
+      if (k.slices === 1) thr = -9;
+      if (k.level < 4 && !danger) thr -= 0.35;
+      if (ok && best.value > thr && !(best.result < -0.55 && !danger && k.level >= 2 && !deep)) {
+        this.setShot(w); return;
+      }
+    }
+    this.hasShot = false; busyOf(w).delete(c.id);
+    // demolition and stealing
+    if (this.maybeHunt(w)) return;
+    this.mode = 'go'; this.place(w, last, danger);
+    void st;
+  }
+  private isLast(w: World) {
+    const c = this.c, f = this.f;
+    for (const o of w.cars) if (o !== c && o.team === c.team && !o.demoed && o.py * f < c.py * f - 200) return false;
+    return true;
+  }
+  private setShot(w: World) {
+    const c = this.c, best = this.planner.best, k = this.skill;
+    this.mode = 'shoot'; this.shot.copy(best); this.hasShot = true; busyOf(w).set(c.id, w.tick + 40);
+    this.debug.state = 'shoot ' + best.kind; this.debug.target = [best.bx, best.by, best.bz];
+    if (best.kind === 'aerial') {
+      if (!this.flyOn) { this.fly.reset(best, !c.onGround); this.flyOn = true; this.flyFrom = w.tick; }
+    } else if (this.jumpOn && !this.jump.started) this.jump.retarget(best);
+    void k;
+  }
+  private flyFrom = 0;
+
+  // ---------------------------------------------------------------- shooting
+  private followShot(w: World) {
+    const c = this.c, S = this.shot, o = this.out, k = this.skill, left = (S.tick - w.tick) / 120;
+    if (left < -0.1) { this.hasShot = false; this.next = 0; this.drive(w); return; }
+    driveShot(c, S, w.tick, w, o, this.mayBoost(S), k.slide);
+    this.debug.state = 'shoot ' + S.kind; this.debug.target = [S.bx, S.by, S.bz];
+    if (approach.late < 700 && left > 0.8 && k.level < 3) o.throttle = Math.min(o.throttle, 0.8);
+    if (k.level < 5 && this.P.v > k.topSpeed) { o.boost = false; if (o.throttle > 0) o.throttle = 0.02; }
+    // time to think about the jump?
+    const tj = S.kind === 'ground' ? 0.24 : S.kind === 'wall' ? -1 : this.sh.jumps.time(Math.max(0, S.bz - 55), S.kind === 'double') + 0.17;
+    if (left < tj && k.jump && c.uz > 0.85 && Math.abs(approach.angle) < 0.7 && (S.kind !== 'ground' || k.dodge)) {
+      this.jump.reset(S, this.rng, k); this.jumpOn = true; this.runJump(w);
+    } else if (left > 1.25 && approach.len > 1900 && k.travelFlip) this.maybeFlip(w, approach.late, S.h, Math.abs(approach.angle) < 0.12);
+  }
+  private mayBoost(S: Shot) {
+    const k = this.skill;
+    if (k.boostSense <= 0) return this.rng.next() < 0.0;
+    if (this.P.v > 2290) return false;
+    return S.pFirst > 0.02 || this.aggr > 0.8;
+  }
+  private acc = 0;
+  private runJump(w: World): boolean {
+    const J = this.jump, c = this.c, k = this.skill, now = w.tick, o = this.out;
+    if (!J.started) {
+      if (now >= this.next) { this.decide(w); this.next = now + k.planEvery; if (!this.hasShot || this.flyOn || this.move) { this.jumpOn = false; return false; } }
+      if (!c.onGround || now > J.shot.tick + 6) { this.jumpOn = false; this.hasShot = false; this.next = 0; return false; }
+      this.acc += k.tries; const n = Math.floor(this.acc); this.acc -= n;
+      if (J.tries > 3 && now % 6 === 0) J.recheck(c, w, this.sh, this.judge, k.slide);
+      else if (n > 0) J.tune(c, w, this.sh, this.judge, this.rng, k, Math.min(2, n), k.slide);
+      const at = J.p.at + Math.max(-6, this.lateBy());
+      if (J.p.at < 1e8 && now >= at && J.ready && J.score > -1.2) { J.started = true; J.p.at = now; J.p.dir += this.jumpErr(); if (J.p.dodge > 0) J.p.dodge = Math.max(J.p.hold + 2, J.p.dodge + Math.round(this.rng.gauss() * k.timing * 0.6)); }
+    } else {
+      const n = now - J.p.at;
+      if (k.airTune && n > 4 && !c.flipped && n % (k.level >= 8 ? 2 : 4) === 0) { J.score -= 0.01; J.tune(c, w, this.sh, this.judge, this.rng, k, 1, false); }
+      else if (k.airTune && n % 8 === 7 && !c.flipped) J.recheck(c, w, this.sh, this.judge, false);
+      if (n > 200 || (n > 12 && c.onGround) || (c.lastTouch > J.p.at && now - c.lastTouch > 6) || (now > J.shot.tick + 30 && !c.flipping) || (c.flipped && c.flipTime > 0.7)) {
+        this.jumpOn = false; this.hasShot = false; this.next = 0; return false;
+      }
+    }
+    J.act(c, now, w, o, J.p, k.slide);
+    this.debug.state = J.started ? 'jump' : 'line up'; this.debug.target = [J.shot.bx, J.shot.by, J.shot.bz];
+    if (!J.started) { if (k.level < 5 && this.P.v > k.topSpeed) o.boost = false; this.finish(); }
+    return true;
+  }
+  private lateBy() { return Math.round(this.jumpT()); }
+  private jumpT() { const e = (this.jump as unknown as { errAt: number }).errAt; return this.profile.weakness === 'jumpsEarly' ? -Math.abs(e) - 4 : e; }
+  private jumpErr() {
+    let e = (this.jump as unknown as { errDir: number }).errDir;
+    if (this.profile.weakness === 'weakLeft') { const s = this.shot, side = (s.bx - this.c.px) * this.c.ry * 0 + (s.bx - this.c.px) * this.c.rx + (s.by - this.c.py) * this.c.ry; if (side < -20) e = e * 2.5 + 0.25; }
+    if (this.profile.weakness === 'panicsUnderPressure' && this.foeT < 0.8) e *= 3;
+    return e;
+  }
+  private runAerial(w: World): boolean {
+    const F = this.fly, c = this.c, k = this.skill, now = w.tick, o = this.out;
+    if (!F.started) {
+      F.shot.tick = this.shot.tick;
+      if (F.score > -98 && now % 4 === 0) F.recheck(c, w, this.sh, this.judge);
+      F.tune(c, w, this.sh, this.judge, this.rng, 1, k.fastAerial);
+      const wait = now - this.flyFrom;
+      if (F.ready && (F.score > -0.1 || wait > 10) && F.score > -0.9 && wait >= (k.level >= 8 ? 5 : 10)) { F.started = true; F.start = now; const e = k.aim * 90; F.p.ox += this.rng.gauss() * e; F.p.oy += this.rng.gauss() * e; F.p.oz += this.rng.gauss() * e; }
+      else if (wait > 24 || !c.onGround) { this.flyOn = false; this.hasShot = false; this.next = now + 1; this.noAir = now + 30; return false; }
+      else { driveStraight(this.P, F.shot, o); this.debug.state = 'aerial?'; return true; }
+    }
+    const n = now - F.start;
+    if (n < 1000 && n > 30 && c.onGround) { this.endFly(); return false; }
+    if ((c.lastTouch > now - 60 && now - c.lastTouch > 4 && c.lastTouch > F.start) || now > F.shot.tick + F.p.late + 10) { this.endFly(); return false; }
+    if (n > 30 && n % 6 === 0 && k.airTune) {
+      const p = this.path, i = p.at(F.shot.tick);
+      const d = Math.hypot(p.px[i] - F.shot.bx, p.py[i] - F.shot.by, p.pz[i] - F.shot.bz);
+      if (d > 45) { F.shot.bx = p.px[i]; F.shot.by = p.py[i]; F.shot.bz = p.pz[i]; F.score = -99; }
+      if (k.level >= 7) { F.recheck(c, w, this.sh, this.judge); F.tune(c, w, this.sh, this.judge, this.rng, k.level >= 9 ? 2 : 1, k.fastAerial); }
+      if (!F.ready && F.score < -3 && n > 60) { this.endFly(); return false; }
+    }
+    F.act(c, now, w, o, F.p, F.start);
+    this.debug.state = 'aerial'; this.debug.target = [F.shot.bx, F.shot.by, F.shot.bz];
+    return true;
+  }
+  private noAir = 0;
+  private endFly() { this.flyOn = false; this.hasShot = false; this.next = 0; }
+
+  // ---------------------------------------------------------------- everything else
+  // Where to be when someone else has the ball, or it can't be reached yet.
+  private place(w: World, last: boolean, danger: boolean) {
+    const c = this.c, f = this.f, p = this.path, J = this.judge, k = this.skill, hy = w.arena.shape.hy, hx = w.arena.shape.hx;
+    const i = p.at(w.tick + 84), bx = p.px[i], by = p.py[i] * f, own = J.own, st = this.profile.style;
+    let x: number, y: number, fast = 0.6; this.face = 1; this.why = 'support';
+    const keep = -hy + 280;
+    if (danger) {                                           // get to where it will cross the line
+      const g = p.goalAt; x = clamp(p.px[g], -J.own.w + 100, J.own.w - 100); y = keep - 150; fast = 1; this.why = 'save';
+    } else if (this.rank === 0 || (last && this.mates === 0)) {
+      if (k.shadow > 0.2 || last) {
+        // shadow: stay between the ball and our goal, close enough to matter
+        const gap = clamp(1100 + (1 - this.aggr) * 900 + (by + hy) * 0.12, 700, 3200), ox = own.x - bx, oy = -hy - by, L = Math.hypot(ox, oy) || 1;
+        x = bx + (ox / L) * gap; y = Math.max(keep, by + (oy / L) * gap); fast = 1; this.why = 'shadow';
+      } else { x = bx * 0.8; y = by - 700; this.why = 'follow'; fast = 1; }
+    } else if (this.rank === 1 && !(last && this.mates > 1) && !(st === 'keeper')) {
+      const gap = by > 1500 ? 2300 : 2600; y = by - gap; x = by > 1200 ? -bx * 0.25 : bx * 0.35;
+      if (last) y -= 700;
+      if (this.callKind === 'pass' && by > 0) y = by - 1300;
+    } else { y = by - 4300; x = bx * 0.25; this.why = 'cover'; if (st === 'keeper') y = Math.min(y, -2600); }
+    if (this.callKind === 'defend') { y = Math.min(y, by - 3500); x = bx * 0.2; this.why = 'defend'; }
+    if (y < keep) { y = keep; x = clamp(x, -650, 650); if (this.profile.weakness === 'nearPostGap') x = -Math.sign(bx) * 600; else x = clamp(bx * 0.2, -500, 500); }
+    x = clamp(x, -hx + 500, hx - 500); y = clamp(y, -hy + 200, hy - 700);
+    // on the wrong side of the ball: hurry back, round the side the ball isn't on
+    const me = c.py * f;
+    if (me > by - 300 && y < me - 400) { fast = 1; if (Math.abs(c.px - bx) < 700 && me > by && me < by + 1800) x += (c.px >= bx ? 1 : -1) * 500; }
+    if (Math.hypot(x - c.px, y - me) > 2600) fast = 1;
+    this.gx = x; this.gy = y * f; this.fast = fast;
+    this.pads(w, danger);
+    this.debug.state = this.why; this.debug.target = [this.gx, this.gy, 20];
+  }
+  // Pick up boost on the way, or go for a big one when there is time.
+  private pads(w: World, danger: boolean) {
+    const c = this.c, k = this.skill, P = this.P, st = this.profile.style;
+    if (danger || !w.pads.length || c.boost > 92 || w.rules.unlimitedBoost) return;
+    if (k.level < 2.5) return;
+    let want = ((100 - c.boost) / 100) * lerp(0.5, 1.25, k.boostSense);
+    if (this.callKind === 'boost') want *= 4;
+    if (this.profile.weakness === 'boostHungry') want *= 2.2;
+    if (this.rank === 0 && this.why === 'shadow') want *= this.foeT > 1.6 ? 0.5 : 0.18;
+    const f = this.f, base = driveTime(this.route, this.sh.travel, P, this.gx, this.gy, 0, 60);
+    let best = 0, bx = 0, by = 0;
+    for (const p of w.pads) {
+      const d = Math.hypot(p.x - P.x, p.y - P.y);
+      if (d > (p.big ? 5000 : 1800) || p.cd > d / 1500) continue;
+      const t = driveTime(this.route, this.sh.travel, P, p.x, p.y, 0, p.big ? 120 : 80), then = Math.hypot(p.x - this.gx, p.y - this.gy) / 1410;
+      let gain = want * (p.big ? 1.5 : 0.24);
+      if (st === 'thief' && p.big && p.y * f > -200) gain *= 2.4;
+      if (p.y * f > w.ball.py * f + 600 && st !== 'thief') gain *= 0.4;
+      const v = gain - Math.max(0, t + then - base);
+      if (v > best) { best = v; bx = p.x; by = p.y; }
+    }
+    if (best > 0) { this.gx = bx; this.gy = by; this.why = 'boost'; this.fast = Math.max(this.fast, 0.9); this.face = 0; }
+  }
+  // Drive to a spot and settle there facing the ball.
+  private drive(w: World) {
+    const c = this.c, P = this.P, o = this.out, k = this.skill, b = w.ball;
+    if (this.mode === 'hunt') { this.hunt(w); return; }
+    const dx = this.gx - P.x, dy = this.gy - P.y, D = Math.hypot(dx, dy), v = P.v;
+    if (D < 380 && this.face) {
+      // hold the spot, nose towards the play
+      const a = wrap(Math.atan2(b.py - P.y, b.px - P.x) - P.h);
+      if (Math.abs(a) > 0.35) { steerAngle(P, a, o); speedTo(v, 520, o, false); }
+      else { steerAngle(P, a, o); speedTo(v, D > 200 ? 300 : 120, o, false); }
+      return;
+    }
+    const r = this.route, slow = clamp(v, 500, 1300);
+    r.toPoint(P.x, P.y, P.h, turnRadius(slow) * 1.08, this.gx, this.gy);
+    r.ahead(P.x, P.y, P.h, Math.max(100, Math.abs(v) * 0.2));
+    const ang = wrap(Math.atan2(dy, dx) - P.h), a = r.len < 1e8 ? wrap(Math.atan2(r.ly - P.y, r.lx - P.x) - P.h) : ang;
+    // turn round
+    if (Math.abs(ang) > 2.1 && D > 900 && k.halfFlip && c.uz > 0.95 && w.tick > this.noFlip && this.profile.weakness !== 'slowTurnaround') {
+      if (v < 250 && v > -300) { o.throttle = -1; o.steer = 0; if (v < -150) { this.move = new HalfFlip(this.gx, this.gy); this.noFlip = w.tick + 200; } return; }
+    }
+    steerAngle(P, a, o, 10);
+    let want = this.fast >= 1 ? 2300 : this.fast * 2300;
+    if (this.face) want = Math.min(want, 350 + D * 1.3);
+    if (k.level < 5) want = Math.min(want, k.topSpeed);
+    if (Math.abs(ang) > 1 && D < 700) want = Math.min(want, 900);
+    const boost = k.boostSense > 0.3 && this.fast >= 1 && Math.abs(ang) < 0.3 && D > 1500 && c.boost > (this.why === 'boost' ? 0 : 25);
+    speedTo(v, want, o, boost);
+    if (Math.abs(ang) > 1.5 && v > 500 && k.slide && c.uz > 0.8 && D > 600) { o.slide = true; o.boost = false; o.throttle = 1; o.steer = ang > 0 ? 1 : -1; }
+    if (k.travelFlip && D > 1700 && want > 1600) this.maybeFlip(w, want, Math.atan2(dy, dx), Math.abs(ang) < 0.12);
+  }
+  private maybeFlip(w: World, want: number, h: number, straight: boolean) {
+    const c = this.c, k = this.skill, v = this.P.v; void h;
+    if (!straight || w.tick < this.noFlip || c.uz < 0.98 || !c.onGround || v < 950 || v > 1950 || want < v + 150) return;
+    if (Math.abs(this.P.w) > 0.6 || this.out.steer > 0.5 || this.out.steer < -0.5) return;
+    if (k.speedFlip && c.boost > 25) this.move = new SpeedFlip(this.rng.next() < 0.5 ? 1 : -1, 0.55);
+    else if (c.boost < 25 || k.level < 6) this.move = new Flip(0, false);
+    else return;
+    this.noFlip = w.tick + (k.level < 5 ? 420 : 200);
+  }
+
+  // ---------------------------------------------------------------- demolitions
+  private prey: Car | null = null; private huntEnd = 0; private huntNext = 0;
+  private maybeHunt(w: World): boolean {
+    const c = this.c, k = this.skill;
+    if (this.mode === 'hunt' && this.prey && !this.prey.demoed && w.tick < this.huntEnd) { return true; }
+    if (this.mode === 'hunt') { this.huntNext = w.tick + 300; this.mode = 'go'; }
+    const demo = this.profile.style === 'demo';
+    if (!demo || w.tick < this.huntNext || w.rules.demos === 'off' || c.boost < 20 || !c.onGround) return false;
+    if (this.isLast(w) && this.mates > 0) return false;
+    let best = 2.4, prey: Car | null = null;
+    for (const o of w.cars) if (o.team !== c.team && !o.demoed && o.pz < 100) {
+      const t = driveTime(this.route, this.sh.travel, this.P, o.px + o.vx * 0.8, o.py + o.vy * 0.8, c.boost, 100);
+      if (t < best) { best = t; prey = o; }
+    }
+    if (!prey) return false;
+    this.prey = prey; this.huntEnd = w.tick + 300; this.mode = 'hunt'; void k; this.debug.state = 'hunt';
+    return true;
+  }
+  private hunt(w: World) {
+    const p = this.prey!, P = this.P, o = this.out, D = Math.hypot(p.px - P.x, p.py - P.y), t = clamp(D / Math.max(900, P.v + 200), 0, 1.6);
+    const x = p.px + p.vx * t * 0.9, y = p.py + p.vy * t * 0.9;
+    const a = wrap(Math.atan2(y - P.y, x - P.x) - P.h); steerAngle(P, a, o, 9);
+    speedTo(P.v, 2300, o, Math.abs(a) < 0.5); this.debug.state = 'hunt'; this.debug.target = [x, y, 20];
+    if (p.demoed || Math.abs(a) > 1.9 || p.pz > 250) { this.huntEnd = 0; this.next = 0; }
+  }
+
+  // ---------------------------------------------------------------- kickoff
+  private kickoffTime(w: World) { const b = w.ball; return b.vx === 0 && b.vy === 0 && Math.abs(b.px) < 1 && Math.abs(b.py) < 1 && b.pz < b.radius + 30; }
+  private kickoff(w: World) {
+    const c = this.c, k = this.skill, o = this.out, P = this.P, rng = this.rng;
+    if (!this.kicked) {
+      this.kicked = true; this.kickSide = rng.next() < 0.5 ? -1 : 1; this.kickWait = w.tick + Math.round((this.profile.weakness === 'sleepyKickoff' ? 45 : 0) + rng.next() * k.react * 0.8);
+      this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.look(w);
+      let d0 = Math.hypot(c.px, c.py), order = 0;
+      for (const m of w.cars) if (m !== c && m.team === c.team) { const d = Math.hypot(m.px, m.py); if (d < d0 - 5 || (Math.abs(d - d0) <= 5 && (this.humans.includes(m.id) || (!this.humans.includes(c.id) && (m.px - c.px) * this.f < 0)))) order++; }
+      this.kickPlan = 1 + order;
+    }
+    this.debug.state = 'kickoff'; this.debug.target = [0, 0, 91];
+    if (w.tick < this.kickWait) return;
+    if (this.move) { if (this.move.step(c, w, o)) this.move = null; else return; }
+    if (!c.onGround) { recover(c, w, o); return; }
+    const D = Math.hypot(c.px, c.py), f = this.f;
+    if (this.kickPlan > 1) {
+      // second man follows up, third takes boost and stays home
+      if (this.kickPlan === 2 && k.level >= 4) { this.gx = c.px * 0.3; this.gy = -f * 1900; this.fast = 0.62; this.face = 1; }
+      else { const s = c.px >= 0 ? 1 : -1; this.gx = s * 3072; this.gy = -f * 4096; this.fast = 1; this.face = 0; if (c.boost > 60 || Math.hypot(this.gx - c.px, this.gy - c.py) < 200) { this.gx = 0; this.gy = -f * 4000; this.face = 1; } }
+      this.why = 'kickoff'; this.drive(w); return;
+    }
+    // straight at it, a touch off centre so it spills to one side
+    const aim = this.kickSide * lerp(60, 22, k.level / 10), hx = -c.py / D, hy = c.px / D;
+    let tx = hx * aim, ty = hy * aim;
+    if (D > 2600 && k.level >= 4 && Math.abs(c.px) < 400) { const s = c.px >= 0 ? 1 : -1; tx = s * 60; ty = -f * 2816; if (Math.abs(c.py) < 2950) { tx = hx * aim; ty = hy * aim; } }
+    const a = wrap(Math.atan2(ty - P.y, tx - P.x) - P.h); steerAngle(P, a, o, 8);
+    o.throttle = 1; o.boost = k.level >= 2 && Math.abs(a) < 0.5 && P.v < 2290;
+    if (k.level < 2) o.throttle = 1;
+    if (k.speedFlip && P.v > 760 && P.v < 1300 && D > 2000 && Math.abs(a) < 0.1 && c.boost > 5) { this.move = new SpeedFlip(this.kickSide, 0.55); return; }
+    if (k.level >= 4 && !k.speedFlip && P.v > 1000 && P.v < 1500 && D > 2300 && Math.abs(a) < 0.1) { this.move = new Flip(0, true); return; }
+    // the last flip into the ball
+    if (k.dodge && (D - 170) / Math.max(500, P.v) < 0.17 && Math.abs(a) < 0.5) this.move = new Flip(clamp(a - this.kickSide * 0.08, -0.6, 0.6), false, 4);
+  }
+}
+function driveStraight(P: Pose, S: Shot, o: Controls) { steerAngle(P, wrap(Math.atan2(S.by - P.y, S.bx - P.x) - P.h), o, 8); o.throttle = 1; }
+
+// Which bots are on their way to the ball. Teammates can see that in play, so they share it.
+const going = new WeakMap<World, Map<number, number>>();
+function busyOf(w: World) { let m = going.get(w); if (!m) { m = new Map(); going.set(w, m); } return m; }
+void STEP; void findLanding; void landPose;

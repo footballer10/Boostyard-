@@ -170,3 +170,4 @@ export function speedTo(v: number, want: number, out: Controls, mayBoost: boolea
     else out.throttle = clamp(d / 300, -1, -0.1);
   } else out.throttle = clamp(d / 100, -1, 1);
 }
+export const driveSpeed = (r: number) => speedForCurve(1.05 / r);
