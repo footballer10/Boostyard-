@@ -86,6 +86,7 @@ export class Planner {
     poseOf(c, s, P); this.wait = 0;
     const flying = this.flying = !c.onGround;
     if (flying) { const L = findLanding(c, w.arena, w.rules.gravity); this.wait = L.t + 0.08; landPose(L, s, P); }
+    const wallBx = P.side ? 1e9 : s.hx - 130, wallBy = P.side ? 1e9 : s.hy - 130; route.bx = direct.bx = wallBx; route.by = direct.by = wallBy;
     this.boost = w.rules.unlimitedBoost ? 100 : c.boost * (skill.boostSense > 0.3 ? 1 : 0.5); this.slow = clamp(P.v, 650, 1250);
     const from = Math.max(0, Math.ceil((now + 6 - path.t0) / STEP)), end = Math.min(path.goalAt >= 0 ? path.goalAt : path.n, path.at(now + I.maxT * 120) + 1);
     if (I.allowAir && skill.aerial) this.air(from, end);
@@ -180,9 +181,11 @@ export class Planner {
     const nl = skill.level < 3 ? 1 : 5;
     for (let j = 0; j < nl; j++) {
       const l = nl === 1 ? 0 : (j - 2) * 36;
-      hitBall(ch, shh, l, up, ch * vv, shh * vv, vz, this.fvx, this.fvy, this.fvz, R, w.rules.hitPower, w.rules.ballMass);
+      // a ball that is faster than the car hits it from behind: a block with the tail
+      const tail = this.fvx * ch + this.fvy * shh > vv ? -1 : 1, v = tail < 0 ? speed : vv;
+      hitBall(ch * tail, shh * tail, l, up, ch * v, shh * v, vz, this.fvx, this.fvy, this.fvz, R, w.rules.hitPower, w.rules.ballMass);
       if (hit.power < 60) continue;
-      const cx = qx - ch * hit.gap + shh * l, cy = qy - shh * hit.gap - ch * l;
+      const gap = (tail < 0 ? hit.gap - 28 : hit.gap) * tail, cx = qx - ch * gap + shh * l * tail, cy = qy - shh * gap - ch * l * tail;
       if (side === 0 && (Math.abs(cx) > lim || (Math.abs(cy) > limY && Math.abs(cx) > s.goalW - 60))) continue;
       let vx = hit.vx, vy = hit.vy, vzz = hit.vz;
       if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
@@ -256,6 +259,7 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
   let len: number, a: number;
   const vr = clamp(Q.v, 500, 2300), need = Math.hypot(dx, dy) / Math.max(0.05, left);
   const last = left < 0.12 || (fwd < straight * 1.1 && fwd > -90 && Math.abs(off) < 170 && Math.abs(err) < 1);
+  run.bx = Q.side || S.side ? 1e9 : s.hx - 130; run.by = Q.side || S.side ? 1e9 : s.hy - 130;
   if (!last) {
     const x = S.cx - ch * straight, y = S.cy - sh * straight;
     run.toPose(Q.x, Q.y, Q.h, turnRadius(Math.max(500, Math.min(vr, S.v1))) * 1.12, x, y, S.h, turnRadius(S.v2) * 1.12, S.s1, S.s2);

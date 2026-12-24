@@ -24,7 +24,7 @@ export function runDrill(kind: Drill, level: number, seed: number, watch?: (w: W
     b.vx = (tx - b.px) / T; b.vy = (-5300 - b.py) / T; b.vz = (tz - b.pz) / T + 325 * T; c.place(r.range(-600, 600), r.range(-4900, -4300), 17, Math.PI / 2 + r.range(-0.5, 0.5), 50); limit = 4; need = 'keep';
   } else {                                      // high ball, only reachable by flying
     w.resetBall(r.range(-1200, 1200), r.range(500, 2500), r.range(900, 1300)); b.vx = r.range(-200, 200); b.vy = r.range(-200, 300); b.vz = r.range(300, 700);
-    const d = r.range(1400, 2200), a = r.range(-0.4, 0.4); c.place(b.px - Math.sin(a) * d, b.py - Math.cos(a) * d, 17, Math.PI / 2 - a, 100); limit = 6; need = 'high';
+    const d = r.range(1400, 2200), a = r.range(-0.4, 0.4); c.place(b.px - Math.sin(a) * d, b.py - Math.cos(a) * d, 17, Math.PI / 2 - a, 100); limit = 8; need = 'high';
   }
   let touched = false, ok = need === 'keep', t = limit, high = false;
   for (let n = 0; n < limit * 120; n++) {

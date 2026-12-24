@@ -266,7 +266,8 @@ export class Bot {
         this.jumpOn = false; this.hasShot = false; this.next = 0; return false;
       }
     }
-    J.act(c, now, w, o, J.p, k.slide);
+    if (J.started) J.act(c, now, w, o, J.p, k.slide);
+    else { const at = J.p.at; if (at <= now) J.p.at = now + 1; J.act(c, now, w, o, J.p, k.slide); J.p.at = at; }
     this.debug.state = J.started ? 'jump' : 'line up'; this.debug.target = [J.shot.bx, J.shot.by, J.shot.bz];
     if (!J.started) { if (k.level < 5 && this.P.v > k.topSpeed) o.boost = false; this.finish(); }
     return true;
@@ -373,13 +374,13 @@ export class Bot {
       else { steerAngle(P, a, o); speedTo(v, D > 200 ? 300 : 120, o, false); }
       return;
     }
-    const r = this.route, slow = clamp(v, 500, 1300);
+    const r = this.route, slow = clamp(v, 500, 1300), sh = w.arena.shape; r.bx = P.side ? 1e9 : sh.hx - 130; r.by = P.side ? 1e9 : sh.hy - 130;
     r.toPoint(P.x, P.y, P.h, turnRadius(slow) * 1.08, this.gx, this.gy);
     r.ahead(P.x, P.y, P.h, Math.max(100, Math.abs(v) * 0.2));
     const ang = wrap(Math.atan2(dy, dx) - P.h), a = r.len < 1e8 ? wrap(Math.atan2(r.ly - P.y, r.lx - P.x) - P.h) : ang;
     // turn round
     if (Math.abs(ang) > 2.1 && D > 900 && k.halfFlip && c.uz > 0.95 && w.tick > this.noFlip && this.profile.weakness !== 'slowTurnaround') {
-      if (v < 1050 && D > 1500) { o.throttle = -1; o.steer = 0; if (v < -240) { this.move = new HalfFlip(this.gx, this.gy); this.noFlip = w.tick + 200; } return; }
+      if (v < 1500 && D > 1500) { o.throttle = -1; o.steer = 0; if (v < -240) { this.move = new HalfFlip(this.gx, this.gy); this.noFlip = w.tick + 200; } return; }
     }
     steerAngle(P, a, o, 10);
     let want = this.fast >= 1 ? 2300 : this.fast * 2300;

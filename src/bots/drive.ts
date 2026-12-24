@@ -103,18 +103,26 @@ export function poseOf(c: Car, s: ArenaShape, out: Pose): Pose {
 
 // ---- curve, line, curve paths ----
 export class Route {
+  // Field limits (flat map). Turns that would run up a wall count as much longer.
+  bx = 1e9; by = 1e9;
+  private wide(cx: number, cy: number, r: number, s: number, h: number, a: number) {
+    if (a < 0.5 || (Math.abs(cx) + r < this.bx && Math.abs(cy) + r < this.by)) return 0;
+    let w = 0;
+    for (let i = 1; i <= 4; i++) { const g = h + (s * a * i) / 4, x = Math.abs(cx + s * r * Math.sin(g)) - this.bx, y = Math.abs(cy - s * r * Math.cos(g)) - this.by; if (x > w) w = x; if (y > w) w = y; }
+    return w > 0 ? 300 + w * 4 : 0;
+  }
   len = 1e9; a1 = 0; s1 = 1; r1 = 1; line = 0; a2 = 0; s2 = 1; r2 = 1; ux = 1; uy = 0;   // turn, straight, turn
   // to a point, facing any way
   toPoint(x: number, y: number, h: number, r: number, qx: number, qy: number) {
-    this.len = 1e9; this.a2 = 0; this.r1 = this.r2 = r; this.s2 = 1;
+    this.len = 1e9; this.a2 = 0; this.r1 = this.r2 = r; this.s2 = 1; let low = 1e9;
     const nx = -Math.sin(h), ny = Math.cos(h);
     for (let s = -1; s <= 1; s += 2) {
       const p = s * r, dx = qx - x - p * nx, dy = qy - y - p * ny, D2 = dx * dx + dy * dy;
       if (D2 < r * r) continue;
       const L = Math.sqrt(D2 - r * r), k = -p, ux = (dx * L + dy * k) / D2, uy = (dy * L - dx * k) / D2;
       let a = mod2pi(s * (Math.atan2(uy, ux) - h)); if (a > TAU - 0.3) a = 0;
-      const len = a * r + L;
-      if (len < this.len) { this.len = len; this.a1 = a; this.s1 = s; this.line = L; this.ux = ux; this.uy = uy; }
+      const len = a * r + L, cost = len + this.wide(x + p * nx, y + p * ny, r, s, h, a);
+      if (cost < low) { low = cost; this.len = len; this.a1 = a; this.s1 = s; this.line = L; this.ux = ux; this.uy = uy; }
     }
     return this.len;
   }
@@ -129,8 +137,8 @@ export class Route {
       let a = mod2pi(s1 * (u - h)), b = mod2pi(s2 * (hq - u)), fix = 0;
       if (a > TAU - 0.3) { fix += (TAU - a) * r1; a = 0; }
       if (b > TAU - 0.3) { fix += (TAU - b) * r2; b = 0; }
-      const len = a * r1 + L + b * r2 + fix, cost = len + (w1 && s1 !== w1 && a > 0.3 ? 250 : 0) + (w2 && s2 !== w2 && b > 0.3 ? 250 : 0);
-      if (cost < low) { low = cost; this.len = len; this.a1 = a; this.s1 = s1; this.r1 = r1; this.line = L; this.a2 = b; this.s2 = s2; this.r2 = r2; this.ux = ux; this.uy = uy; }
+      const len = a * r1 + L + b * r2 + fix, cost = len + (w1 && s1 !== w1 && a > 0.3 ? 250 : 0) + (w2 && s2 !== w2 && b > 0.3 ? 250 : 0) + this.wide(x + p1 * nx, y + p1 * ny, r1, s1, h, a) + this.wide(qx + p2 * mx, qy + p2 * my, r2, s2, u, b);
+      if (cost < low) { low = cost; this.len = cost > len + 260 ? cost : len; this.a1 = a; this.s1 = s1; this.r1 = r1; this.line = L; this.a2 = b; this.s2 = s2; this.r2 = r2; this.ux = ux; this.uy = uy; }
     }
     return this.len;
   }
