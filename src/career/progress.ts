@@ -7,14 +7,14 @@ import { hash, rng } from './rng';
 import type { Answer } from './mates';
 import type { Item, ItemKind, News, Rarity, Save } from './types';
 
-export const xpToNext = (level: number) => (level >= LEVEL_CAP ? 0 : 200 + 14 * level);
+export const xpToNext = (level: number) => (level >= LEVEL_CAP ? 0 : 300 + 11 * level);
 export function levelInfo(xp: number): { level: number; into: number; need: number; frac: number } {
   let l = 1, x = Math.max(0, xp);
   while (l < LEVEL_CAP && x >= xpToNext(l)) x -= xpToNext(l++);
   const need = xpToNext(l); return { level: l, into: Math.floor(x), need, frac: need ? x / need : 1 };
 }
 export const LEVEL_TITLES: [number, string][] = [[5, 'Learner Driver'], [10, 'Bumper Buddy'], [15, 'Pad Collector'], [20, 'Weekend Racer'], [25, 'Corner Cutter'], [30, 'Wall Walker'], [35, 'Kickoff King'], [40, 'Boost Baron'], [45, 'Airborne'], [50, 'Half Way Hero'], [60, 'Garage Legend'], [70, 'Crowd Favourite'], [80, 'Unstoppable-ish'], [90, 'Nearly There'], [100, 'Boostyard Immortal']];
-export const levelCoins = (l: number) => 50 + 5 * l + (l % 10 === 0 ? 250 : 0);
+export const levelCoins = (l: number) => 30 + 3 * l + (l % 10 === 0 ? 200 : 0);
 export interface LevelReward { level: number; coins: number; items: Item[]; title?: string; reached: boolean }
 export const levelReward = (level: number, reached = false): LevelReward => ({ level, coins: levelCoins(level), items: itemsFrom((u) => u.by === 'level' && u.level === level), title: LEVEL_TITLES.find((t) => t[0] === level)?.[1], reached });
 export const levelTrack = (s: Save): LevelReward[] => { const l = levelInfo(s.xp).level; return Array.from({ length: LEVEL_CAP - 1 }, (_, i) => levelReward(i + 2, i + 2 <= l)); };

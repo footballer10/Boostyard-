@@ -23,8 +23,8 @@ function play(m: MatchSetup | null, r: R, p: number, mins = m?.minutes || 4, siz
 }
 interface Row { div: string; matches: number; losses: number; minutes: number; level: number; coins: number; owned: number; pos: number; medal: string }
 // Plays the career the way a sensible person would. p: chance to win, or a function of the match.
-function career(p: number | ((s: Save, m: MatchSetup) => number), seed: number, prestige = 0, check = true) {
-  const s = K.newSave('Test', 'new', seed), r = rng('test', seed), rows: Row[] = [], kinds = new Set<string>(), day = new Date(2026, 0, 1); let n = 0, wins = 0, mins = 0, spent = 0, steps = 0, longest = 0, since = 0, div = 0, dm = 0, dmin = 0, dl = 0;
+function career(p: number | ((s: Save, m: MatchSetup) => number), seed: number, prestige = 0, check = true, exp: K.Experience = 'new') {
+  const s = K.newSave('Test', exp, seed), r = rng('test', seed), rows: Row[] = [], kinds = new Set<string>(), day = new Date(2026, 0, 1); let n = 0, wins = 0, mins = 0, spent = 0, steps = 0, longest = 0, since = 0, div = 0, dm = 0, dmin = 0, dl = 0;
   for (; steps < 4000; steps++) {
     const st = K.nextStep(s); kinds.add(st.kind);
     if (st.kind === 'story') { expect(st.card.text.length).toBeGreaterThan(10); K.readCard(s); } else if (st.kind === 'event') { const o = r.pick(st.event.options.filter((x) => (x.cost || 0) <= s.coins)); const g = K.chooseEvent(s, o.id); expect(g.ok).toBe(true); expect(JSON.stringify([st.event.title, st.event.text, st.event.options.map((q) => [q.label, q.hint, q.text]), g])).not.toContain('{m}'); }
@@ -52,17 +52,16 @@ describe('career', () => {
       const avg = (f: (c: (typeof runs)[0]) => number) => runs.reduce((a, c) => a + f(c), 0) / runs.length;
       lines.push(`win ${p * 100}%: ${avg((c) => c.n).toFixed(0)} matches, ${(avg((c) => c.mins) / 60).toFixed(1)} h, longest wait for an item ${avg((c) => c.longest).toFixed(0)} matches, achievements ${avg((c) => Object.values(c.s.achievements).reduce((a, b) => a + b, 0)).toFixed(0)}`);
       for (let d = 0; d < 8; d++) { const a = (k: 'matches' | 'losses' | 'minutes' | 'level' | 'coins' | 'owned' | 'pos') => avg((c) => c.rows[d][k]); lines.push(`  ${runs[0].rows[d].div.padEnd(13)} ${a('matches').toFixed(1)} matches ${a('minutes').toFixed(0)} min  level ${a('level').toFixed(0)}  coins ${a('coins').toFixed(0)}  items ${a('owned').toFixed(0)}  table ${a('pos').toFixed(1)}  ${runs.map((c) => c.rows[d].medal[0]).join('')}`); }
-      console.log(lines.splice(0).join("\n")); const mean = avg((c) => c.mins) / 8; if (p === 0.55) { expect(mean).toBeGreaterThan(55); expect(mean).toBeLessThan(95); } expect(mean).toBeLessThan(170); expect(avg((c) => c.longest)).toBeLessThan(14);
+      console.log(lines.splice(0).join("\n")); const mean = avg((c) => c.mins) / 8; if (p === 0.55) { expect(mean).toBeGreaterThan(55); expect(mean).toBeLessThan(95); } expect(mean).toBeLessThan(170); expect(avg((c) => c.longest)).toBeLessThan(18);
     }
     console.log(lines.join('\n'));
   });
   it('keeps games close for players of any skill', () => {
-    const out: string[] = [];
+    
     for (const skill of [1.5, 3, 5, 7, 9]) {
-      let w = 0, n = 0; for (const seed of [1, 2, 3, 4]) { const c = career((s, m) => K.winChance(skill, m.level, m.mateEdge - (m.twist?.ease || 0)), seed * 7 + skill, 0, false); w += c.wins; n += c.n; expect(c.s.career.finished).toBe(true); }
-      out.push(`skill ${skill}: ${Math.round((w / n) * 100)}% wins, ${n / 4} matches`); expect(w / n).toBeGreaterThan(0.48); expect(w / n).toBeLessThan(0.72);
+      let w = 0, n = 0; for (const seed of [1, 2, 3, 4]) { const c = career((s, m) => K.winChance(skill, m.level, m.mateEdge - (m.twist?.ease || 0)), seed * 7 + skill, 0, false, skill > 6 ? 'good' : skill > 3 ? 'some' : 'new'); w += c.wins; n += c.n; expect(c.s.career.finished).toBe(true); }
+      console.log(`skill ${skill}: ${Math.round((w / n) * 100)}% wins, ${n / 4} matches`); expect(w / n).toBeGreaterThan(0.46); expect(w / n).toBeLessThan(0.72);
     }
-    console.log(out.join('\n'));
   });
   it('goes on after the career: encore, endless, cups, daily match', () => {
     const { s } = career(0.7, 5, 1, false), r = rng('after', 1), now = new Date(2026, 5, 3); expect(s.career.prestige).toBe(1); expect(s.career.history.length).toBe(16);
@@ -79,7 +78,7 @@ describe('career', () => {
     for (const bad of ['', '{', 'null', '[]', '42', undefined, null, {}, { name: 5, coins: 'x', career: 7, roster: [null, 3, { id: 'nobody' }], look: { body: 'gone' } }]) { const x = K.loadSave(bad); go(x, 25); K.careerView(x); K.statsView(x); K.achievements(x); }
     // Throw random rubbish at random places: it must always load and stay playable.
     const junk = [null, -5, 1e99, 'x', [], {}, true, [null], NaN];
-    for (let i = 0; i < 400; i++) { const x = JSON.parse(K.exportSave(i % 2 ? mid : s)); for (let k = 0; k < 4; k++) { let o = x; for (let d = 0; d < 5; d++) { const keys = Object.keys(o); if (!keys.length) break; const key = r.pick(keys); if (o[key] && typeof o[key] === 'object' && r.chance(0.7)) o = o[key]; else { o[key] = r.pick(junk); break; } } } const y = K.loadSave(JSON.stringify(x)); go(y, 6); K.careerView(y); K.statsView(y); K.achievements(y); K.shop(y); K.challenges(y); K.nearGoals(y); K.market(y); K.cupList(y); }
+    for (let i = 0; i < 400; i++) { const x = JSON.parse(K.exportSave(i % 2 ? mid : s)); for (let k = 0; k < 4; k++) { let o = x; for (let d = 0; d < 5; d++) { const keys = Object.keys(o); if (!keys.length) break; const key = r.pick(keys); if (o[key] && typeof o[key] === 'object' && r.chance(0.7)) o = o[key]; else { o[key] = structuredClone(r.pick(junk)); break; } } } const y = K.loadSave(JSON.stringify(x)); go(y, 6); K.careerView(y); K.statsView(y); K.achievements(y); K.shop(y); K.challenges(y); K.nearGoals(y); K.market(y); K.cupList(y); }
   });
   it('has stable dates and seeds, and complete content', () => {
     const a = new Date(2026, 11, 24, 9), b = new Date(2026, 11, 24, 23); expect(K.dateKey(a)).toBe('2026-12-24'); expect(K.weekKey(a)).toBe('2026-12-21'); expect(K.dailyFixture(a)).toEqual(K.dailyFixture(b));

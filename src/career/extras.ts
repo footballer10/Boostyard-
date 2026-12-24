@@ -25,8 +25,8 @@ const CH: Def[] = [
   { m: 'steals', text: 'Win the ball {n} times', n: [5, 12, 22] }, { m: 'flipGoals', text: 'Score {n} goals with a flip', n: [1, 2, 4] }, { m: 'padsStolen', text: 'Take {n} boost pads from their half', n: [5, 12, 22] }, { m: 'bigWins', text: 'Win {n} by 2 goals or more', n: [1, 2, 3] },
 ];
 export interface Challenge { text: string; metric: Count; target: number; progress: number; done: boolean; coins: number; xp: number }
-const DAY_PAY = [[60, 60], [110, 110], [180, 180]], WEEK_PAY = [[250, 250], [450, 450], [700, 700]];
-export const challengeDefs = (key: string, weekly: boolean) => rng(weekly ? 'week' : 'day', key).shuffle(CH).slice(0, 3).map((d, i) => { const target = weekly ? Math.round(d.n[i] * (d.n[i] < 3 ? 3 : 4)) : d.n[i], [coins, xp] = (weekly ? WEEK_PAY : DAY_PAY)[i]; return { metric: d.m, target, text: d.text.replace('{n}', String(target)).replace(/\b1 (goal|match|opponent|time|kickoff|save|shot|pas)(e?s)\b/, (_, w: string) => `1 ${w === 'pas' ? 'pass' : w === 'match' ? 'match' : w}`), coins, xp }; });
+const DAY_PAY = [[40, 60], [70, 110], [120, 180]], WEEK_PAY = [[150, 250], [250, 450], [400, 700]];
+export const challengeDefs = (key: string, weekly: boolean) => rng(weekly ? 'week' : 'day', key).shuffle(CH).slice(0, 3).map((d, i) => { const target = weekly ? Math.round(d.n[i] * (d.n[i] < 3 ? 3 : 4)) : d.n[i], [coins, xp] = (weekly ? WEEK_PAY : DAY_PAY)[i]; return { metric: d.m, target, text: d.text.replace('{n}', String(target)).replace(/\b1 matches\b/, '1 match').replace(/\b1 (\w+)s\b/, '1 $1'), coins, xp }; });
 export function refreshChallenges(s: Save, now = new Date()) {
   const d = dateKey(now), w = weekKey(now), blank = (key: string) => ({ key, progress: [0, 0, 0], claimed: [false, false, false] });
   if (s.daily.key !== d) s.daily = blank(d);
@@ -168,7 +168,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   A('pacifist', 'Perfect Manners', 'Win without bumping anyone', ft('pacifist'), 1), A('oops', 'Wrong Way', 'Score an own goal. It happens', ft('oops'), 1), A('grounded', 'Down to Earth', 'Score and win with less than 10 seconds in the air', ft('groundhog'), 1), A('thriller', 'Value for Money', 'Play a match with 10 goals or more', ft('thriller'), 1), A('unlucky', 'Not My Fault', 'Lose as the best player on the pitch', ft('unlucky'), 1), A('playmaker', 'Generous', 'Set up 3 goals in one match', ft('playmaker'), 1), A('kettle', 'Tea Time', 'Put the Grand Kettle back together', (s) => +s.career.finished, 1),
 ];
 export const TIER_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum'];
-const TIER_COINS = [60, 150, 350, 700], big = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+const TIER_COINS = [30, 80, 200, 400], big = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 export interface AchievementView { id: string; name: string; text: string; tier: number; tiers: number; value: number; target: number; done: boolean; coins: number }   // tier: how many are won; text and target: the next one
 export const achievements = (s: Save): AchievementView[] => ACHIEVEMENTS.map((a) => { const tier = s.achievements[a.id] || 0, i = Math.min(tier, a.tiers.length - 1), v = a.value(s); return { id: a.id, name: a.name, text: a.text.replace('{n}', big(a.tiers[i])), tier, tiers: a.tiers.length, value: Math.min(Math.floor(v), a.tiers[i]), target: a.tiers[i], done: tier >= a.tiers.length, coins: TIER_COINS[i] }; });
 export function checkAchievements(s: Save, news: News[]) {
