@@ -1,3 +1,4 @@
+import { count } from './words';
 // The career itself. The menu asks nextStep(save) what to show, calls the matching function, and asks again.
 // Every function here changes the given save in place; the caller stores it afterwards.
 import type { ArenaId, ModeId } from '../game/types';
@@ -76,7 +77,7 @@ const CONTRACTS: [string, number][] = [['win2', 3], ['concede1', 2.5], ['score2'
 const DRILLS: [DrillSkill, string][] = [['shooting', 'Shooting practice'], ['saving', 'Goalkeeping practice'], ['aerials', 'Flying practice'], ['dribbling', 'Ball control practice'], ['driving', 'Driving practice']];
 const actRng = (s: Save) => rng('activity', s.seed, s.career.prestige, s.career.division, s.career.steps);
 const dealOf = (s: Save): SponsorDeal => { const r = rng('sponsor', s.seed, s.career.steps, s.career.prestige), [metric, , n] = r.pick(DEALS); return { id: `sp${s.career.steps}`, name: r.pick(SPONSORS), metric, target: n, progress: 0, matchesLeft: 3, coins: 180 + 45 * s.career.division }; };
-export const sponsorText = (d: SponsorDeal) => (DEALS.find((x) => x[0] === d.metric)?.[1] || 'Reach {n}').replace('{n}', String(d.target));
+export const sponsorText = (d: SponsorDeal) => count(DEALS.find((x) => x[0] === d.metric)?.[1] || 'Reach {n}', d.target);
 function contractOf(s: Save, f: Fixture): Contract { const r = rng('contract', s.seed, s.career.steps, s.career.prestige), tw = getTwist(f.twist), l = CONTRACTS.filter(([g]) => !(tw && getGoal(g)!.not?.includes(tw.id))), [goal, pays] = r.pick(l.length ? l : [['possess', 2.2] as [string, number]]); return { goal, text: getGoal(goal)!.text, stake: 80 + 30 * s.career.division, pays }; }
 export function activities(s: Save): Activity[] {
   const c = s.career, r = actRng(s), f = careerFixture(s), d = c.division, attr = r.pick(ATTRS), out: Activity[] = [], cost = 40 + 25 * d;

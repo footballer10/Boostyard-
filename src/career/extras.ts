@@ -1,3 +1,4 @@
+import { count } from './words';
 // Daily and weekly challenges, special cups, endless mode, achievements and the statistics page.
 import type { ArenaId, ModeId } from '../game/types';
 import { itemsFrom, LEVEL_CAP } from './catalog';
@@ -170,13 +171,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 export const TIER_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum'];
 const TIER_COINS = [30, 80, 200, 400], big = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 export interface AchievementView { id: string; name: string; text: string; tier: number; tiers: number; value: number; target: number; done: boolean; coins: number }   // tier: how many are won; text and target: the next one
-export const achievements = (s: Save): AchievementView[] => ACHIEVEMENTS.map((a) => { const tier = s.achievements[a.id] || 0, i = Math.min(tier, a.tiers.length - 1), v = a.value(s); return { id: a.id, name: a.name, text: a.text.replace('{n}', big(a.tiers[i])), tier, tiers: a.tiers.length, value: Math.min(Math.floor(v), a.tiers[i]), target: a.tiers[i], done: tier >= a.tiers.length, coins: TIER_COINS[i] }; });
+export const achievements = (s: Save): AchievementView[] => ACHIEVEMENTS.map((a) => { const tier = s.achievements[a.id] || 0, i = Math.min(tier, a.tiers.length - 1), v = a.value(s); return { id: a.id, name: a.name, text: count(a.text, a.tiers[i], big(a.tiers[i])), tier, tiers: a.tiers.length, value: Math.min(Math.floor(v), a.tiers[i]), target: a.tiers[i], done: tier >= a.tiers.length, coins: TIER_COINS[i] }; });
 export function checkAchievements(s: Save, news: News[]) {
   for (const a of ACHIEVEMENTS) {
     const v = a.value(s); let t = s.achievements[a.id] || 0;
     while (t < a.tiers.length && v >= a.tiers[t]) {
       giveCoins(s, TIER_COINS[t]); t++; s.achievements[a.id] = t;
-      news.push({ kind: 'achievement', title: a.name + (a.tiers.length > 1 ? ` (${TIER_NAMES[t - 1]})` : ''), text: `${a.text.replace('{n}', big(a.tiers[t - 1]))}: ${TIER_COINS[t - 1]} coins`, good: true });
+      news.push({ kind: 'achievement', title: a.name + (a.tiers.length > 1 ? ` (${TIER_NAMES[t - 1]})` : ''), text: `${count(a.text, a.tiers[t - 1], big(a.tiers[t - 1]))}: ${TIER_COINS[t - 1]} coins`, good: true });
       if (t === a.tiers.length && t >= 3) giveTitle(s, a.name, news);
     }
   }
