@@ -3,22 +3,22 @@ import { noControls } from '../sim/car';
 import { DT } from '../sim/constants';
 import { assist } from './assist';
 
-export const ACTIONS = ['throttle', 'reverse', 'left', 'right', 'jump', 'boost', 'slide', 'rollLeft', 'rollRight', 'ballCam', 'lookBack', 'call1', 'call2', 'call3', 'call4', 'scores', 'reset', 'pause'] as const;
+export const ACTIONS = ['throttle', 'reverse', 'left', 'right', 'jump', 'boost', 'slide', 'rollLeft', 'rollRight', 'ballCam', 'item', 'lookBack', 'call1', 'call2', 'call3', 'call4', 'scores', 'reset', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_NAMES: Record<Action, string> = {
   throttle: 'Drive forward / nose down', reverse: 'Brake, reverse / nose up', left: 'Steer left', right: 'Steer right', jump: 'Jump, flip', boost: 'Boost',
-  slide: 'Powerslide, hold to air roll', rollLeft: 'Air roll left', rollRight: 'Air roll right', ballCam: 'Ball camera on/off', lookBack: 'Look behind',
+  slide: 'Powerslide, hold to air roll', rollLeft: 'Air roll left', rollRight: 'Air roll right', ballCam: 'Ball camera on/off', item: 'Use power-up (Power-up mode)', lookBack: 'Look behind',
   call1: 'Call: I got it!', call2: 'Call: Take it!', call3: 'Call: Pass!', call4: 'Call: Defend!', scores: 'Show scores', reset: 'Reset ball (training)', pause: 'Pause',
 };
 export type Bindings = Record<Action, string[]>;
 export const LAYOUTS: Record<'wasd' | 'arrows', { name: string; blurb: string; keys: Bindings }> = {
   wasd: {
     name: 'WASD', blurb: 'Drive with the left hand, act with the right.',
-    keys: { throttle: ['KeyW'], reverse: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], boost: ['KeyJ'], slide: ['KeyK'], rollLeft: ['KeyQ'], rollRight: ['KeyE'], ballCam: ['KeyL'], lookBack: ['KeyI'], call1: ['Digit1'], call2: ['Digit2'], call3: ['Digit3'], call4: ['Digit4'], scores: ['KeyU'], reset: ['KeyR'], pause: ['Escape', 'KeyP'] },
+    keys: { throttle: ['KeyW'], reverse: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], boost: ['KeyJ'], slide: ['KeyK'], rollLeft: ['KeyQ'], rollRight: ['KeyE'], ballCam: ['KeyL'], item: ['KeyI'], lookBack: ['KeyO'], call1: ['Digit1'], call2: ['Digit2'], call3: ['Digit3'], call4: ['Digit4'], scores: ['KeyU'], reset: ['KeyR'], pause: ['Escape', 'KeyP'] },
   },
   arrows: {
     name: 'Arrow keys', blurb: 'Drive with the right hand, act with the left.',
-    keys: { throttle: ['ArrowUp'], reverse: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['Space'], boost: ['KeyD'], slide: ['KeyS'], rollLeft: ['KeyQ'], rollRight: ['KeyE'], ballCam: ['KeyF'], lookBack: ['KeyA'], call1: ['Digit1'], call2: ['Digit2'], call3: ['Digit3'], call4: ['Digit4'], scores: ['KeyC'], reset: ['KeyR'], pause: ['Escape', 'KeyP'] },
+    keys: { throttle: ['ArrowUp'], reverse: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['Space'], boost: ['KeyD'], slide: ['KeyS'], rollLeft: ['KeyQ'], rollRight: ['KeyE'], ballCam: ['KeyF'], item: ['KeyW'], lookBack: ['KeyA'], call1: ['Digit1'], call2: ['Digit2'], call3: ['Digit3'], call4: ['Digit4'], scores: ['KeyC'], reset: ['KeyR'], pause: ['Escape', 'KeyP'] },
   },
 };
 export function keyName(code: string): string {
@@ -80,7 +80,7 @@ export class Keyboard {
     const x = this.axis('left', 'right'), y = this.axis('reverse', 'throttle');
     const slide = this.down('slide'), jump = this.down('jump'), air = car ? !car.onGround : false;
     const rollKey = this.axis('rollLeft', 'rollRight');
-    out.throttle = y; out.jump = jump; out.boost = this.down('boost'); out.slide = slide;
+    out.throttle = y; out.jump = jump; out.boost = this.down('boost'); out.slide = slide; out.item = this.down('item');
     this.steer = this.ramp(this.steer, x, s.smooth); out.steer = this.steer;
     const yaw = air && slide ? 0 : x, roll = rollKey || (air && slide ? x : 0);
     this.pitch = this.ramp(this.pitch, -y, s.airSmooth); this.yaw = this.ramp(this.yaw, yaw, s.airSmooth); this.roll = this.ramp(this.roll, roll, s.airSmooth);

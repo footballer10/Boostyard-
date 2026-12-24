@@ -7,6 +7,10 @@ import {
   BALL_MASS, BALL_MAX_ANG, BALL_MAX_SPEED, BALL_RADIUS, BIG_PADS, BOOST_START, BOOST_USE, BUMP_AIR, BUMP_GROUND, BUMP_UP, CAR_MAX_ANG,
   CAR_MAX_SPEED, CAR_REST_Z, DT, GRAVITY, HITBOX, HIT_CURVE, PAD, RESPAWNS, SMALL_PADS, SPAWNS, curve,
 } from './constants';
+import { clampToRing, HOOP } from './hoop';
+import { itemStep, newItems } from './items';
+import type { ItemId, ItemState } from './items';
+import { puckCar, puckWorld } from './puck';
 import { Solver } from './solver';
 
 export type SimEvent =
@@ -18,6 +22,7 @@ export type SimEvent =
   | { type: 'scrape'; car: number; speed: number; x: number; y: number; z: number }
   | { type: 'respawn'; car: number }
   | { type: 'pad'; car: number; pad: number; big: boolean }
+  | { type: 'item'; car: number; item: ItemId; x: number; y: number; z: number; tx: number; ty: number; tz: number }
   | { type: 'goal'; team: 0 | 1; speed: number; x: number; y: number; z: number };
 
 export interface Rules {
@@ -25,17 +30,21 @@ export interface Rules {
   boostUse: number; boostPower: number; unlimitedBoost: boolean; startBoost: number; jumpPower: number;
   pads: boolean; padAmount: number; hitPower: number; bumpPower: number;
   demos: 'normal' | 'contact' | 'off'; respawn: number;
+  puck: boolean;                // the ball is a flat ice puck
+  hoops: boolean;               // score from above into rings instead of goals
+  items: boolean;               // power-ups
 }
 export const defaultRules = (): Rules => ({
   gravity: GRAVITY, ballRadius: BALL_RADIUS, ballMass: BALL_MASS, ballMaxSpeed: BALL_MAX_SPEED, ballBounce: 0.6, ballFriction: 0.35, ballDrag: 0.03,
   boostUse: BOOST_USE, boostPower: 1, unlimitedBoost: false, startBoost: BOOST_START, jumpPower: 1,
-  pads: true, padAmount: 1, hitPower: 1, bumpPower: 1, demos: 'normal', respawn: 3,
+  pads: true, padAmount: 1, hitPower: 1, bumpPower: 1, demos: 'normal', respawn: 3, puck: false, hoops: false, items: false,
 });
 
 export class Ball extends Body {
   radius = BALL_RADIUS;
   lastCar = -1;                 // id of the last car that touched it
   lastTeam = -1;
+  puck = false;
 }
 export interface Pad { x: number; y: number; big: boolean; cd: number; lock: number }
 
@@ -49,27 +58,33 @@ export class World {
   events: SimEvent[] = [];
   silent = false;               // true while re-simulating, so effects don't play twice
   goalsOn = true;
-  private solver = new Solver();
-  private rngState = 1;
+  solver = new Solver();
+  spawns = SPAWNS; respawns = RESPAWNS;
+  kickTick = 0;                 // tick of the last kickoff
+  items: ItemState = newItems();
+  rngState = 1;
 
   constructor(public rules: Rules = defaultRules(), shape: ArenaShape = SOCCAR, padList?: { x: number; y: number; big: boolean }[]) {
     this.arena = new Arena(shape);
-    const list = padList || [...BIG_PADS.map(([x, y]) => ({ x, y, big: true })), ...SMALL_PADS.map(([x, y]) => ({ x, y, big: false }))];
+    const list = padList || World.defaultPads();
     if (rules.pads) this.pads = list.map((p) => ({ ...p, cd: 0, lock: -1 }));
     this.applyRules();
     this.resetBall();
   }
+  static defaultPads() { return [...BIG_PADS.map(([x, y]) => ({ x, y, big: true })), ...SMALL_PADS.map(([x, y]) => ({ x, y, big: false }))]; }
   applyRules() {
     const b = this.ball, r = this.rules;
     b.radius = r.ballRadius; b.invMass = 1 / r.ballMass;
     b.iix = b.iiy = b.iiz = 1 / (0.4 * r.ballMass * r.ballRadius * r.ballRadius);
+    b.puck = r.puck;
+    if (r.puck) { b.iiz = 2 / (r.ballMass * r.ballRadius ** 2); b.iix = b.iiy = 12 / (r.ballMass * (3 * r.ballRadius ** 2 + 62.5 ** 2)); }
   }
   emit(e: SimEvent) { if (!this.silent) this.events.push(e); }
   seed(n: number) { this.rngState = n >>> 0 || 1; }
   rand() { let s = this.rngState; s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; this.rngState = s; return s / 4294967296; }
 
   addCar(team: 0 | 1, id = this.cars.length): Car { const c = new Car(id, team); c.boost = this.rules.startBoost; this.cars.push(c); return c; }
-  resetBall(x = 0, y = 0, z = this.rules.ballRadius) {
+  resetBall(x = 0, y = 0, z = this.rules.puck ? 31.25 : this.rules.ballRadius) {
     const b = this.ball;
     b.px = x; b.py = y; b.pz = z; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = b.cx = b.cy = b.cz = 0;
     b.qx = b.qy = b.qz = 0; b.qw = 1; b.axes(); b.lastCar = -1; b.lastTeam = -1; this.ballGone = false;
@@ -81,10 +96,11 @@ export class World {
     for (let i = 4; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     const n = [0, 0];
     for (const c of this.cars) {
-      const s = SPAWNS[order[n[c.team]++ % 5]], f = c.team === 0 ? 1 : -1;
+      const s = this.spawns[order[n[c.team]++ % 5]], f = c.team === 0 ? 1 : -1;
       c.place(s.x * f, s.y * f, CAR_REST_Z, s.yaw + (c.team ? Math.PI : 0), this.rules.startBoost);
     }
     for (const p of this.pads) { p.cd = 0; p.lock = -1; }
+    this.kickTick = this.tick; this.items = newItems();
   }
 
   step() {
@@ -93,7 +109,7 @@ export class World {
       if (c.demoed) {
         c.respawnT -= dt;
         if (c.respawnT <= 0) {
-          const s = RESPAWNS[Math.floor(this.rand() * 4)], f = c.team === 0 ? 1 : -1;
+          const s = this.respawns[Math.floor(this.rand() * 4)], f = c.team === 0 ? 1 : -1;
           c.place(s.x, s.y * f, 36, (Math.PI / 2) * f, R.startBoost);
           this.emit({ type: 'respawn', car: c.id });
         }
@@ -102,6 +118,8 @@ export class World {
         c.drive(this, dt);
       }
     }
+    if (R.items) itemStep(this, dt);
+    if (R.hoops && this.tick - this.kickTick === 32 && b.vx === 0 && b.vz === 0 && !this.ballGone) b.vz = 1000;
     for (const p of this.pads) if (p.cd > 0) p.cd = Math.max(0, p.cd - dt);
 
     const asleep = this.ballGone || (b.vx === 0 && b.vy === 0 && b.vz === 0 && b.wx === 0 && b.wy === 0 && b.wz === 0);
@@ -144,6 +162,11 @@ export class World {
 
   protected goalCheck() {
     const b = this.ball, s = this.arena.shape;
+    if (this.rules.hoops) {
+      const cy = s.hy - HOOP.back, dy = Math.abs(b.py) - cy;
+      if (b.pz < HOOP.z - 90 && b.px * b.px + dy * dy < (HOOP.r - 40) ** 2) { this.ballGone = true; this.emit({ type: 'goal', team: b.py > 0 ? 0 : 1, speed: b.speed(), x: b.px, y: b.py, z: b.pz }); }
+      return;
+    }
     if (s.goalD > 0 && Math.abs(b.py) > s.hy + 4.25 + b.radius) {
       this.ballGone = true;
       this.emit({ type: 'goal', team: b.py > 0 ? 0 : 1, speed: b.speed(), x: b.px, y: b.py, z: b.pz });
@@ -160,6 +183,8 @@ export class World {
   }
 
   private ballWorld(dt: number) {
+    if (this.ball.puck) { puckWorld(this, dt); return; }
+    if (this.rules.hoops) this.ballHoop(dt);
     const b = this.ball, A = this.arena, R = b.radius, d = A.dist(b.px, b.py, b.pz) - R;
     if (d > 1.8) return;
     const { nx, ny, nz } = A, vn = b.vx * nx + b.vy * ny + b.vz * nz;
@@ -167,8 +192,22 @@ export class World {
     if (vn < -120) this.emit({ type: 'bounce', speed: -vn, x: b.px - nx * R, y: b.py - ny * R, z: b.pz - nz * R, nx, ny, nz });
   }
 
+  // Ring and net of the hoop: the ball can only get in from above.
+  private ballHoop(dt: number) {
+    const b = this.ball, h = clampToRing(b.px, b.py, b.pz, this.arena.shape.hy), d = h.d - b.radius;
+    if (d > 1.8) return;
+    this.solver.add(b, null, h.nx, h.ny, h.nz, d, -h.nx * b.radius, -h.ny * b.radius, -h.nz * b.radius, 0, 0, 0, 0.2, 0.45, dt);
+    const vn = b.vx * h.nx + b.vy * h.ny + b.vz * h.nz;
+    if (vn < -120) this.emit({ type: 'bounce', speed: -vn, x: b.px - h.nx * b.radius, y: b.py - h.ny * b.radius, z: b.pz - h.nz * b.radius, nx: h.nx, ny: h.ny, nz: h.nz });
+  }
+
   private carWorld(c: Car, dt: number) {
     const A = this.arena, H = HITBOX, S = this.solver;
+    if (this.rules.hoops && c.pz < HOOP.z + 120 && c.pz > HOOP.z - 160) {
+      // the rim, as a short straight piece next to the car
+      const cy = Math.sign(c.py) * (A.shape.hy - HOOP.back), a = Math.atan2(c.py - cy, c.px), x = Math.cos(a) * HOOP.r, y = cy + Math.sin(a) * HOOP.r, tx = -Math.sin(a) * 110, ty = Math.cos(a) * 110;
+      if (Math.hypot(c.px - x, c.py - y) < 140) this.postBox(c, x - tx, y - ty, HOOP.z, x + tx, y + ty, HOOP.z, dt);
+    }
     const mx = c.fx * H.ox + c.ux * H.oz, my = c.fy * H.ox + c.uy * H.oz, mz = c.fz * H.ox + c.uz * H.oz;
     const near = A.dist(c.px + mx, c.py + my, c.pz + mz);
     if (near > 78) return;
@@ -224,6 +263,7 @@ export class World {
   }
 
   private carBall(c: Car, dt: number) {
+    if (this.ball.puck) { const q = puckCar(this, c, dt); if (q) this.touched(c, q.x, q.y, q.z, q.nx, q.ny, q.nz); return; }
     const b = this.ball, H = HITBOX, ex = b.px - c.px, ey = b.py - c.py, ez = b.pz - c.pz, R = b.radius;
     if (ex * ex + ey * ey + ez * ez > (R + 100) * (R + 100)) return;
     // ball centre in the car's own directions
@@ -245,6 +285,12 @@ export class World {
     const ox = c.fx * px + c.rx * py + c.ux * pz, oy = c.fy * px + c.ry * py + c.uy * pz, oz = c.fz * px + c.rz * py + c.uz * pz;
     this.solver.add(b, c, wx, wy, wz, gap, -wx * R, -wy * R, -wz * R, ox, oy, oz, 2, 0, dt);
 
+    this.touched(c, ox, oy, oz, wx, wy, wz);
+  }
+
+  // Bookkeeping and extra force for a car-ball hit. o = contact offset from the car, w = direction from car to ball.
+  private touched(c: Car, ox: number, oy: number, oz: number, wx: number, wy: number, wz: number) {
+    const b = this.ball, ex = b.px - c.px, ey = b.py - c.py, ez = b.pz - c.pz;
     const rx = b.vx - c.vx, ry = b.vy - c.vy, rz = b.vz - c.vz;
     const fresh = this.tick - c.lastTouch > 12;
     if (fresh) {

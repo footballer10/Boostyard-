@@ -9,9 +9,9 @@ import {
 
 export interface Controls {
   throttle: number; steer: number; pitch: number; yaw: number; roll: number;   // -1..1
-  jump: boolean; boost: boolean; slide: boolean;
+  jump: boolean; boost: boolean; slide: boolean; item: boolean;
 }
-export const noControls = (): Controls => ({ throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, slide: false });
+export const noControls = (): Controls => ({ throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, slide: false, item: false });
 
 const sgn = (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0);
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -150,7 +150,7 @@ export class Car extends Body {
     let gvx = 0, gvy = 0, gvz = 0, gm = 0;
     // the ball counts as ground too: that is what gives a flip back
     const B = w.ball;
-    if (!w.ballGone) {
+    if (!w.ballGone && !B.puck) {
       const ox = hx - B.px, oy = hy - B.py, oz = hz - B.pz, R = B.radius;
       const b = ox * dx + oy * dy + oz * dz, k = ox * ox + oy * oy + oz * oz - R * R, disc = b * b - k;
       if (disc > 0 && k > 0) {

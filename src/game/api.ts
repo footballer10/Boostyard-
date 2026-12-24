@@ -35,6 +35,7 @@ export interface HudState {
   ball: { onScreen: boolean; angle: number; dist: number; height: number };   // angle for the off-screen arrow, radians clockwise from up
   fps: number; ping: number; showScores: boolean; skipHold: number /* 0..1 while holding to skip a replay */;
   objectives: { text: string; done: boolean; failed: boolean; progress: string }[];
+  item?: { id: string; name: string; ready: boolean; wait: number; active: number };   // power-up mode: held item, seconds until the next one, seconds left of a running one
   hint: string;                             // short tutorial or tip line, '' for none
   drill?: { name: string; time: number; attempt: number; attempts: number; score: number; targets: string };
 }
