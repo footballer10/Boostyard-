@@ -43,7 +43,7 @@ export function playMatch(teams: [BotProfile[], BotProfile[]], opt: { minutes?: 
     if (w.ballGone && --wait <= 0) { w.kickoff(); bots.forEach((q) => q.reset()); lastTouch = []; mark.forEach((m) => (m.t = n)); }
     for (let i = 0; i < w.cars.length; i++) {
       const c = w.cars[i], s = S[i], m = mark[i]; s.speed += c.speed(); if (c.boosting) s.boost++; if (!c.onGround) s.air++;
-      if (c.uz < 0 && c.pz < 60) s.roof++;
+      if (c.uz < -0.2 && c.pz < 60 && !c.flipping) s.roof++;
       if (Math.hypot(c.px - m.x, c.py - m.y, c.pz - m.z) > 250 || c.demoed || w.ballGone) { m.x = c.px; m.y = c.py; m.z = c.pz; m.t = n; }
       else if (n - m.t > 480) s.stuck++;
     }

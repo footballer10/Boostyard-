@@ -42,7 +42,7 @@ export class Bot {
   private lazy = 0; private lazyTill = -1;
   private aggr: number;
   private kickPlan = 0; private kickSide = 1; private kickWait = 0; private kicked = false;
-  private slow = 0; private slowX = 0; private slowY = 0;
+  private slow = 0; private hung = 0;
   private restT = 0; private noFlip = 0;
   private sh!: Shared; private c!: Car; private w!: World; private path!: Path; private f = 1;
 
@@ -55,7 +55,7 @@ export class Bot {
   }
   reset() {
     this.move = null; this.hasShot = this.jumpOn = this.flyOn = false; this.mode = 'idle'; this.next = 0; this.tick = -1; this.callKind = null; this.lazyTill = -1;
-    this.steer = 0; this.thr = 0; this.kicked = false; this.kickPlan = 0; this.errTick = -1e9; this.restT = 0; this.noFlip = 0;
+    this.steer = 0; this.thr = 0; this.kicked = false; this.kickPlan = 0; this.errTick = -1e9; this.restT = 0; this.slow = 0; this.backTill = -1; this.noFlip = 0;
   }
   call(c: Call, from: number) { this.callKind = c; this.callFrom = from; this.callEnd = c ? 480 : -1; this.next = 0; }
 
@@ -64,7 +64,7 @@ export class Bot {
     if (!this.c || this.c.id !== this.carId || this.w !== w || w.cars.indexOf(this.c) < 0) { this.w = w; this.c = w.cars.find((q) => q.id === this.carId)!; this.sh = sharedFor(w); }
     const c = this.c;
     if (!c) return out;
-    if (w.tick < this.tick || w.tick > this.tick + 240) { this.move = null; this.next = 0; this.hasShot = this.jumpOn = this.flyOn = false; this.errTick = -1e9; this.noFlip = 0; if (this.callEnd > 600) this.callEnd = -1; }
+    if (w.tick < this.tick || w.tick > this.tick + 240) { this.move = null; this.next = 0; this.hasShot = this.jumpOn = this.flyOn = false; this.errTick = -1e9; this.noFlip = 0; this.backTill = -1; if (this.callEnd > 600) this.callEnd = -1; }
     this.tick = w.tick;
     this.sh.update();
     this.path = this.sh.pred.view(this.skill.react);
@@ -81,8 +81,12 @@ export class Bot {
     if (this.jumpOn && this.runJump(w)) return out;
     if (w.tick >= this.next) { this.decide(w); this.next = w.tick + this.skill.planEvery; }
     if (this.move) { this.debug.state = (this.move as Move).name; if ((this.move as Move).step(c, w, out)) this.move = null; return out; }
-    if (!c.onGround) { this.debug.state = 'recover'; recover(c, w, out, this.gx, this.gy, this.mode === 'go'); return out; }
+    if (!c.onGround) { this.debug.state = 'recover'; recover(c, w, out, this.gx, this.gy, this.mode === 'go');
+      // hung up on an edge: rock back and forth, then hop
+      if (c.speed() < 60) { if (++this.hung > 40) { out.throttle = (this.hung >> 5) & 1 ? -1 : 1; out.steer = (this.hung >> 6) & 1 ? 1 : -1; if (this.hung > 150 && c.uz > 0) { out.jump = this.hung % 30 < 4; } } } else this.hung = 0;
+      return out; }
     if (c.uz < -0.4) { out.jump = w.tick % 20 < 3; out.throttle = 1; return out; }     // drop off the ceiling
+    if (this.escape(w)) { this.finish(); return out; }
     if (this.mode === 'shoot' && this.hasShot) this.followShot(w);
     else this.drive(w);
     this.finish();
@@ -94,7 +98,7 @@ export class Bot {
     const o = this.out, k = this.skill;
     if (o.steer !== this.steer) this.steer += clamp(o.steer - this.steer, -k.slew, k.slew);
     if (Math.abs(this.steer) < 0.02) this.steer = 0;
-    o.steer = clamp(this.steer, -1, 1);
+    o.steer = clamp(this.steer, -1, 1); this.lastThr = o.throttle;
     if (this.w.rules.unlimitedBoost ? false : this.c.boost <= 0) o.boost = false;
   }
   private idle(w: World) {
@@ -205,6 +209,23 @@ export class Bot {
     void k;
   }
   private flyFrom = 0;
+
+  // Getting out of a goal, or away from a wall it is pushing against.
+  private escape(w: World): boolean {
+    const c = this.c, P = this.P, o = this.out, s = w.arena.shape;
+    if (w.tick < this.backTill) { o.throttle = -1; o.steer = this.backSteer; this.debug.state = 'back off'; return true; }
+    if (c.speed() < 70 && Math.abs(this.lastThr) > 0.5) { if (++this.slow > 50) { this.slow = 0; this.backTill = w.tick + 55; const t = this.hasShot ? this.shot.cy - P.y : this.gy - P.y, u = this.hasShot ? this.shot.cx - P.x : this.gx - P.x; this.backSteer = wrap(Math.atan2(t, u) - P.h) > 0 ? -1 : 1; } } else this.slow = 0;
+    if (s.goalD <= 0 || Math.abs(c.py) < s.hy - 40 || Math.abs(c.px) > s.goalW) return false;
+    // inside: aim for a point in front of the opening, backwards if that is quicker
+    const g = Math.sign(c.py), tx = this.hasShot && this.mode === 'shoot' ? this.shot.cx : this.gx, ty = this.hasShot && this.mode === 'shoot' ? this.shot.cy : this.gy;
+    if (ty * g > s.hy - 60 && Math.abs(tx) < s.goalW - 90) return false;
+    const x = clamp(lerp(c.px, tx, 0.35), -s.goalW + 230, s.goalW - 230), y = g * (s.hy - 420), dir = Math.atan2(y - c.py, x - c.px), a = wrap(dir - P.h);
+    if (Math.abs(a) > 1.75 && P.v < 400) { const e = wrap(dir + Math.PI - P.h); o.throttle = -1; o.steer = clamp(-e * 2.5, -1, 1); }
+    else { steerAngle(P, a, o, 9); speedTo(P.v, 1300, o, false); }
+    this.debug.state = 'leave goal';
+    return true;
+  }
+  private backTill = -1; private backSteer = 0; private lastThr = 0;
 
   // ---------------------------------------------------------------- shooting
   private followShot(w: World) {
