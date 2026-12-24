@@ -19,7 +19,7 @@
 
 /* boost gauge */
 .gauge { position: absolute; right: 1.6em; bottom: 1.4em; width: 12.6em; height: 12.6em; }
-.watching .gauge, .watching .pills, .in-replay .gauge, .in-replay .pills, .in-intro .gauge, .in-intro .pills, .in-replay .objs, .in-replay .wheel, .in-intro .wheel, .in-intro .objs, .in-replay .feed { visibility: hidden; }
+.watching .gauge, .watching .pills, .in-replay .gauge, .in-replay .pills, .in-intro .gauge, .in-intro .pills, .in-replay .objs, .in-replay .wheel, .in-intro .wheel, .in-intro .objs, .in-replay .feed, .in-replay .calls, .in-replay .arrow, .is-over .gauge, .is-over .pills, .is-over .calls, .is-over .arrow, .is-over .wheel, .is-over .feed { visibility: hidden; }
 .g-disc { position: absolute; inset: .55em; border-radius: 50%; background: rgba(12, 16, 48, .74); }
 .g-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .g-ring circle { stroke-width: 19; } .g-back { stroke: rgba(12, 16, 48, .85); } .g-fill { stroke: var(--sun); } .g-tick { stroke: rgba(12, 16, 48, .9); stroke-width: 21; }

@@ -17,12 +17,12 @@ export const tagName = (t: string) => TAGS[t] || t.replace(/([A-Z])/g, ' $1').re
 export const kmh = (uu: number) => Math.round(uu * 0.036);
 const INTRO_CALLS = ['call1', 'call2', 'call3', 'call4'] as const;
 
-interface Tag { el: HTMLElement; m: Move; on: Cls; name: Txt; fill: HTMLElement | null; b: number; ghost: Cls }
+interface Tag { el: HTMLElement; m: Move; on: Cls; name: Txt; fill: HTMLElement | null; b: number; o: number; ghost: Cls }
 
 export class Hud implements HudApi {
   private w = 1; private hgt = 1; private req: MatchRequest | null = null; private shown = false; private me = -1; private tags: Tag[] = [];
   private el: Record<string, HTMLElement> = {}; private t!: Record<string, Txt>; private c!: Record<string, Cls>; private clock: { el: HTMLElement; v: string }[] = [];
-  private arc!: SVGElement; private boostShown = -1; private speedShown = -1; private spd!: HTMLElement; private arrow!: Move; private skip!: HTMLElement; private itemBar!: HTMLElement; private itemKey = ''; private itemMax = 0; private skipV = -1;
+  private arc!: SVGElement; private boostShown = -1; private speedShown = -1; private spd!: HTMLElement; private arrow!: Move; private skip!: HTMLElement; private itemBar!: HTMLElement; private itemKey = ''; private itemMax = 0; private replaying = false; private ended = false; private skipV = -1;
   private objKey = ''; private scoresOn = false; private scoresAt = 0; private phase = ''; private hintKey = ''; private lastFps = 0;
   private timers = new Set<number>(); private bannerT = 0; private callsSeen = 0;
 
@@ -53,7 +53,7 @@ export class Hud implements HudApi {
     const T = (k: string) => new Txt(e[k]); this.t = { s0: T('s0'), s1: T('s1'), sub: T('sub'), boost: T('boost'), speed: T('speed'), camt: T('camt'), camk: T('camk'), itemt: T('itemt'), itemk: T('itemk'), arrowd: T('arrowd'), perf: T('perf'), lab: T('g-l') };
     const r = this.root; this.c = {
       ten: new Cls(e.mid, 'ten'), ot: new Cls(e.mid, 'ot'), low: new Cls(e.gauge, 'low'), empty: new Cls(e.gauge, 'none'), full: new Cls(e.gauge, 'full'), burn: new Cls(e.gauge, 'burn'), inf: new Cls(e.gauge, 'inf'), sonic: new Cls(e.gauge, 'sonic'), flip: new Cls(e.flip, 'on'), cam: new Cls(e.cam, 'on'), arrow: new Cls(e.arrow, 'on'),
-      rep: new Cls(r, 'in-replay'), intro: new Cls(r, 'in-intro'), watch: new Cls(r, 'watching'), free: new Cls(r, 'no-clock'),
+      rep: new Cls(r, 'in-replay'), over: new Cls(r, 'is-over'), intro: new Cls(r, 'in-intro'), watch: new Cls(r, 'watching'), free: new Cls(r, 'no-clock'),
     };
   }
   private later(ms: number, f: () => void) { const t = window.setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); return t; }
@@ -68,7 +68,7 @@ export class Hud implements HudApi {
     this.shown = on; this.root.hidden = !on;
     for (const t of this.timers) clearTimeout(t); this.timers.clear();
     const e = this.el; for (const k of ['count', 'awards', 'feed', 'calls', 'banner', 'goal', 'intro', 'scores', 'tags']) e[k].replaceChildren();
-    e.intro.hidden = e.replay.hidden = e.scores.hidden = true; e.goal.className = 'goalb'; this.tags = []; this.objKey = ''; this.scoresOn = false; this.phase = ''; this.callsSeen = 0;
+    e.intro.hidden = e.replay.hidden = e.scores.hidden = true; e.goal.className = 'goalb'; this.tags = []; this.objKey = ''; this.scoresOn = false; this.phase = ''; this.replaying = this.ended = false; this.callsSeen = 0;
     if (on) { this.resize(); this.settings(); } else this.req = null;
   }
   private teams(r: MatchRequest) {
@@ -81,7 +81,7 @@ export class Hud implements HudApi {
     this.tags = s.cars.map((c, i) => {
       const mate = c.team === mine && i !== s.me, fill = mate || mine < 0 ? h('i') : null, n = h('b', null, c.name);
       const el = h(`div.tag.t${c.team}`, { class: mate ? 'mate' : '' }, n, fill && h('span.tag-b', null, fill)); this.el.tags.append(el);
-      return { el, m: new Move(el), on: new Cls(el, 'on'), name: new Txt(n), fill, b: -1, ghost: new Cls(el, 'dead') };
+      return { el, m: new Move(el), on: new Cls(el, 'on'), name: new Txt(n), fill, b: -1, o: -1, ghost: new Cls(el, 'dead') };
     });
   }
 
@@ -89,8 +89,8 @@ export class Hud implements HudApi {
     if (!this.shown) return;
     const { t, c } = this, watching = s.me < 0;
     if (this.tags.length !== s.cars.length) { this.el.tags.replaceChildren(); this.buildTags(s); }
-    if (s.phase !== this.phase) { this.phase = s.phase; if (s.phase !== 'intro') this.endIntro(); if (s.phase === 'countdown') { this.el.goal.className = 'goalb'; } }
-    c.rep.set(s.phase === 'replay'); c.intro.set(s.phase === 'intro'); c.watch.set(watching); c.free.set(!s.timed && s.phase !== 'intro' && (s.phase === 'free' || s.phase === 'drill'));
+    if (s.phase !== this.phase) { this.phase = s.phase; if (s.phase === 'countdown' || s.phase === 'play') this.replaying = this.ended = false; if (s.phase !== 'intro') this.endIntro(); if (s.phase === 'countdown') { this.el.goal.className = 'goalb'; } }
+    const rep = this.replaying || s.phase === 'replay', over = this.ended || s.phase === 'over'; c.rep.set(rep); c.over.set(over); c.intro.set(s.phase === 'intro'); c.watch.set(watching); c.free.set(!s.timed && s.phase !== 'intro' && (s.phase === 'free' || s.phase === 'drill'));
     // scoreboard
     t.s0.set(String(s.score[0])); t.s1.set(String(s.score[1]));
     const ck = s.clock.padStart(6, ' ').slice(-6); for (let i = 0; i < 6; i++) { const d = this.clock[i], v = ck[i]; if (d.v !== v) { d.v = v; d.el.textContent = v; d.el.className = v === ':' || v === '.' ? 'c' : v === ' ' ? 'z' : ''; } }
@@ -105,10 +105,14 @@ export class Hud implements HudApi {
     const it = s.item, ik = it ? `${it.id}|${it.ready}|${Math.round(it.wait * 10)}|${Math.round(it.active * 10)}` : '';
     if (ik !== this.itemKey) { this.itemKey = ik; const el = this.el.item; el.hidden = !it || watching; if (it) { t.itemt.set(it.active > 0 ? `${it.name} on` : it.id ? it.name : 'Next power-up'); el.classList.toggle('on', it.ready || it.active > 0); if (it.active > this.itemMax) this.itemMax = it.active; if (it.active <= 0) this.itemMax = 0; this.itemBar.style.transform = `scaleX(${(it.active > 0 ? it.active / this.itemMax : it.ready ? 1 : Math.max(0, 1 - it.wait / 9)).toFixed(2)})`; } }
     // name tags and the way to the ball
-    const live = s.phase !== 'intro' && s.phase !== 'replay';
+    const live = s.phase !== 'intro' && !rep && !over, bx = s.ball.sx, by = s.ball.sy, team = watching ? -1 : s.cars[s.me].team;
     for (let i = 0; i < s.cars.length; i++) {
-      const k = s.cars[i], g = this.tags[i], on = live && k.onScreen && !k.demoed && i !== s.me; g.on.set(on); if (!on) continue;
-      g.name.set(k.name); const near = Math.max(0.78, Math.min(1.12, 1.25 - k.dist / 9000)); g.m.set(k.sx * this.w, k.sy * this.hgt, '', near);
+      const k = s.cars[i], g = this.tags[i], mate = team < 0 || k.team === team;
+      // never in front of the ball: the tag sits above its point, so the box to keep clear reaches upwards
+      const dx = Math.abs(k.sx - (bx ?? -9)), dy = k.sy - (by ?? -9), clash = s.ball.onScreen && dx < 0.055 && dy > -0.03 && dy < 0.075;
+      const reach = mate ? 9000 : 3500, on = live && k.onScreen && !k.demoed && i !== s.me && !clash && k.dist < reach; g.on.set(on); if (!on) continue;
+      g.name.set(k.name); g.m.set(k.sx * this.w, k.sy * this.hgt, '', Math.max(0.72, Math.min(1.05, 1.1 - k.dist / 11000)));
+      const o = Math.round(Math.min(1, Math.max(mate ? 0.55 : 0, (reach - k.dist) / (reach * 0.35))) * 10) / 10; if (o !== g.o) { g.o = o; g.el.style.opacity = String(o); }
       if (g.fill) { const b = Math.round(k.boost / 4) / 25; if (b !== g.b) { g.b = b; g.fill.style.transform = `scaleX(${b})`; } }
     }
     const far = live && !s.ball.onScreen && s.phase !== 'goal' && this.game.settings.hud.ballArrow; c.arrow.set(far);
@@ -154,10 +158,10 @@ export class Hud implements HudApi {
       case 'feed': this.feed(e.text, e.team); break;
       case 'call': this.call(e.from, e.team, e.text); break;
       case 'banner': this.banner(e.text, e.sub || '', e.tone); break;
-      case 'replay': this.el.replay.hidden = !e.on; if (e.on) { this.el.goal.className = 'goalb'; put(this.el.rpwho, e.scorer || '', e.goal ? h('em', null, `${kmh(e.goal.speed)} km/h`) : null); } break;
+      case 'replay': this.replaying = e.on; this.el.replay.hidden = !e.on; if (e.on) { this.el.goal.className = 'goalb'; put(this.el.rpwho, e.scorer || '', e.goal ? h('em', null, `${kmh(e.goal.speed)} km/h`) : null); } break;
       case 'final': this.banner('Time is up', 'Play goes on until the ball lands', 'info'); break;
       case 'overtime': this.banner('Overtime', 'Next goal wins', 'epic'); break;
-      case 'over': this.over(e.outcome.winner, e.outcome.myTeam, e.outcome.score, this.me < 0); break;
+      case 'over': this.ended = true; this.over(e.outcome.winner, e.outcome.myTeam, e.outcome.score, this.me < 0); break;
       case 'flipReady': this.award('Flip is back', 0); break;
     }
   }
