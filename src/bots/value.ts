@@ -1,3 +1,4 @@
+import { T as K } from './tune';
 import type { World } from '../sim/world';
 import type { Goal } from './goals';
 import { goalsOf } from './goals';
@@ -74,7 +75,7 @@ export class Judge {
     const f = this.f, G = this.goal, O = this.own;
     let v = 0; this.pGoal = this.pOwn = 0;
     const on = this.crosses(G, x, y, z, vx, vy, vz, this.aimErr);
-    if (on > 0.02) { this.pGoal = on * this.stopped(this.foes, this.nf, x, y, G, 1); v += 1.6 * this.pGoal + 0.12 * on; }
+    if (on > 0.02) { this.pGoal = on * this.stopped(this.foes, this.nf, x, y, G, 1); v += K.goal * this.pGoal + 0.12 * on; }
     const bad = this.crosses(O, x, y, z, vx, vy, vz, 0.03);
     if (bad > 0.02) { this.pOwn = bad * (0.35 + 0.65 * this.stopped(this.mates, this.nm, x, y, O, 0.9)); v -= 1.6 * this.pOwn; }
     // where it ends up a moment later
@@ -83,7 +84,7 @@ export class Judge {
     if (nx > hx) nx = hx - (nx - hx) * 0.6; else if (nx < -hx) nx = -hx - (nx + hx) * 0.6;
     if (ny > hy) ny = hy - (ny - hy) * 0.6; else if (ny < -hy) ny = -hy - (ny + hy) * 0.6;
     const up = (ny * f) / this.hy, mid = 1 - Math.min(1, Math.abs(nx) / 2400);
-    v += 0.38 * up;
+    v += K.field * up;
     if (up < -0.45) v -= mid * 0.45 * clamp((-0.45 - up) / 0.3, 0, 1);          // in front of our own goal is the worst place
     if (up > 0.5) v += mid * 0.16;
     // who gets there next?
@@ -92,7 +93,7 @@ export class Judge {
     for (let i = 0; i < this.nm; i++) { const p = this.mates[i], d = Math.hypot(p.x + p.vx * 0.5 - nx, p.y + p.vy * 0.5 - ny); if (d < mate) mate = d; }
     const mine = Math.hypot(this.me.x + vx * 0.3 - nx, this.me.y + vy * 0.3 - ny);
     const ours = Math.min(mate, mine + 150);
-    if (this.nf) v += (0.1 + this.keeping * 0.2) * clamp((Math.min(foe, 3500) - ours) / 1500, -1, 1);
+    if (this.nf) v += (K.next + this.keeping * 0.2) * clamp((Math.min(foe, 3500) - ours) / 1500, -1, 1);
     if (mate < 1300 && this.passing > 0) v += this.passing * (1 - mate / 1300) * (0.25 + 0.75 * clamp(up + 0.3, 0, 1)) * clamp((foe - mate) / 700 + 0.4, 0, 1);
     return v;
   }

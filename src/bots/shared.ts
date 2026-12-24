@@ -1,3 +1,4 @@
+import { T as K } from './tune';
 import type { World } from '../sim/world';
 import type { Car } from '../sim/car';
 import { Predictor, STEP, predictorFor } from './predict';
@@ -28,7 +29,7 @@ export class Shared {
       const c = w.cars[i], r = this.reach[i] || (this.reach[i] = { id: c.id, t: 9, slice: 0, x: 0, y: 0, z: 0, ahead: false });
       r.id = c.id;
       // nobody can see an opponent's boost, so everyone is assumed to have a medium amount
-      this.first(c, 30, r);
+      this.first(c, K.foeBoost, r);
     }
   }
   first(c: Car, boost: number, r: Reach) {

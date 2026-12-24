@@ -1,3 +1,4 @@
+import { T as K } from './tune';
 import type { Car, Controls } from '../sim/car';
 import type { World } from '../sim/world';
 import { CAR_MAX_SPEED } from '../sim/constants';
@@ -255,8 +256,8 @@ export class Planner {
 
   // Returns the record to fill in when this is the best so far.
   private offer(r: number, t: number, eta: number, T: number, h: number): Shot | null {
-    const I = this.I, J = I.judge, first = sigmoid((I.foeT - t + 0.04) / 0.11);
-    let v = first * r - (1 - first) * I.loseCost - t * 0.075;
+    const I = this.I, J = I.judge, first = sigmoid((I.foeT - t + K.firstEdge) / K.firstWidth);
+    let v = first * r - (1 - first) * I.loseCost - t * K.time;
     const L = I.last;     // stick with a plan
     if (L && Math.abs(L.tick - T) <= 40 && (Math.abs(wrap(L.h - h)) < 0.3 || (L.aim >= 0 && L.aim === this.aiming))) v += 0.12;
     if (v <= this.best.value) return null;
@@ -391,7 +392,7 @@ export class JumpRun {
       const max = this.flick ? q.at + q.dodge - now + 26 : Math.min(150, Math.max(20, S.tick - now + 24));
       const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, q, slide), max, this.flick ? Math.max(1, q.at + q.dodge - now) : 0);
       let sc: number;
-      if (ok) sc = J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - (q.at < 1e8 ? 0.02 : 0);
+      if (ok) sc = J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - (q.at < 1e8 ? K.jump : 0);
       else sc = -2 - box.miss / 400;
       if (sc > this.score) { this.score = sc; Object.assign(p, q); this.ready = ok; }
     }

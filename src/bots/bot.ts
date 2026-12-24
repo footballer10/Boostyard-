@@ -1,3 +1,4 @@
+import { T as K } from './tune';
 import type { Car, Controls } from '../sim/car';
 import { noControls } from '../sim/car';
 import type { World } from '../sim/world';
@@ -211,12 +212,12 @@ export class Bot {
       if (left > 0 && left < 0.75 && S.born === path.born && Math.abs(approach.angle) < 0.75 && Math.abs(approach.side) < 170 && approach.late < 2450) { busyOf(w).set(c.id, w.tick + 40); return; }
     }
     if (go) {
-      const loseCost = (last ? 0.5 : 0.22) * (1.25 - this.aggr) * (c.py * f < b.py * f - 200 ? 0.5 : 1);
+      const loseCost = (last ? K.loseLast : K.loseSafe) * (1.25 - this.aggr) * (c.py * f < b.py * f - 200 ? 0.5 : K.wrong);
       const ok = this.planner.plan({ w, c, sh: this.sh, path, judge: this.judge, skill: k, foeT: this.foeT, nx: this.ex, ny: this.ey, nz: this.ez, aggression: this.aggr,
         last: this.hasShot ? this.shot : null, loseCost, allowAir: true, airLove: st === 'aerial' ? 0.35 : 0, catchLove: !k.dribble || danger || deep ? -1 : st === 'dribbler' ? 1.3 : 0, maxT: danger ? goalT : 4.5 });
       const best = this.planner.best;
-      let thr = lerp(-0.12, -0.42, this.aggr);
-      if (deep || danger) thr = -9;
+      let thr = lerp(K.thrLow, K.thrHigh, this.aggr);
+      if (danger || (deep && (!K.deepWrong || c.py * f < byF + 100 || best.pFirst > 0.4))) thr = -9;
       if (k.slices === 1) thr = -9;
       if (k.level < 4 && !danger) thr -= 0.35;
       if (ok && best.value > thr && !(best.result < -0.55 && !danger && k.level >= 2 && !deep)) {
@@ -309,7 +310,7 @@ export class Bot {
     const tj = S.kind === 'ground' ? 0.24 : S.kind === 'wall' || S.kind === 'catch' ? -1 : this.sh.jumps.time(Math.max(0, S.bz - 55), S.kind === 'double') + 0.17;
     if (left < tj && k.jump && c.uz > 0.85 && Math.abs(approach.angle) < 0.7 && (S.kind !== 'ground' || k.dodge)) {
       this.jump.reset(S, this.rng, k); this.jumpOn = true; this.runJump(w);
-    } else if (left > 1.25 && approach.len > 1900 && k.travelFlip) this.maybeFlip(w, approach.late, S.h, Math.abs(approach.angle) < 0.12);
+    } else if (left > 1.6 && approach.len > 2900 && k.travelFlip) { const a = wrap(Math.atan2(S.cy - this.P.y, S.cx - this.P.x) - this.P.h); this.maybeFlip(w, approach.late, approach.len, a); }
   }
   private mayBoost(S: Shot) {
     const k = this.skill;
@@ -391,7 +392,7 @@ export class Bot {
       if (k.level < 2.6 && !danger) { x = p.px[p.at(w.tick + 50)]; y = p.py[p.at(w.tick + 50)] * f - 60; fast = 1; this.face = 0; this.why = 'chase'; }
       else if (k.shadow > 0.2 || last) {
         // shadow: stay between the ball and our goal, close enough to matter
-        const gap = clamp(1100 + (1 - this.aggr) * 900 + (by + hy) * (st === 'keeper' ? 0.45 : 0.12), 700, st === 'keeper' ? 6000 : 3200) * S, ox = own.x - bx, oy = -hy - by, L = Math.hypot(ox, oy) || 1;
+        const gap = clamp(K.gap + (1 - this.aggr) * K.gapCare + (by + hy) * (st === 'keeper' ? 0.45 : 0.12), 700, st === 'keeper' ? 6000 : 3200) * S, ox = own.x - bx, oy = -hy - by, L = Math.hypot(ox, oy) || 1;
         x = bx + (ox / L) * gap; y = Math.max(keep, by + (oy / L) * gap); fast = 1; this.why = 'shadow';
       } else { x = bx * 0.8; y = by - 700; this.why = 'follow'; fast = 1; }
     } else if (this.rank === 1 && !(last && this.mates > 1) && !(st === 'keeper')) {
@@ -418,7 +419,7 @@ export class Bot {
     let want = ((100 - c.boost) / 100) * lerp(0.5, 1.25, k.boostSense);
     if (this.callKind === 'boost') want *= 4;
     if (this.profile.weakness === 'boostHungry') want *= 2.2;
-    if (this.rank === 0 && this.why === 'shadow') want *= this.foeT > 1.6 ? 0.5 : 0.18;
+    if (this.rank === 0 && this.why === 'shadow') want *= this.foeT > 1.6 ? K.padFree : K.padShadow;
     const f = this.f, base = driveTime(this.route, this.sh.travel, P, this.gx, this.gy, 0, 60);
     let best = 0, bx = 0, by = 0;
     for (const p of w.pads) {
@@ -461,13 +462,16 @@ export class Bot {
     const boost = k.boostSense > 0.3 && this.fast >= 1 && Math.abs(ang) < 0.3 && D > 1500 && c.boost > (this.why === 'boost' ? 0 : 25);
     speedTo(v, want, o, boost);
     if (Math.abs(ang) > 2.2 && v > 1250 && D > 600) { o.throttle = -1; o.boost = false; }          // brake into a sharp turn
-    if (k.travelFlip && D > 1700 && want > 1600) this.maybeFlip(w, want, Math.atan2(dy, dx), Math.abs(ang) < 0.12);
+    if (k.travelFlip && D > 2300 && want > 1600) this.maybeFlip(w, want, D + 500, ang);
   }
-  private maybeFlip(w: World, want: number, h: number, straight: boolean) {
-    const c = this.c, k = this.skill, v = this.P.v; void h;
-    if (!straight || w.tick < this.noFlip || c.uz < 0.98 || !c.onGround || v < 950 || v > 1950 || want < v + 150) return;
+  // Only for long ways: the car can't steer until it lands. room: distance left. a: angle to the target.
+  private maybeFlip(w: World, want: number, room: number, a: number) {
+    const c = this.c, k = this.skill, v = this.P.v, A = Math.abs(a);
+    if (A > 0.26 || w.tick < this.noFlip || c.uz < 0.98 || !c.onGround || v < 950 || v > 1950 || want < v + 150) return;
     if (Math.abs(this.P.w) > 0.6 || this.out.steer > 0.5 || this.out.steer < -0.5) return;
-    if (k.speedFlip && c.boost > 25) this.move = new SpeedFlip(this.rng.next() < 0.5 ? 1 : -1, 0.55);
+    // a speed flip drifts to one side, so flip towards the side the target is on
+    if (k.speedFlip && c.boost > 25) { if (room < 3700) return; this.move = new SpeedFlip(a >= 0 ? 1 : -1, 0.45); }
+    else if (A > 0.12) return;
     else if (c.boost < 25 || k.level < 6) this.move = new Flip(0, false);
     else return;
     this.noFlip = w.tick + (k.level < 5 ? 420 : 200);
