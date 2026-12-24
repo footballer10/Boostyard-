@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HOOP } from '../../sim/hoop.ts';
 import { BLUE, ORANGE, type Theme } from './themes.ts';
 import { Geo, clamp01, dims, lerp, noiseTexture, outline, smooth, vec, type Dims, type V3 } from './util.ts';
 
@@ -12,6 +13,7 @@ export function sharedUniforms(t: Theme, d: Dims, sky: THREE.Texture | null): Sh
     uBlue: { value: vec(BLUE) }, uOrange: { value: vec(ORANGE) },
     uDim: { value: new THREE.Vector4(d.hx, d.hz, d.h, d.R) }, uOct: { value: new THREE.Vector4(d.ix, d.iz, d.vx, d.vz) },
     uGoal: { value: new THREE.Vector4(d.gd > 0 ? d.gw : -50, d.gd > 0 ? d.gh : -50, d.gd, d.rf) },
+    uHoop: { value: new THREE.Vector2(d.hz - HOOP.back * 0.01, d.gd > 0 ? 0 : HOOP.r * 0.01) },
     uSun: { value: dirOf(t.sunAz, t.sunEl) }, uSunCol: { value: vec(t.sunColor, t.sunPower) },
     uKey: { value: dirOf(t.keyAz, t.keyEl) }, uKeyCol: { value: vec(t.key, t.keyPower) },
     uAmbUp: { value: vec(t.sky, t.ambient) }, uAmbDn: { value: vec(t.ground, t.ambient * 0.8) },
@@ -25,7 +27,7 @@ export function dirOf(az: number, el: number): THREE.Vector3 {
 }
 
 export const COMMON_GLSL = /* glsl */`
-uniform float uTime,uExcite; uniform vec4 uPulse,uDim,uOct,uGoal; uniform vec3 uPulseCol,uBlue,uOrange,uStrip,uSun,uSunCol,uKey,uKeyCol,uAmbUp,uAmbDn;
+uniform vec2 uHoop; uniform float uTime,uExcite; uniform vec4 uPulse,uDim,uOct,uGoal; uniform vec3 uPulseCol,uBlue,uOrange,uStrip,uSun,uSunCol,uKey,uKeyCol,uAmbUp,uAmbDn;
 vec3 team(float z){ return z>0.?uBlue:uOrange; }
 float ln(float sd,float hw){ float f=fwidth(sd)*.8+1e-4; return clamp((hw-abs(sd))/f+.5,0.,1.)*min(1.,2.*hw/f); }
 float st(float e,float x){ float f=fwidth(x)+1e-4; return clamp((x-e)/f+.5,0.,1.); }
@@ -122,15 +124,15 @@ void main(){
 #endif
   // team colour builds up towards each goal
   vec2 e=vec2(p.x,a.y-uDim.y)/sc; float b1=sbox(e,vec2(13.2,9.)), b2=sbox(e,vec2(21.5,18.5)); bool gl=uGoal.x>0.;
-  float lum=dot(c,vec3(.3,.6,.1)); float zone=gl?max((1.-st(0.,b2))*.34,(1.-st(0.,b1))*.60):0.; if(inGoal) zone=.75; float paint=max(zone,smoothstep(.15,.9,zf)*.16);
-  c=mix(c,(tm*.30+vec3(.012))*(.55+lum*4.5),paint);
+  float lum=dot(c,vec3(.3,.6,.1)); float zone=gl?max((1.-st(0.,b2))*.34,(1.-st(0.,b1))*.60):0.; if(inGoal) zone=.8; float hd=uHoop.y>0.?length(vec2(p.x,a.y-uHoop.x))-uHoop.y:99.; zone=max(zone,1.-st(0.,hd)); float paint=max(zone,smoothstep(.15,.9,zf)*.16);
+  c=mix(c,(tm*.19+vec3(.010))*(.55+lum*4.0),paint);
   // light falling from the rigs
   float pool=.86+.20*cos(p.x/sc.x*.12)*cos((a.y/sc.y-24.)*.105)+.12*exp(-dot(p,p)*.004);
   float sh=getShadowMask();
   vec3 key=uKeyCol*max(dot(N,uKey),0.)*sh; float ao=smoothstep(-.4,3.4,w)*.35+.65; if(inGoal) ao=.8;
   vec3 light=key*pool+mix(uAmbDn,uAmbUp,.75)*ao;
   // goal light spilling onto the pitch
-  float gd=length(vec2(max(a.x-uGoal.x,0.),max(endz,0.))); float spill=uGoal.x>0.?1./(1.+gd*gd*.06):0.;
+  float gd=length(vec2(max(a.x-uGoal.x,0.),max(endz,0.))); if(!gl) gd=max(hd,0.); float spill=1./(1.+gd*gd*.06);
   light+=tm*spill*(1.5+3.*uPulse.w*step(0.,uPulse.y*p.y))*(inGoal?1.1:.75);
   light+=(uStrip*.35+tm*.5)*exp(-max(w-uGoal.w,0.)*.7)*.35;
   vec3 colr=c*light*.55;
@@ -140,6 +142,7 @@ void main(){
   float half1=1.; MK(r-10.4,.13)
   if(r>10.4){ MK(p.y,.12) }
     if(uGoal.x>0.&&!inGoal){ MK(b1,.11) MK(b2,.11) if(b2>0.){ MK(length(e-vec2(0.,-13.6))-9.2,.11) } }
+  if(uHoop.y>0.){ MK(hd-.5,.12) }
   L*=step(uGoal.w+.3,w)*(inGoal?0.:1.); G*=smoothstep(uGoal.w,uGoal.w+.6,w)*(inGoal?0.:1.);
   { dl=w-uGoal.w-.55; float pl=ln(dl,.13)*(inGoal?0.:1.); L=max(L,pl); G=max(G,exp(-abs(dl)*2.6)*(inGoal?0.:1.)); }
   if(uGoal.x>0.&&a.x<uGoal.x){ dl=a.y-uDim.y; L=max(L,ln(dl,.16)); G=max(G,exp(-abs(dl)*2.)); }
@@ -217,8 +220,8 @@ void main(){
   float isFloor=step(.5,N.y)*step(vW.y,1.);
   vec3 c=tm*.085*(1.+.6*dep)+vec3(.006,.008,.016);
   // light bars round the shell
-  float d1=abs(vA.z-3.0), d2=abs(vA.z-7.2);
-  float bar=ln(vA.z-3.0,.07)+ln(vA.z-7.2,.10); c+=tm*(bar*1.8+exp(-d1*1.5)*.22+exp(-d2*1.1)*.34);
+  float bk=uGoal.z-.75; float d1=abs(vA.z-3.0), d2=abs(vA.z-bk);
+  float bar=ln(vA.z-3.0,.07)+ln(vA.z-bk,.10)*(1.-isFloor); c+=tm*(bar*1.8+exp(-d1*1.5)*.22+exp(-d2*1.1)*.34);
   // back wall: soft glow and arrows
   if(an.z>.8){ float k=abs(vW.x)*.55+vW.y; float ar=st(.5,fract(k*.42-uTime*.35)); c+=tm*(.10+.10*ar)*(1.-smoothstep(3.,9.,abs(vW.x)))+tm*.16*exp(-vW.y*.5); }
   c*=1.+1.6*uPulse.w*step(0.,uPulse.y*vW.z)*(.6+.4*sin(uTime*22.)); 
@@ -348,6 +351,26 @@ export function buildShell(shape: import('../../sim/arena.ts').ArenaShape, t: Th
       });
     }
     const fm = new THREE.Mesh(toGeo(fr), new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: plainVS, fragmentShader: COMMON_GLSL + FRAME_FS })); fm.name = 'goalframe'; group.add(fm);
+  }
+  if (!goals) {
+    // hoops mode: a glowing ring with a net hanging to the floor in front of each end wall, the same shape the ball hits
+    const r = HOOP.r * 0.01, tube = HOOP.tube * 0.01, y = HOOP.z * 0.01, SEG = 64, ringG = new Geo(), netG = new Geo();
+    for (const sz of [1, -1]) {
+      const cz = sz * (d.hz - HOOP.back * 0.01);
+      for (let i = 0; i < SEG; i++) {
+        const a = [(i / SEG) * Math.PI * 2, ((i + 1) / SEG) * Math.PI * 2];
+        for (let k = 0; k < 10; k++) {
+          const P = (t: number, f: number): number => { const n: V3 = [Math.cos(t) * Math.cos(f), Math.sin(f), Math.sin(t) * Math.cos(f)]; ringG.kind = [t * r, 0, 0, 0]; return ringG.v([Math.cos(t) * r + n[0] * tube, y + n[1] * tube, cz + Math.sin(t) * r + n[2] * tube], n); };
+          const f0 = (k / 10) * Math.PI * 2, f1 = ((k + 1) / 10) * Math.PI * 2, q = [P(a[0], f0), P(a[1], f0), P(a[1], f1), P(a[0], f1)]; ringG.tri(q[0], q[1], q[2]); ringG.tri(q[0], q[2], q[3]);
+        }
+        const N = (t: number, h: number): number => { netG.kind = [t / (Math.PI * 2), h, 0, 0]; return netG.v([Math.cos(t) * r, h, cz + Math.sin(t) * r], [Math.cos(t), 0, Math.sin(t)]); };
+        const q = [N(a[0], 0), N(a[1], 0), N(a[1], y), N(a[0], y)]; netG.tri(q[0], q[1], q[2]); netG.tri(q[0], q[2], q[3]);
+      }
+    }
+    const rm = new THREE.Mesh(toGeo(ringG), new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: plainVS, fragmentShader: COMMON_GLSL + FRAME_FS })); rm.name = 'hoops';
+    const nm = new THREE.Mesh(toGeo(netG), new THREE.ShaderMaterial({ uniforms: { ...shared, uTop: { value: y } }, vertexShader: plainVS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      fragmentShader: `${COMMON_GLSL} uniform float uTop; varying vec4 vA; varying vec3 vW,vN; void main(){ vec3 tm=team(vW.z); vec2 q=vec2(vA.x*64.,vA.y*1.42); q=vec2(q.x+q.y,q.x-q.y)*.5; vec2 g=.5-abs(fract(q)-.5); float l=max(ln(g.x,.032),ln(g.y,.032)); float h=vA.y/uTop; float ends=ln(vA.y-.1,.05); float gl=pow(h,3.)*.20+exp(-vA.y*2.2)*.16; float hit=1.+uPulse.w*2.*step(0.,uPulse.y*vW.z);
+        gl_FragColor=vec4((mix(vec3(.8,.85,.95),tm*1.3,.45)*l*.75+tm*gl+tm*ends*1.6)*hit,max(l*.7,ends)); }` })); nm.name = 'hoopnet'; nm.renderOrder = 4; group.add(rm, nm);
   }
   return { group, d, ribs, length: len, glassLine };
 }

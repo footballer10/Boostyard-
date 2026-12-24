@@ -4,6 +4,7 @@ import type { ArenaId, Frame, Quality } from '../src/game/types.ts';
 import { Post } from '../src/render/post.ts';
 import { ARENA_NAMES, Stage } from '../src/render/arena/stage.ts';
 import { toV } from '../src/render/space.ts';
+import { HOOPS_SHAPE } from '../src/game/modes.ts';
 import { SOCCAR } from '../src/sim/arena.ts';
 import { BIG_PADS, SMALL_PADS } from '../src/sim/constants.ts';
 
@@ -12,7 +13,7 @@ let q = (P.get('q') ?? 'high') as Quality, id = (P.get('id') ?? 'sunset') as Are
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement); renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 3000), stage = new Stage(renderer, scene, q), post = new Post(renderer, scene, camera, q); post.setSize(innerWidth, innerHeight, 1);
 const pads = [...BIG_PADS.map(([x, y]) => ({ x, y, big: true })), ...SMALL_PADS.map(([x, y]) => ({ x, y, big: false }))];
-const shape = P.has('hoops') ? { ...SOCCAR, hx: 3000, hy: 3600, corner: 5600, goalD: 0 } : SOCCAR;
+const shape = P.has('hoops') ? HOOPS_SHAPE : SOCCAR;
 const frame: Frame = { t: 0, ball: { x: 0, y: 0, z: 93, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vy: 0, vz: 0, visible: true }, cars: [], pads: pads.map((_, i) => (i === 9 ? 2 : i === 1 ? 4 : 0)) };
 // stand-in cars and ball
 const car = (c: number) => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: c, metalness: 0.45, roughness: 0.22 }), k = new THREE.MeshStandardMaterial({ color: 0x0b0d14, roughness: 0.25, metalness: 0.2 }); const sh = new THREE.Shape(); sh.moveTo(-0.6, 0.05); sh.lineTo(-0.62, 0.2); sh.quadraticCurveTo(-0.3, 0.27, -0.15, 0.27); sh.lineTo(0.05, 0.42); sh.lineTo(0.38, 0.42); sh.lineTo(0.55, 0.28); sh.lineTo(0.6, 0.26); sh.lineTo(0.6, 0.05); const b = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.6, bevelSize: 0.06, bevelThickness: 0.08, bevelSegments: 4 }), m); b.position.set(0.3, 0.05, 0); b.rotation.y = -Math.PI / 2; g.add(b); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.14, 20), k); w.rotation.z = Math.PI / 2; w.position.set(x * 0.38, 0.15, z * 0.38); g.add(w); } g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(g); return g; };
