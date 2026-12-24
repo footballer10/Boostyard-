@@ -34,7 +34,7 @@ export const quick: ScreenFactory = (ui: UI): Screen => {
   const lvText = (l: number) => (l ? `Level ${l}: ${levelName(l)}` : 'Match my skill');
   const seatRow = (t: Team, i: number) => {
     const me = t === q.team && i === 0 && !q.watch, s = q.seats[t][i];
-    if (me) return h('div.seat.me', null, h('b', null, profile.name), h('span', null, 'You'));
+    if (me) return h('div.seat.mine', null, h('b', null, profile.name), h('span', null, 'You'));
     const b = h('button.seat', { 'data-k': `s${t}${i}`, onclick: () => void edit(t, i), 'data-help': s ? STYLE_TEXT[s.style] : 'Press Enter to add a bot here.' }, s ? [h('b', null, CAST[s.cast].name), h('span', null, STYLE_NAMES[s.style]), h('em', null, s.level ? levelName(s.level) : '')] : [h('b', null, 'Empty place'), h('span', null, 'Add a bot')]);
     onNudge(b, () => false); return b;
   };

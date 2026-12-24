@@ -57,6 +57,12 @@ let paused = false, cur: HudState | null = null;
 const ui = new UI(document.getElementById('app')!, game as unknown as GameApi);
 addEventListener('keydown', (e) => { if (end && !paused && e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); (game.onPause as unknown as (() => void) | null)?.(); } if (end && !paused && e.code === 'KeyO') end(outcome(req!)); }, true);
 Object.assign(window, { ui, game, finish: () => end?.(outcome(req!)) });
+{ // a pretend lobby with two friends
+  const { useTestLobby } = await import('../src/ui/screens/friends'); type L = import('../src/ui/lobby-api').Lobby; type M = import('../src/ui/lobby-api').LobbyMe; type S = import('../src/ui/lobby-api').LobbySettings;
+  const mk = (me: M, s: S, code: string, host: boolean): L => { const l = { onChange: null, onStart: null, onClosed: null, state: { code, link: `https://boostyard.example/#join=${code}`, settings: s, phase: 'waiting', route: 'direct', notice: '', chat: [{ from: 'Ada', team: 0, text: 'Hello!', at: 0 }, { from: 'Milo', team: 1, text: 'You are going down', at: 0 }], players: [{ ...me, id: 'a', team: 0, ready: false, host, me: true, ping: 0, here: true }, { ...me, name: 'Ada', id: 'b', team: 0, ready: true, host: !host, me: false, ping: 24, here: true }, { ...me, name: 'Milo', id: 'c', team: 1, ready: false, host: false, me: false, ping: 61, here: true }] },
+    setTeam(t) { l.state.players[0].team = t; l.onChange?.(); }, setReady(o) { l.state.players[0].ready = o; l.onChange?.(); }, say(t) { l.state.chat.push({ from: me.name, team: l.state.players[0].team, text: t, at: 0 }); l.onChange?.(); }, change(x) { Object.assign(l.state.settings, x); l.onChange?.(); }, kick(id) { l.state.players = l.state.players.filter((p) => p.id !== id); l.onChange?.(); }, start(r) { l.onStart?.(r); }, finished() {}, leave() {} } as L; return l; };
+  const nap = () => new Promise((r) => setTimeout(r, 300)); if (q.get('lobby') !== 'off') useTestLobby({ async create(me, s) { await nap(); return mk(me, s, 'K7QX', true); }, async join(c, me) { await nap(); if (c === 'NOPE') throw new Error('No lobby has that code. Check it with your friend.'); return mk(me, { mode: 'soccar', size: 2, arena: 'any', minutes: 5, twist: '', botLevel: 4, fill: true }, c, false); } });
+}
 ui.start();
 const at = q.get('at'); if (at) { ui.home(); ui.go(at, q.get('arg') ? JSON.parse(q.get('arg')!) : undefined); }
 const hud = q.get('hud');

@@ -11,7 +11,7 @@ import { Hud } from './hud';
 import { icon } from './icons';
 import { act, DIRS, focus, focusables, move } from './nav';
 import { profile } from './profile';
-import { SCREENS } from './screens/index';
+import { ready, SCREENS } from './screens/index';
 
 export interface Screen {
   el: HTMLElement;
@@ -59,7 +59,10 @@ export class UI {
     this.menus.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('button, .row, [tabindex="0"]'); if (b) this.sound(b.dataset.sound || 'select'); }, true);
     addEventListener('pagehide', () => profile.flush());
   }
-  start() { this.applyLook(); this.show(true); this.go('title'); }
+  start() {
+    this.applyLook(); this.show(true); const code = /join=([a-z0-9-]+)/i.exec(location.hash + location.search)?.[1];
+    if (code && this.has('friends')) { history.replaceState(null, '', location.pathname); this.home(); this.go('friends', { code }); } else this.go('title');
+  }
   applyLook() {
     const s = this.game.settings; this.box.style.setProperty('--hud', String(s.hud.scale)); this.box.classList.toggle('cb', s.graphics.colorblind);
     (this.hud as Hud).settings();
@@ -68,7 +71,7 @@ export class UI {
   private music(t: string | null) { if (t === this.track) return; this.track = t; try { this.game.audio.music(t); } catch { /* same */ } }
   private typing() { const a = document.activeElement; return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement; }
   private top(): HTMLElement { return this.dialogs.at(-1)?.el || this.host; }
-  has(name: string) { return !!SCREENS[name]; }
+  has(name: string) { return ready(name); }
   get current() { return this.stack.at(-1)?.name; }
   show(on: boolean) { this.open = on; this.menus.hidden = !on; this.box.classList.toggle('menu', on); this.game.keyboard.enabled = !on; if (!on) { (document.activeElement as HTMLElement | null)?.blur?.(); this.track = undefined; } }
 
