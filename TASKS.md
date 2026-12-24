@@ -24,7 +24,7 @@ All parts exist and are on main. Remaining, in order:
 4. Winners camera; three cars are above the triangle budget (see `bake.ts` HALF).
 5. Play through: cup, endless, shop purchase, saving a replay clip, settings export/import, keyboard check swaps, all 13 tutorials, all 45 drills (are they winnable, are medals fair?).
 6. Owner sets up Cloudflare Pages and a D1 database bound as `DB` (leaderboards: `functions/api/scores.ts`). Share links for replays are not built.
-7. Landing page card in footballer10.github.io once the game has an address.
+7. Landing page card is live, linking to https://boostyard.fathomgame.workers.dev. The owner wants a nicer address: when chosen, update the card. Saves are stored per address, so move early.
 
 ## Usage rule (owner, 2026-12-24)
 Never go above 80% of the session limit. Check usage regularly; pause helpers and work before that point, push, and carry on after the session limit resets.
