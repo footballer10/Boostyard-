@@ -63,6 +63,12 @@ export class UI {
   }
   start() {
     this.applyLook(); this.show(true); const code = /join=([a-z0-9-]+)/i.exec(location.hash + location.search)?.[1];
+    const clip = /[?&]clip=([a-z0-9]{8})/.exec(location.search)?.[1];
+    if (clip) {
+      // a shared replay: straight to the picture, then on to the game
+      history.replaceState(null, '', location.pathname); this.go('title');
+      void (async () => { try { const [{ loadShared }, { watch }] = await Promise.all([import('../net/clipshare'), import('./screens/replays')]); await watch(this, await loadShared(clip)); } catch { this.toast('This replay is not available any more.', { kind: 'bad' }); } })(); return;
+    }
     if (code && this.has('friends')) { history.replaceState(null, '', location.pathname); this.home(); this.go('friends', { code }); } else this.go('title');
   }
   applyLook() {

@@ -1,3 +1,4 @@
+import { shareClip } from '../../net/clipshare';
 import type { Clip } from '../../game/recorder';
 import { btn, empty } from '../controls';
 import { h, mmss, put } from '../dom';
@@ -10,7 +11,7 @@ import { arenaName, poster } from './common';
 
 // What the replay viewer inside the game offers while watchClip runs.
 export interface ViewerControl { t: number; playing: boolean; speed: number; camera: 'ball' | 'player' | 'free'; player: number; readonly length: number; readonly marks: { t: number; team: number }[]; onTick: ((t: number) => void) | null; seek(t: number): void; stop(): void }
-async function watch(ui: UI, c: Clip) {
+export async function watch(ui: UI, c: Clip) {
   const p = ui.game.watchClip(c), v = (ui.game as unknown as { clipViewer: ViewerControl | null }).clipViewer; if (!v) { await p; ui.refresh(); return; }
   ui.watching = true; ui.go('viewer', { v, c }); try { await p; } catch (e) { console.error(e); ui.toast('This clip could not be played.', { kind: 'bad' }); } finally { ui.watching = false; if (ui.current === 'viewer') ui.back(); }
 }
@@ -21,6 +22,10 @@ export const replays: ScreenFactory = (ui, a?: { clips?: Clip[]; from?: string }
     const w = h('button.rp-i', { 'data-k': saved ? `c${saved.id}` : `n${last.indexOf(c)}`, onclick: () => void watch(ui, c) }, poster(c.arena), h('span', null, h('b', null, c.name), h('small', null, `${arenaName(c.arena)}, ${mmss(clipSeconds(c))}${saved ? `, ${when(c.when)}` : ''}`)), icon('play'));
     const acts = saved ? [btn('Rename', async () => { const n = await ui.ask('Name this clip', '', c.name, 28); if (n) { await renameClip(saved, n); void draw(); } }, { icon: 'pencil' }), btn('Delete', async () => { if (await ui.confirm('Delete this clip?', c.name, 'Delete', true)) { await removeClip(saved.id); void draw(); } }, { icon: 'trash', kind: 'danger' })]
       : [kept.has(c) ? h('span.chip.good', null, icon('check'), 'Saved') : btn('Save', async () => { try { await saveClip(c); kept.add(c); ui.toast('Clip saved', { kind: 'good', sub: 'It stays in this browser.' }); void draw(); } catch { ui.toast('The browser has no room for this clip.', { kind: 'bad' }); } }, { icon: 'download' })];
+    if (clipSeconds(c) <= 40) acts.unshift(btn('Copy link', async () => {
+      ui.toast('Making a link...');
+      try { const u = await shareClip(c); try { await navigator.clipboard.writeText(u); ui.toast('Link copied', { kind: 'good', sub: 'Anyone with it can watch this replay.' }); } catch { await ui.ask('Copy this link', 'Anyone with it can watch this replay.', u, 120); } } catch { ui.toast('Could not make a link right now.', { kind: 'bad' }); }
+    }, { icon: 'link' }));
     onNudge(w, () => false); return h('div.rp-w', null, w, acts);
   };
   const draw = async () => {
