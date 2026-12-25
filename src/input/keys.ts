@@ -68,9 +68,9 @@ export class Keyboard {
   // Keys are on or off. This ramps the value over a few hundredths of a second: a tap stays small, a hold gets full lock.
   private ramp(v: number, to: number, soft: number): number {
     if (soft <= 0.001) return to;
-    const attack = 0.02 + soft * 0.2, release = 0.015 + soft * 0.07;          // seconds to full, seconds back to centre
-    // the first moment already gives a good part, so nothing feels late
-    if (to !== 0 && Math.sign(v) !== Math.sign(to)) v = to * (0.55 - soft * 0.3);
+    const attack = 0.04 + soft * 0.45, release = 0.02 + soft * 0.03;          // seconds to full, seconds back to centre
+    // starts gently and builds, so a tap is a small nudge; turning the other way never waits for the centre
+    if (to !== 0 && Math.sign(v) !== Math.sign(to)) v = to * Math.max(0.2, 1 - soft * 1.65);
     const step = to === 0 ? DT / release : DT / attack;
     return v < to ? Math.min(to, v + step) : Math.max(to, v - step);
   }
