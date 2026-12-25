@@ -69,6 +69,12 @@ export class Match {
     this.world.kickoff();
     if (cfg.freeplay) this.phase = 'play';
   }
+  // "Start again" from the pause menu: the same match from the first kickoff.
+  reset() {
+    this.score = [...(this.cfg.startScore || [0, 0])] as [number, number]; this.clock = this.cfg.minutes * 60; this.time = 0; this.overtime = false; this.goals = []; this.winner = -1; this.hold = false;
+    for (const s of this.stats) Object.assign(s, newStats()); this.airStart.fill(-1); this.touches = []; this.threat = -1; this.pending = null; this.sawFinal = false; this.resets.clear(); this.wallHit = -1e9; this.lastPadHalf = 0; this.out.length = 0;
+    this.world.events.length = 0; for (const p of this.world.pads) p.cd = 0; this.world.kickoff(); this.phase = this.cfg.freeplay ? 'play' : 'countdown'; this.phaseT = 0; this.firstTouch = false;
+  }
   car(id: number): Car | undefined { return this.world.cars.find((c) => c.id === id); }
   private idx(id: number) { return this.world.cars.findIndex((c) => c.id === id); }
   get timed() { return this.cfg.minutes > 0; }

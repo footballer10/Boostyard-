@@ -10,6 +10,9 @@ export interface Lobby {
   readonly state: LobbyState; onChange: (() => void) | null; onClosed: ((why: string) => void) | null;
   onStart: ((r: MatchRequest, net: unknown) => void) | null;    // for everyone; info.me is already set for this player
   onPromote: ((net: unknown) => void) | null;                   // this player takes over as host in the middle of a match
+  onSeat: ((slot: number, name: string) => void) | null;        // a player took over a bot's car
+  onEnded: (() => void) | null;                                 // the host stopped the match before full time
+  rejoin(): void;                                               // back into the match that is still being played
   setTeam(t: Team): void; setReady(on: boolean): void; say(text: string): void; finished(o: MatchOutcome): void; leave(): void;
   change(s: Partial<LobbySettings>): void; kick(id: string): void; start(): void;      // host only
 }

@@ -6,16 +6,16 @@ import { botSlot, CAST, shuffled } from './screens/common';
 function wrap(n: NetLobby): Lobby {
   let cast = shuffled(CAST), k = 0; n.botFor = (level, team) => botSlot(0, team, cast[k++ % cast.length], level);
   const l: Lobby = {
-    onChange: null, onStart: null, onClosed: null, onPromote: null,
+    onChange: null, onStart: null, onClosed: null, onPromote: null, onEnded: null, onSeat: null,
     get state(): LobbyState {
       const s = n.settings;
       return { code: n.code, link: n.link, settings: { mode: s.mode, size: s.size, arena: s.arena, minutes: s.minutes, botLevel: s.botLevel, fill: s.fillBots }, players: n.members.map((m) => ({ id: m.id, name: m.name, look: m.look, title: m.title, team: m.team, ready: m.ready, host: m.host, me: m.id === n.id, ping: m.ping, here: m.online })),
-        chat: n.chat.map((c) => ({ from: c.system ? '' : c.from, team: c.team, text: c.text })), phase: n.state === 'match' ? 'playing' : 'waiting', route: n.me?.via || '', notice: n.state === 'reconnecting' ? 'Connection lost. Trying to get back in...' : '', canStart: n.canStart };
+        chat: n.chat.map((c) => ({ from: c.system ? '' : c.from, team: c.team, text: c.text })), phase: n.running ? 'playing' : 'waiting', route: n.me?.via || '', notice: n.state === 'reconnecting' ? 'Connection lost. Trying to get back in...' : '', canStart: n.canStart };
     },
-    setTeam: (t) => n.setTeam(t), setReady: (on) => n.setReady(on), say: (t) => n.sendChat(t), kick: (id) => n.kick(id), leave: () => n.leave(), finished: () => n.backToLobby(), start: () => { cast = shuffled(CAST); k = 0; n.start(); },
+    setTeam: (t) => n.setTeam(t), setReady: (on) => n.setReady(on), say: (t) => n.sendChat(t), kick: (id) => n.kick(id), leave: () => n.leave(), finished: (o) => n.backToLobby(!o.finished), rejoin: () => n.rejoin(), start: () => { cast = shuffled(CAST); k = 0; n.start(); },
     change: (x) => { const { fill, ...rest } = x; n.setSettings({ ...rest, ...(fill === undefined ? {} : { fillBots: fill }) }); },
   };
-  n.onChange = n.onChat = () => l.onChange?.(); n.onStart = (r, net) => l.onStart?.(r, net); n.onClosed = (why) => l.onClosed?.(why); n.onPromote = (p) => l.onPromote?.(p); return l;
+  n.onChange = n.onChat = () => l.onChange?.(); n.onStart = (r, net) => l.onStart?.(r, net); n.onClosed = (why) => l.onClosed?.(why); n.onPromote = (p) => l.onPromote?.(p); n.onSeat = (i, name) => l.onSeat?.(i, name); n.onEnded = () => l.onEnded?.(); return l;
 }
 export const lobbyService: LobbyService = {
   create: async (me, s) => { const { fill, ...rest } = s; return wrap(await NetLobby.create(me, { ...rest, fillBots: fill })); }, join: async (code, me) => wrap(await NetLobby.join(code, me)),

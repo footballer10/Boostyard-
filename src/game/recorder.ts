@@ -17,6 +17,7 @@ export class Recorder {
     if (!this.chunks[c]) this.chunks[c] = new Float32Array(CHUNK * this.size);
     capture(w, t, this.chunks[c], k * this.size); this.count++;
   }
+  clear() { this.count = 0; this.events = []; }
   event(e: SimEvent) { this.events.push({ t: this.count / REC_HZ, e }); }
   get length() { return this.count / REC_HZ; }
   // Picture at a time in seconds since the recording began.

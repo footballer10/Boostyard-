@@ -23,6 +23,9 @@ export class Lobby {
   state: 'connecting' | 'lobby' | 'match' | 'reconnecting' | 'closed' = 'connecting';
   onChange: (() => void) | null = null; onChat: ((l: ChatLine) => void) | null = null; onStart: ((r: MatchRequest, net: NetPlay) => void) | null = null; onClosed: ((why: string) => void) | null = null;
   botFor: ((level: number, team: Team, n: number) => PlayerSlot) | null = null;     // the menus supply bot names and looks
+  onSeat: ((slot: number, name: string) => void) | null = null;      // a player took over a bot's car
+  onEnded: (() => void) | null = null;      // the host stopped the match before full time
+  running = false;                          // a match is being played, with or without me
   net: NetPlay | null = null; private t!: DualTransport; private conns = new Map<string, Conn>(); private up: Conn | null = null; private req: MatchRequest | null = null; private slotOf: Record<string, number> = {}; private timer = 0; private lost = new Map<string, number>(); private recovering = false;
   private constructor(private meInfo: Me) {}
 
@@ -57,17 +60,22 @@ export class Lobby {
         const prev = this.conns.get(id); this.conns.set(id, c); if (prev && prev !== c) { prev.onclose = null; prev.close(); }
         this.lost.delete(id); const n = [0, 0]; for (const q of this.members) n[q.team]++;
         if (old) { old.online = true; old.via = c.via === 'relay' ? 'relay' : 'direct'; } else { const q = this.member(id, m.me, n[0] <= n[1] ? 0 : 1); q.via = c.via === 'relay' ? 'relay' : 'direct'; this.members.push(q); this.say(`${q.name} joined`); }
-        if (this.state === 'match' && this.net && this.req) {
-          let slot = this.slotOf[id]; if (slot === undefined) slot = this.req.slots.findIndex((s, i) => s.info.bot && !Object.values(this.slotOf).includes(i));
-          if (slot >= 0) { this.slotOf[id] = slot; const q = this.members.find((x) => x.id === id)!; Object.assign(this.req.slots[slot].info, { name: q.name, look: q.look, bot: false }); this.net.addGuest(id, slot, this.wire(c)); if (!m.playing) c.send({ k: 'start', req: this.req, slot, late: true }); }
-        }
+        if (m.playing) this.seat(id, c, true);     // back after a lost connection. New players ask for a place themselves, once their screen is ready.
         this.changed(); return;
       }
       if (!id || this.conns.get(id) !== c) return; const q = this.members.find((x) => x.id === id); if (!q) return;
       if (m.k === 'team' && this.state === 'lobby') { q.team = m.team ? 1 : 0; this.changed(); } else if (m.k === 'ready') { q.ready = !!m.on; this.changed(); } else if (m.k === 'me') { q.look = m.me.look; q.name = text(m.me.name, 16) || q.name; this.changed(); }
+      else if (m.k === 'away') { const g = this.net?.guests.get(id); if (g) { g.wire = null; this.net!.setBot(g.slot, true); this.say(`${q.name} left the match, a bot takes over`); } }
+      else if (m.k === 'back') { if (this.state === 'match') this.seat(id, c, false); }
       else if (m.k === 'chat') this.line({ from: q.name, team: q.team, text: text(m.text, 120) }, true); else if (m.k === 'leave') this.drop(id, true); else { this.net?.fromGuest(id, m as never); if (m.k === 'pg') q.ping = m.t; }
     };
     c.onraw = (b) => { if (id) this.net?.rawFromGuest(id, b); }; c.onclose = () => { if (id && this.conns.get(id) === c) this.drop(id, false); };
+  }
+  // Puts a player into the running match: their old place, or one a bot has.
+  private seat(id: string, c: Conn, playing: boolean) {
+    if (this.state !== 'match' || !this.net || !this.req) return;
+    let slot = this.slotOf[id]; if (slot === undefined) slot = this.req.slots.findIndex((s, i) => s.info.bot && !Object.values(this.slotOf).includes(i));
+    if (slot >= 0) { this.slotOf[id] = slot; const q = this.members.find((x) => x.id === id)!; Object.assign(this.req.slots[slot].info, { name: q.name, look: q.look, bot: false }); this.net.addGuest(id, slot, this.wire(c)); if (!playing) c.send({ k: 'start', req: this.req, slot, late: true }); this.onSeat?.(slot, q.name); this.all({ k: 'seat', slot, name: q.name }, id); }
   }
   private wire(c: Conn): Wire { return { relay: c.via === 'relay', send: (o) => c.send(o), raw: (b) => c.sendRaw(b.buffer as ArrayBuffer) }; }
   private drop(id: string, left: boolean) {
@@ -93,9 +101,11 @@ export class Lobby {
     try { const c = await this.t.connectDirect('room:' + this.code, 20000); if (this.up !== old) { c.close(); return; } old.onclose = null; this.up = c; c.onmessage = old.onmessage; c.onraw = old.onraw; c.onclose = () => { if (this.up === c) void this.recover(); }; c.send({ k: 'hello', id: this.id, me: this.meInfo, playing: !!this.net }); if (this.net) this.net.hostWire = this.wire(c); setTimeout(() => old.close(), 1500); } catch { /* the relay keeps working */ }
   }
   private fromHost(m: Msg) {
-    if (m.k === 'lobby') { this.members = m.members; this.settings = m.settings; if (this.state !== 'match') this.state = 'lobby'; this.onChange?.(); }
+    if (m.k === 'lobby') { this.members = m.members; this.settings = m.settings; this.running = m.state === 'match'; if (this.state !== 'match') this.state = 'lobby'; else if (!this.running && this.net && this.net.silentFor > 4000) this.onEnded?.(); this.onChange?.(); }
+    else if (m.k === 'seat') { if (this.state === 'match') this.onSeat?.(m.slot, text(m.name, 16)); }
+    else if (m.k === 'end') { this.running = false; if (this.state === 'match') this.onEnded?.(); }
     else if (m.k === 'chat') this.line(m.l, false); else if (m.k === 'no') this.end(m.why); else if (m.k === 'bye') { this.saidBye = true; void this.recover(); }
-    else if (m.k === 'start') { const r = m.req as MatchRequest; r.slots.forEach((s, i) => (s.info.me = i === m.slot)); this.req = r; this.net = new NetPlay(false, m.slot, r.slots.map((s) => s.info)); this.net.hostWire = this.wire(this.up!); this.state = 'match'; this.onStart?.(r, this.net); this.onChange?.(); }
+    else if (m.k === 'start') { const r = m.req as MatchRequest; r.slots.forEach((s, i) => (s.info.me = i === m.slot)); this.req = r; this.net = new NetPlay(false, m.slot, r.slots.map((s) => s.info)); this.net.hostWire = this.wire(this.up!); this.state = 'match'; this.running = true; this.onStart?.(r, this.net); this.onChange?.(); }
     else this.net?.fromHost(m as never);
   }
   private watch() {
@@ -143,9 +153,13 @@ export class Lobby {
     this.slotOf = {}; slots.forEach((q, i) => { if (q.remote) this.slotOf[q.remote] = i; });
     const req: MatchRequest = { kind: 'online', arena: s.arena === 'any' ? ARENAS[Math.floor(Math.random() * 5)] : s.arena, mode: s.mode, minutes: s.minutes, slots };
     this.net = new NetPlay(true, this.slotOf[this.id], slots.map((q) => q.info)); for (const [id, c] of this.conns) { const i = this.slotOf[id]; if (i === undefined) continue; this.net.addGuest(id, i, this.wire(c)); c.send({ k: 'start', req, slot: i }); }
-    const mine = structuredClone(req); mine.slots.forEach((q, i) => (q.info.me = i === this.slotOf[this.id])); this.req = req; this.state = 'match'; this.changed(); this.onStart?.(mine, this.net);
+    const mine = structuredClone(req); mine.slots.forEach((q, i) => (q.info.me = i === this.slotOf[this.id])); this.req = req; this.state = 'match'; this.running = true; this.changed(); this.onStart?.(mine, this.net);
   }
   // Call when the results screen closes. Everyone goes back to the lobby together.
-  backToLobby() { this.net = null; this.req = null; this.state = 'lobby'; for (const m of this.members) m.ready = m.host; if (this.isHost) { this.members = this.members.filter((m) => m.online); } this.changed(); }
+  backToLobby(early = false) {
+    if (early && this.state === 'match') { if (this.isHost) this.all({ k: 'end' }); else if (this.running) this.up?.send({ k: 'away' }); }
+    if (this.isHost) this.running = false; this.net = null; this.req = null; this.state = 'lobby'; for (const m of this.members) m.ready = m.host; if (this.isHost) { this.members = this.members.filter((m) => m.online); } this.changed(); }
+  // Back into a match that is still being played.
+  rejoin() { if (this.running && this.state === 'lobby') this.up?.send({ k: 'back' }); }
   leave() { this.bye(); this.state = 'closed'; if (this.isHost) this.t.release('room:' + this.code); this.shut(); }
 }

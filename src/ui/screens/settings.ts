@@ -33,9 +33,10 @@ export const settings: ScreenFactory = (ui, arg?: { tab?: string }): Screen => {
         if (BAD_KEYS.has(c)) { ui.sound('error'); put(el, h('kbd', null, keyName(c)), h('p', null, `${keyName(c)} is not a safe key.`), h('p.note', null, c.startsWith('Shift') ? 'Tapping or holding Shift opens a Windows pop-up in the middle of a match. Press another key.' : 'The computer or browser uses it for its own shortcuts. Press another key.')); return; }
         const other = ACTIONS.find((x) => k[x].includes(c) && x !== a);
         if (other) {
-          done(); void ui.dialog({ title: `${keyName(c)} is already used`, text: `It does "${ACTION_NAMES[other]}". You can swap the two, or pick another key.`, buttons: [{ id: 'swap', label: 'Swap them', kind: 'primary' }, { id: 'pick', label: 'Pick another key' }, { id: 'no', label: 'Cancel' }] }).then((r) => {
+          const only = !k[a][slot] && k[other].length === 1;      // nothing to give back, so the other action would lose its last key
+          done(); void ui.dialog({ title: `${keyName(c)} is already used`, text: only ? `It is the only key for "${ACTION_NAMES[other]}". Pick another key.` : `It does "${ACTION_NAMES[other]}". You can swap the two, or pick another key.`, buttons: [...(only ? [] : [{ id: 'swap', label: 'Swap them', kind: 'primary' as const }]), { id: 'pick', label: 'Pick another key' }, { id: 'no', label: 'Cancel' }] }).then((r) => {
             if (r === 'pick') return rebind(a, slot); if (r !== 'swap') return;
-            const old = k[a][slot]; k[other] = k[other].flatMap((x) => (x === c ? (old && !k[other].includes(old) ? [old] : []) : [x])); if (!k[other].length) k[other] = [old || k[a][0]].filter(Boolean); l[Math.min(slot, l.length)] = c; k[a] = [...new Set(l)];
+            const old = k[a][slot]; k[other] = k[other].flatMap((x) => (x === c ? (old && !k[other].includes(old) ? [old] : []) : [x])); if (!k[other].length && old) k[other] = [old]; l[Math.min(slot, l.length)] = c; k[a] = [...new Set(l)];
             for (const x of ACTIONS) if (!k[x].length) ui.toast(`"${ACTION_NAMES[x]}" has no key now.`, { kind: 'bad' }); apply(); draw('keys', `[data-k="${a}${slot}"]`);
           }); return;
         }

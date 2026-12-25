@@ -24,7 +24,7 @@ export const garage: ScreenFactory = (ui, a?: { tab?: ItemKind }): Screen => {
   };
   const use = (it: Item) => {
     if (!profile.owns(it.key)) { ui.toast(`${it.name} is locked`, { kind: 'bad', icon: 'lock', sub: howToGet(it.key) }); return; }
-    if (profile.look[it.kind] !== it.id) { profile.look = { ...profile.look, [it.kind]: it.id }; ui.sound('unlock'); } for (const b of list.querySelectorAll<HTMLElement>('.it')) { const on = b.dataset.k === it.key; b.setAttribute('aria-pressed', String(on)); } view(it);
+    if (profile.look[it.kind] !== it.id) { profile.look = { ...profile.look, [it.kind]: it.id }; ui.sound('unlock'); } draw(); ui.keepFocus(`[data-k="${it.key}"]`); view(it);
   };
   const titles = () => {
     seen = null; look(null); const cur = profile.save.title;

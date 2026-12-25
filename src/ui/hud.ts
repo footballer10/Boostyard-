@@ -193,7 +193,7 @@ export class Hud implements HudApi {
     else this.banner(winner === my ? 'You win!' : 'You lose', `${names[0]} ${score[0]} - ${score[1]} ${names[1]}`, winner === my ? 'epic' : 'bad', 6000);
   }
   private intro(r: MatchRequest) {
-    if (r.kind === 'free' || r.kind === 'drill' || r.kind === 'tutorial') return;
+    if (r.kind === 'free' || r.kind === 'drill' || r.kind === 'tutorial' || r.kind === 'online') return;
     const card = (s: PlayerSlot, i: number) => {
       const g = s.taunts?.greeting, p = s.profile, line = s.info.me ? 'You' : p ? `${LEVEL_NAMES[Math.max(0, Math.min(9, Math.round(p.level) - 1))]} ${STYLE_NAMES[p.style].toLowerCase()}` : 'Friend';
       return h(`div.ic.t${s.info.team}`, { style: { animationDelay: `${i * 0.09 + 0.15}s` } }, h('b', null, s.info.name), h('small', null, s.info.title && !p ? s.info.title : line), g?.length ? h('q', null, g[Math.floor(Math.random() * g.length)]) : null);

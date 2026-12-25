@@ -8,7 +8,7 @@ import type { Screen, ScreenFactory } from '../ui';
 export const pause: ScreenFactory = (ui, r: MatchRequest | null): Screen => {
   const g = ui.game, resume = () => { ui.closePause(); g.pause(false); }, kind = r?.kind || 'quick', online = kind === 'online', practice = ['free', 'drill', 'tutorial', 'watch'].includes(kind);
   const quit = async () => {
-    const text = kind === 'career' || kind === 'cup' || kind === 'endless' || kind === 'daily' ? 'Leaving now counts as a loss.' : online ? 'A bot takes your place. You can join again with the same code.' : 'This match will not be finished.';
+    const text = kind === 'career' || kind === 'cup' || kind === 'endless' || kind === 'daily' ? 'Leaving now counts as a loss.' : online ? (ui.game as unknown as { session?: { net?: { host: boolean } | null } | null }).session?.net?.host ? 'You are the host, so this ends the match for everyone. The lobby stays open.' : 'A bot takes your place. You can join again from the lobby.' : 'This match will not be finished.';
     if (practice || (await ui.confirm('Leave the match?', text, 'Leave', true))) { ui.closePause(); g.leave(); }
   };
   const again = async () => { if (practice || (await ui.confirm('Start again?', 'The score goes back to the start.', 'Start again'))) { ui.closePause(); g.pause(false); g.restart(); } };

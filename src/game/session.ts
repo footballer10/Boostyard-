@@ -72,7 +72,7 @@ export class Session {
     if (!this.alive) return;
     audio.startMatch(req.slots.map((s) => s.info), req.arena); audio.music(req.kind === 'free' ? null : 'match', 1);
     this.script?.start(this.match); this.snap(); this.snap();
-    if (this.match.cfg.freeplay || this.net) this.mode = 'live'; else { this.mode = 'intro'; hud.event({ type: 'intro', request: req }); }
+    this.mode = this.match.cfg.freeplay || this.net ? 'live' : 'intro'; hud.event({ type: 'intro', request: req });
     this.d.keys.enabled = true; this.d.keys.clear(); this.d.keys.onPress = (a) => this.press(a);
     hud.show(true); this.last = performance.now();
     const loop = (t: number) => { if (!this.alive) return; this.raf = requestAnimationFrame(loop); const cap = this.d.settings.graphics.maxFps; if (cap && t - this.slowDraw < 1000 / cap - 2) return; this.slowDraw = t; this.step(t); };
@@ -86,7 +86,13 @@ export class Session {
   stop() { this.clock?.terminate(); this.alive = false; cancelAnimationFrame(this.raf); this.d.keys.onPress = null; this.d.audio.stopMatch(); this.d.hud.show(false); }
   leave() { if (!this.outcome) { this.outcome = this.makeOutcome(false); } const o = this.outcome; this.stop(); this.resolve(o); }
   setPaused(p: boolean) { if (this.net) p = false; this.paused = p; this.d.audio.setPaused(p); this.d.keys.clear(); this.last = performance.now(); this.acc = 0; }
-  restart() { this.match.world.kickoff(); this.script?.reset(this.match); this.cam.cut(); this.snap(); this.snap(); }
+  restart() {
+    if (this.match.cfg.freeplay) this.match.world.kickoff(); else {
+      this.match.reset(); if (this.mode === 'replay') { this.d.hud.event({ type: 'replay', on: false }); this.d.audio.music('match', 0.6); } this.mode = 'live'; this.replay = null; this.pendingGoal = null; this.replayAt = -1; this.slowT = 0; this.worst = 0; this.overT = -1; this.outcome = null; this.objectivesDone.fill(false);
+      this.rec.clear(); this.d.view.fx.clear();
+    }
+    this.script?.reset(this.match); this.cam.cut(); this.snap(); this.snap();
+  }
 
   private snap() { const t = this.A; this.A = this.B; this.B = t; capture(this.match.world, this.match.time, this.B); }
   private press(a: string) {
@@ -105,6 +111,8 @@ export class Session {
     if (i < 0 || i > 3 || this.me < 0 || this.callCd > 0) return; this.callCd = 0.8;
     this.net?.call(i); this.gotCall(this.me, i);
   }
+  // Online: a player who joined late drives this car now.
+  rename(i: number, name: string) { const s = this.req.slots[i], h = this.hud.cars[i]; if (s) { s.info.name = h.name = name; s.info.bot = h.bot = false; } }
   gotCall(from: number, i: number) {
     const s = this.req.slots[from]; if (!s) return;
     this.d.hud.event({ type: 'call', from: s.info.name, team: s.info.team, text: CALL_TEXT[i] }); this.d.audio.ui('chat');
