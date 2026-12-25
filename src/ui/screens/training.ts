@@ -59,7 +59,17 @@ export const training: ScreenFactory = (ui, a?: { tab?: string; at?: string }): 
   draw(); return { el: ui.frame('Training', body, { tabs: T, right: h('div.tr-c', null, h('span', null, icon('medal'), `${medalCount()} of ${DRILLS.length} drills`)) }), tabs: T };
 };
 interface Done { kind: 'drill' | 'lesson'; id: string; medal?: number; score?: number; fresh?: boolean; back?: boolean }
+// After the very first goal there is one obvious thing to do next.
+function firstGoal(ui: UI): Screen {
+  const played = profile.save.stats.all.matches > 0;
+  const el = h('div.page.dd', null, h('div'), h('div.main', null, h('div.dd-m.m3', null, icon('ball')), h('div', null, h('span.kick', null, 'Drive, boost, score'), h('h1', null, 'What a goal!'),
+    h('p', null, `That is the whole game, ${profile.name}: drive, boost, score. The rest is style.`),
+    h('div.btns', { 'data-group': '' }, btn(played ? 'To the career' : 'Play your first match', () => { ui.home(); ui.go('career'); }, { kind: 'primary', icon: 'play', first: true })),
+    h('div.btns', { 'data-group': '', style: { marginTop: '14px' } }, btn('Learn more first', () => void startLesson(ui, 'driving'), { icon: 'info' }), btn('Check my keyboard', () => ui.go('keycheck'), { icon: 'gear' }), btn('Again', () => void startLesson(ui, 'first'), { icon: 'refresh' })))), ui.foot());
+  return { el, shown: () => ui.sound('medal') };
+}
 export const drilldone: ScreenFactory = (ui, a: Done): Screen => {
+  if (a.kind === 'lesson' && a.id === 'first' && !a.back) return firstGoal(ui);
   const drill = a.kind === 'drill', list = drill ? DRILLS : TUTORIALS, i = list.findIndex((x) => x.id === a.id), e = list[i], n = list[i + 1], go = (id: string) => void (drill ? startDrill(ui, id, a.back) : startLesson(ui, id, a.back)), m = a.medal || 0, next = a.back || (drill && !m) ? null : n, want = e?.medals?.[m];
   const el = h('div.page.dd', null, h('div'), h('div.main', null, drill ? h('div.dd-m', { class: `m${m}` }, icon('medal')) : h('div.dd-m.ok', null, icon('check')), h('div', null, h('span.kick', null, e?.name), h('h1', null, drill ? (m ? `${MEDAL[m]} medal` : 'Not this time') : 'Lesson finished'),
     h('p', null, drill ? `${a.score} out of ${e?.attempts || 10}. ${m < 3 && want ? `You need ${want} for ${MEDAL[m + 1].toLowerCase()}.` : 'Nothing left to prove here.'}` : a.back ? 'Now try it in your next match.' : n ? `Next up: ${n.name}. ${n.blurb}` : 'That was the last lesson. Time for a real match.'),

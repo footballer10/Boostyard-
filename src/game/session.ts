@@ -22,6 +22,7 @@ export interface Script {          // drills and tutorials plug in here
   start(m: Match): void; tick(m: Match): void; event(e: SimEvent, m: Match): void; reset(m: Match): void;
   hint: string; hud?: HudState['drill']; done: boolean; result?: MatchOutcome['drill'];
   markers?: { x: number; y: number; z: number; r: number; on: boolean }[];     // rings to drive or fly through
+  bigGoals?: boolean; replayFrom?: number; goal?(g: Goal): void; afterReplay?(): void;     // goals get the full stadium and a replay, which never starts before replayFrom
 }
 export interface NetLink {         // online play plugs in here
   host: boolean; ping: number;
@@ -188,7 +189,7 @@ export class Session {
     else if (e.type === 'kickoff') { hud.event({ type: 'count', n: 0 }); }
     else if (e.type === 'goalScored') {
       const g = e.goal, mine = g.team === this.myTeam();
-      if (m.cfg.freeplay) return;
+      if (m.cfg.freeplay) { if (this.script?.bigGoals) this.bigGoal(g); return; }
       hud.event({ type: 'goal', goal: g, scorer: g.scorer >= 0 ? this.name(g.scorer) : '', assist: g.assist >= 0 ? this.name(g.assist) : '', mine });
       const my = this.myTeam(); this.worst = Math.max(this.worst, m.score[1 - my] - m.score[my]);
       this.taunt(g); if (!this.net) this.slowT = 0.45;
@@ -211,6 +212,12 @@ export class Session {
       const won = e.winner === -1 ? null : e.winner === this.myTeam(); audio.whistle(); audio.matchEnd(won); if (e.winner !== -1) view.fx.confetti(e.winner);
       hud.event({ type: 'over', outcome: this.outcome });
     }
+  }
+  // A goal in a lesson that deserves the whole show: slow motion, confetti, cheers and the replay.
+  private bigGoal(g: Goal) {
+    const { hud, audio, view } = this.d; this.script!.goal?.(g); if (g.team !== this.myTeam()) return;
+    hud.event({ type: 'goal', goal: g, scorer: this.name(this.req.slots[this.me].info.id), assist: '', mine: true }); hud.event({ type: 'banner', text: 'Your first goal!', sub: 'The whole stadium saw that', tone: 'epic' });
+    view.fx.confetti(g.team); audio.crowd('cheer'); audio.ui('medal'); this.slowT = 0.45; this.pendingGoal = g; this.replayAt = 1.6; this.match.score[0] = 1; view.stage.setScore(1, 0, '');
   }
   // The winners line up in the centre circle, best player in front. After a draw everyone does.
   private podiumOn = false; private hopT = 0.6;
@@ -250,7 +257,7 @@ export class Session {
 
   private beginReplay() {
     const g = this.pendingGoal; this.replayAt = -1; if (!g || this.rec.length < 2) { this.match.hold = false; return; }
-    this.mode = 'replay'; this.modeT = 0; const from = Math.max(0, g.recTime - 2.4);
+    this.mode = 'replay'; this.modeT = 0; const from = Math.max(0, g.recTime - 2.4, this.script?.replayFrom || 0);
     let ev = 0; while (ev < this.rec.events.length && this.rec.events[ev].t < from) ev++;
     this.replay = { goal: g, t: from, from, to: g.recTime + 0.65, ev, skip: 0, armed: false };
     this.d.view.fx.clear(); this.cam.cut(); this.d.audio.music('replay', 0.4); this.cine.x = 1e9;
@@ -270,7 +277,7 @@ export class Session {
     this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real, 'replay', Math.min(1, r.skip));
     if (r.t >= r.to || r.skip >= 1) {
       this.mode = 'live'; this.modeT = 0; this.replay = null; this.net?.endReplay(); this.match.hold = false; this.match.phaseT = 99; this.acc = 0; this.last = performance.now(); k.clear();
-      this.d.view.fx.clear(); this.cam.cut(); this.cam.ballCam = this.d.settings.camera.ballCam; this.d.audio.music('match', 0.6); this.d.hud.event({ type: 'replay', on: false });
+      this.d.view.fx.clear(); this.cam.cut(); this.cam.ballCam = this.d.settings.camera.ballCam; this.d.audio.music('match', 0.6); this.d.hud.event({ type: 'replay', on: false }); this.script?.afterReplay?.();
     }
   }
   // Beside the goal, turning with the ball.
@@ -315,7 +322,7 @@ export class Session {
       if (this.req.objectives && this.me >= 0) { const L = this.live(); this.req.objectives.forEach((o, k) => { const r = o.check?.(L); if (!r) return; const q = h.objectives[k]; if (r.done && !this.objectivesDone[k]) this.d.audio.ui('medal'); q.done = this.objectivesDone[k] = r.done; q.failed = !!r.failed; q.progress = r.progress || ''; }); }
     }
     this.d.hud.update(h);
-    if (this.script?.done && this.overT < 0) { this.outcome = this.makeOutcome(true); this.finish(); }
+    if (this.script?.done && this.overT < 0 && this.mode === 'live') { this.outcome = this.makeOutcome(true); this.finish(); }
   }
 
   makeOutcome(finished: boolean): MatchOutcome {

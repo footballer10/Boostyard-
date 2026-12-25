@@ -71,6 +71,7 @@ export interface Step { text: string; setup?: Setup; check: 'speed' | 'supersoni
 export interface Tutorial { id: string; name: string; group: string; blurb: string; level: 1 | 2 | 3 | 4 | 5; steps: Step[] }
 const far: Setup['ball'] = [3200, 4200, 93];
 export const TUTORIALS: Tutorial[] = [
+  { id: 'first', name: 'Drive, boost, score', group: 'Basics', level: 1, blurb: 'Your first goal, in under a minute.', steps: [] },     // played by first.ts
   { id: 'driving', name: 'Driving', group: 'Basics', level: 1, blurb: 'Steer, boost and use the ball camera.', steps: [
     { text: 'Hold {throttle} to drive.', setup: { car: [0, -4000, N], ball: [0, 0, 93], boost: 100 }, check: 'speed', value: 1000 }, { text: 'Steer with {left} and {right}. Tap for small turns, hold for big ones.', check: 'turn', value: 200 },
     { text: 'Hold {boost} for a rocket push.', check: 'boostUsed', value: 30 }, { text: 'Keep boosting until you go supersonic.', setup: { car: [0, -4600, N], ball: far, boost: 100 }, check: 'supersonic' },
