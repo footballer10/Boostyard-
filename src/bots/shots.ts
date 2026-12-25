@@ -24,7 +24,7 @@ export class Shot {
   cx = 0; cy = 0; h = 0;                  // car on the flat map at the touch, and its heading
   tx = 0; ty = 0; tz = 0;                 // car position for aerials
   l = 0; speed = 0; eta = 0;              // ball right of the car's middle, speed there, seconds needed
-  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1; soft = false;       // soft: a gentle touch to keep the ball
+  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1; soft = false; scoop = false;       // soft: a gentle touch to keep the ball
   copy(o: Shot) { Object.assign(this, o); return this; }
 }
 
@@ -117,9 +117,11 @@ export class Planner {
     const J = I.judge, aims = n < 5 ? 1 : 2, by = w.ball.py * J.f;
     for (let a = 0; a < aims; a++) this.aim(a, first, end, n);
     if (by < -800) this.aim(2, first, end, n);
+    // caught past the ball near the own goal: across the pitch is quicker than all the way round
+    if (K.across && n >= 4 && by < -1500 && P.y * J.f > by - 300 && !P.side) { this.aim(7, first, end, n); this.aim(8, first, end, n); }
     if (n >= 5 && by > 1200) this.aim(3, first, end, n);
     for (let a = 0; a < J.nm && a < 2 && J.passing > 0.1; a++) if (J.mates[a].y * J.f > by - 1200) this.aim(4 + a, first, end, n);
-    if (I.last && I.last.kind !== 'catch') this.aim(9, first, end, n);
+    if (I.last && (I.last.kind !== 'catch' || I.last.scoop)) this.aim(9, first, end, n);
     if (I.catchLove >= 0) this.catches(first, end);
     return this.found;
   }
@@ -131,6 +133,7 @@ export class Planner {
     if (this.side) { gx = this.side < 3 ? qx * 0.7 : (a ? 900 : -900); gy = this.side < 3 ? G.y : qy * 0.7; }
     else if (a < 2) { gx = this.I.skill.level < 5 ? G.x : G.x + (a ? 0.6 : -0.6) * G.w; gy = G.y; }
     else if (a === 2) { gx = clamp(this.bx * 2.2 + (this.bx >= 0 ? 600 : -600), -s.hx, s.hx); gy = this.by + f * 2600; }
+    else if (a > 6) { gx = a === 7 ? s.hx : -s.hx; gy = this.by + f * 500; }
     else if (a === 3) { gx = G.x + clamp(-this.bx, -500, 500); gy = G.y - f * 900; }
     else { const m = J.mates[a - 4]; gx = m.x + m.vx * 1.1; gy = m.y + m.vy * 1.1 + f * 500; }
     let dx = gx - qx, dy = gy - qy; const D = Math.hypot(dx, dy) || 1; dx /= D; dy /= D;
@@ -183,6 +186,7 @@ export class Planner {
     const ch = Math.cos(h), shh = Math.sin(h), flip = !skill.dodge || kind === 'wall' ? 0 : kind === 'ground' ? 250 : 380;
     const speed = clamp(Math.max(len / tg, Math.min(vEnd, (len / tg) * 1.25)), 300, CAR_MAX_SPEED);
     const vz = kind === 'jump' || kind === 'double' ? 120 : 0, vv = Math.min(CAR_MAX_SPEED, speed + flip), lim = s.hx - 90, limY = s.hy - 90;
+    if (this.I.catchLove >= 0 && kind === 'ground' && !side && bz < R + 14 && !w.rules.puck && R < 125) this.scoop(h, eta, clamp(len / tg, 0, vEnd), s1, s2);
     const nl = skill.level < 3 ? 1 : 5;
     for (let j = 0; j < nl; j++) {
       const l = nl === 1 ? 0 : (j - 2) * 36;
@@ -196,25 +200,34 @@ export class Planner {
       if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
       const r = J.rate(bx, by, bz, vx, vy, vzz) + (kind === 'double' ? this.I.airLove * 0.7 : 0);
       const S = this.offer(r, this.time, eta + this.wait, this.T, h);
-      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = tg - eta; S.aim = s2 ? this.aiming : -1; S.soft = false; }
+      if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = tg - eta; S.aim = s2 ? this.aiming : -1; S.soft = S.scoop = false; }
     }
+  }
+
+  // A ball that rolls slowly or towards us: drive straight through it a good deal faster and it hops onto the roof.
+  private scoop(h: number, eta: number, speed: number, s1: number, s2: number) {
+    const I = this.I, ch = Math.cos(h), sh = Math.sin(h), along = this.fvx * ch + this.fvy * sh, across = Math.abs(-this.fvx * sh + this.fvy * ch), rel = speed - along;
+    if (along > K.scoopFast || along < -1100 || across > K.scoopAcross || rel < 520 || rel > 1150 || speed < 250 || speed > 1450 || I.foeT < this.time + K.scoopRoom - I.catchLove * 0.7) return;
+    const home = Math.cos(h - Math.atan2(I.judge.goal.y - this.by, I.judge.goal.x - this.bx)); if (home < -0.2) return;
+    const S = this.offer(K.scoop + I.catchLove + home * 0.15 + (I.last && I.last.scoop ? 0.3 : 0), Math.min(this.time, I.foeT + 0.1), eta + this.wait, this.T, h);
+    if (S) { S.kind = 'catch'; S.scoop = true; S.side = 0; S.bx = this.bx; S.by = this.by; S.bz = this.bz; S.cx = this.bx - ch * 158; S.cy = this.by - sh * 158; S.h = h; S.l = 0; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = this.tg - eta; S.aim = s2 ? this.aiming : -1; S.pGoal = 0; S.soft = false; }
   }
 
   // Moments when a bouncing ball drops to roof height and nobody else is near: get under it at its own speed.
   private catches(first: number, end: number) {
     const { path, w, judge: J } = this.I, R = w.rules.ballRadius, top = 57 + R;
     if (w.rules.puck || w.rules.ballRadius > 125) return;
-    let n = 0;
+    let n = 0, keep = 0;
     for (let i = first; i < end && n < 3; i++) {
       const z = path.pz[i], vz = path.vz[i]; if (vz > -60 || z < top + 5 || z > top + 5 - vz * 0.05) continue;
       const vx = path.vx[i], vy = path.vy[i], v = Math.hypot(vx, vy), t = (path.timeOf(i) - w.tick) / 120;
-            if (v > (this.I.catchLove > 0 ? 1650 : 1350) || vz < -900 || this.I.foeT < t + 0.3 - this.I.catchLove * 0.7 || !this.look(i)) continue;
+            if (v > (this.I.catchLove > 0 ? 1650 : 1350) || vz < -900 || this.I.foeT < (keep = !!this.I.last && this.I.last.kind === 'catch' && !this.I.last.scoop && Math.abs(this.I.last.tick - path.timeOf(i)) <= 8 ? 1 : 0, keep ? 0 : 1) * ( t + 0.3 - this.I.catchLove * 0.7) || !this.look(i)) continue;
       n++;
       const h = v > 220 ? Math.atan2(vy, vx) : Math.atan2(J.goal.y - this.by, J.goal.x - this.bx), ch = Math.cos(h), sh = Math.sin(h);
       this.qx = this.bx + ch * 150; this.qy = this.by + sh * 150; this.extra = 0;
-      const eta = this.lined(h);  if (eta + 0.03 > this.tg || this.tg > eta + 1.6) continue;
+      const eta = this.lined(h);  if (eta + (keep ? -0.12 : 0.03) > this.tg || this.tg > eta + 1.6) continue;
       const S = this.offer(0.62 + this.I.catchLove + (this.I.last && this.I.last.kind === 'catch' ? 0.3 + Math.max(0, this.I.catchLove) * 0.4 : 0), Math.min(this.time, this.I.foeT + 0.1), eta + this.wait, this.T, h);
-      if (S) { S.kind = 'catch'; S.side = 0; S.bx = this.bx; S.by = this.by; S.bz = this.bz; S.cx = this.bx - ch * 8; S.cy = this.by - sh * 8; S.h = h; S.l = 0; S.speed = v; S.s1 = this.s1; S.s2 = this.s2; S.v1 = this.v1; S.v2 = Math.max(this.v2, 900); S.slack = this.tg - eta; S.aim = 8; S.pGoal = 0; }
+      if (S) { S.kind = 'catch'; S.scoop = false; S.side = 0; S.bx = this.bx; S.by = this.by; S.bz = this.bz; S.cx = this.bx - ch * 8; S.cy = this.by - sh * 8; S.h = h; S.l = 0; S.speed = v; S.s1 = this.s1; S.s2 = this.s2; S.v1 = this.v1; S.v2 = Math.max(this.v2, 900); S.slack = this.tg - eta; S.aim = 8; S.pGoal = 0; }
     }
   }
 
@@ -251,7 +264,7 @@ export class Planner {
     const r = J.rate(bx, by, bz, hit.vx, hit.vy, hit.vz) - 0.03 - F.boost * 0.0012 + this.I.airLove;
     if (t < this.soonest) this.soonest = t;
     const S = this.offer(r, t, t * 0.95, path.timeOf(i), h);
-    if (S) { S.kind = 'aerial'; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y; }
+    if (S) { S.kind = 'aerial'; S.scoop = false; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y; }
     return true;
   }
 

@@ -25,7 +25,7 @@ const at = (l: number, pts: [number, number][]) => {
   return pts[pts.length - 1][1];
 };
 // Level on the box against how good it really is: spaced so that every level beats the one below about three times in four.
-const REAL: [number, number][] = [[1, 1], [2, 2.1], [3, 2.8], [4, 3.1], [5, 4.2], [6, 5.2], [7, 6.15], [8, 7.45], [9, 8.8], [10, 10]];
+const REAL: [number, number][] = [[1, 1], [2, 2.1], [3, 2.8], [4, 3.02], [5, 4.7], [6, 5.5], [7, 6.3], [8, 7.3], [9, 9], [10, 10]];
 export function skillFor(p: BotProfile): Skill {
   const l = at(clamp(p.level, 1, 10), REAL);
   const s: Skill = {
@@ -47,7 +47,7 @@ export function skillFor(p: BotProfile): Skill {
   };
   if (p.style === 'aerial') { if (l >= 3.9) s.aerial = s.double = true; if (l >= 5.8) s.fastAerial = true; }
   if (p.style === 'dribbler' && l >= 4) s.dribble = true;
-  if (p.style === 'passer') s.pass = Math.max(s.pass, l >= 3.1 ? K.passLove : 0.3);
+  if (p.style === 'passer') s.pass = Math.max(s.pass, l >= 3 ? K.passLove : 0.3);
   if (p.weakness === 'weakAerial') { s.aerial = s.fastAerial = false; }
   return s;
 }

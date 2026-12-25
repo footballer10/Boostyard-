@@ -12,15 +12,18 @@ export const T = {
   wrong: 1, deepWrong: 0,             // extra cost of losing the ball while on the wrong side of it
   spare: 0.9,                         // seconds in hand over the opponents at which boost is saved
   padSmall: 0.5, padLow: 0.5,         // small pads while shadowing; extra interest when nearly empty
+  across: 1, match: 1, threat: 1, padTurn: 0.5, saveAt: 1,
   backPost: 1,
   padAway: 1.2,                       // big pads while the ball is in the other half and nobody is on it, seconds
   wrongSide: 0.6,                     // patience when caught on the wrong side near the own goal
   airLove: 0.6, airTop: 0.4,           // liking for the air: aerial specialists, and the very best
-  passLove: 1.5, unselfish: 0.55,        // passers
+  passLove: 1.5, unselfish: 0.55, passMore: 0.8, layOff: 0.8,        // passers
   lift: 2,                          // dribblers: worth of a ball popped up to carry
   keepLove: 0.15, catchLove: 1.1, softGoal: 0.15,
+  scoop: 0.8, scoopRoom: 0.4, scoopFast: 450, scoopAcross: 330,         // lifting a rolling ball onto the roof: worth, and seconds needed before an opponent arrives
+  owns: 0.5,
   viaPad: 0, viaMin: 0.8,             // pads on the way to a shot
   kv: 700, ka: 0.1, kf: 0.14, kaim: 70, kaim9: 82,    // kickoff of the very best: speed at the fast flip, its angle, seconds left at the last flip; how far off centre (dead centre flies straight in)
-  catchTop: 0,                        // the very best like carrying the ball too
+  catchTop: 0.4,                        // the very best like carrying the ball too
   huntRest: 60, huntT: 3,             // demolishers: ticks between hunts, seconds to the prey
 };

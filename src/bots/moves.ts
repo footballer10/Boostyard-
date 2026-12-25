@@ -21,11 +21,18 @@ export function recover(c: Car, w: World, out: Controls, lookX = 0, lookY = 0, u
 
 // A plain jump, to get in the way of a high ball.
 export class Hop implements Move {
-  name = 'block'; private n = 0;
-  constructor(private hold: number) {}
+  name = 'block'; private n = 0; private kick = -1; private dir = 0;
+  constructor(private hold: number, private dodge = false) {}
   step(c: Car, w: World, out: Controls) {
-    const n = this.n++; if (n > 40) recover(c, w, out); else { clear(out); out.throttle = 1; }
-    out.jump = n < this.hold; return n > 5 && (c.onGround || n > 200);
+    const n = this.n++, b = w.ball;
+    if (this.kick >= 0) { clear(out); const k = n - this.kick; if (k < 3) { out.jump = true; out.pitch = -Math.cos(this.dir); out.yaw = Math.sin(this.dir); } else if (k > 70) recover(c, w, out); return k > 8 && (c.onGround || k > 200); }
+    if (n > 40) recover(c, w, out); else { clear(out); out.throttle = 1; }
+    out.jump = n < this.hold;
+    if (this.dodge && n > this.hold + 1 && n < 110) {               // reach for it with a flip when it is about to pass
+      const T = 0.1, dx = b.px + (b.vx - c.vx) * T - c.px, dy = b.py + (b.vy - c.vy) * T - c.py, dz = b.pz + (b.vz - c.vz) * T - c.pz, d = Math.hypot(dx, dy);
+      if (d < 330 && d > 60 && Math.abs(dz) < 150) { this.kick = n; this.dir = Math.atan2(dy, dx) - Math.atan2(c.fy, c.fx); out.jump = true; out.pitch = -Math.cos(this.dir); out.yaw = Math.sin(this.dir); }
+    }
+    return n > 5 && (c.onGround || n > 200);
   }
 }
 
