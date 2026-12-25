@@ -10,7 +10,7 @@ import { sharedFor, driveTime, landPose } from './shared';
 import type { Shared } from './shared';
 import { AerialRun, JumpRun, Planner, Shot, approach, driveShot } from './shots';
 import { Judge } from './value';
-import { Flip, HalfFlip, SpeedFlip, recover } from './moves';
+import { Flip, HalfFlip, Hop, SpeedFlip, recover } from './moves';
 import type { Move } from './moves';
 import { Route, poseOf, speedTo, steerAngle, turnRadius } from './drive';
 import type { Pose } from './drive';
@@ -424,12 +424,13 @@ export class Bot {
     } else { y = by - 4300 * S; x = bx * 0.25; this.why = 'cover'; if (st === 'keeper') { y = Math.min(y, -hy + 420 + Math.max(0, by) * 0.12); x = clamp(bx * 0.18, -520, 520); this.why = 'in goal'; } }
     if (this.callKind === 'defend') { y = Math.min(y, by - 3500 * S); x = bx * 0.2; this.why = 'defend'; }
     // while a teammate challenges in our half, wait at the far post: the whole goal is in view from there
-    if (K.backPost && this.rank > 0 && k.rotate > 0.7 && by < -1200 * S && !ring && st !== 'keeper' && this.why !== 'boost') { const q = clamp((-1200 * S - by) / (1500 * S), 0, 1); x = lerp(x, -Math.sign(bx) * clamp(Math.abs(bx) * 0.3, 150, 620), q); if (y < keep) { y = keep; } }
+    if (K.backPost && !danger && this.rank > 0 && k.rotate > 0.7 && by < -1200 * S && !ring && st !== 'keeper' && this.why !== 'boost') { const q = clamp((-1200 * S - by) / (1500 * S), 0, 1); x = lerp(x, -Math.sign(bx) * clamp(Math.abs(bx) * 0.3, 150, 620), q); if (y < keep) { y = keep; } }
+    else if (danger) y = Math.max(y, ring ? y : keep - 60);
     else if (y < keep) { y = keep; x = clamp(x, -650, 650); if (this.profile.weakness === 'nearPostGap') x = -Math.sign(bx) * 600; else x = clamp(bx * 0.2, -500, 500); }
     x = clamp(x, -hx + 500, hx - 500); y = clamp(y, -hy + 200, hy - 700);
     // on the wrong side of the ball: hurry back, round the side the ball isn't on
     const me = c.py * f;
-    if (me > by - 300 && y < me - 400) { fast = 1; if (Math.abs(c.px - bx) < 700 && me > by && me < by + 1800) x += (c.px >= bx ? 1 : -1) * 500; }
+    if (me > by - 300 && y < me - 400) { fast = 1; if (!danger && Math.abs(c.px - bx) < 700 && me > by && me < by + 1800) x += (c.px >= bx ? 1 : -1) * 500; }
     if (Math.hypot(x - c.px, y - me) > 2600) fast = 1;
     this.gx = x; this.gy = y * f; this.fast = fast;
     this.pads(w, danger);
@@ -466,10 +467,21 @@ export class Bot {
     }
     if (best > 0) { this.gx = bx; this.gy = by; this.why = 'boost'; this.fast = Math.max(this.fast, 0.9); this.face = 0; }
   }
+  // Standing in front of the goal with a high shot coming: jump into its way.
+  private blockAt = -1; private blockErr = 0;
+  private block(w: World): boolean {
+    const c = this.c, b = w.ball, vy = b.vy - c.vy * 0.5, t = (c.py - b.py) / (vy || 1);
+    if (!this.skill.jump || !c.onGround || c.uz < 0.95 || b.vy * this.f > -300 || t < 0 || t > 0.6) return false;
+    if (w.tick > this.blockAt + 200 || w.tick < this.blockAt) { this.blockAt = w.tick; this.blockErr = this.rng.gauss() * this.skill.timing / 120; }
+    const x = b.px + b.vx * t, z = b.pz + b.vz * t - 0.5 * w.rules.gravity * t * t; if (z < 175 || z > 420 || Math.abs(x - c.px - c.vx * t * 0.7) > 230) return false;
+    if (t + this.blockErr > this.sh.jumps.time(Math.max(20, z - 110), false) + 0.04) return false;
+    this.move = new Hop(z > 260 ? 24 : 10); return this.move.step(c, w, this.out), true;
+  }
   // Drive to a spot and settle there facing the ball.
   private drive(w: World) {
     const c = this.c, P = this.P, o = this.out, k = this.skill, b = w.ball;
     if (this.mode === 'hunt') { this.hunt(w); return; }
+    if (this.why === 'save' && this.block(w)) return;
     const dx = this.gx - P.x, dy = this.gy - P.y, D = Math.hypot(dx, dy), v = P.v;
     if (D < 380 && this.face) {
       // hold the spot, nose towards the play
@@ -477,6 +489,11 @@ export class Bot {
       if (Math.abs(a) > 0.35) { steerAngle(P, a, o); speedTo(v, 520, o, false); }
       else { steerAngle(P, a, o); speedTo(v, D > 200 ? 300 : 120, o, false); }
       return;
+    }
+    // a short way back: reverse, keep the eyes on the ball
+    if (this.face && D < 1300 && v < (this.why === 'save' ? 1000 : 500) && c.uz > 0.95 && !P.side) {
+      const e = wrap(Math.atan2(dy, dx) + Math.PI - P.h), look = wrap(Math.atan2(b.py - P.y, b.px - P.x) - P.h);
+      if (Math.abs(e) < 1.15 && (this.why === 'save' || Math.abs(look) < 1.7)) { o.throttle = D < 60 && v < 100 ? 0 : -1; o.steer = v > 0 ? 0 : clamp(-e * 2.5, -1, 1); return; }
     }
     const r = this.route, slow = clamp(v, 500, 1300), sh = w.arena.shape; r.bx = P.side ? 1e9 : sh.hx - 130; r.by = P.side ? 1e9 : sh.hy - 130;
     r.toPoint(P.x, P.y, P.h, turnRadius(slow) * 1.08, this.gx, this.gy);

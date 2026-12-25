@@ -25,7 +25,7 @@ const at = (l: number, pts: [number, number][]) => {
   return pts[pts.length - 1][1];
 };
 // Level on the box against how good it really is: spaced so that every level beats the one below about three times in four.
-const REAL: [number, number][] = [[1, 1], [2, 2.1], [3, 2.8], [4, 3.4], [5, 4.45], [6, 5.2], [7, 6], [8, 7.45], [9, 8.8], [10, 10]];
+const REAL: [number, number][] = [[1, 1], [2, 2.1], [3, 2.8], [4, 3.1], [5, 4.2], [6, 5.2], [7, 6.15], [8, 7.45], [9, 8.8], [10, 10]];
 export function skillFor(p: BotProfile): Skill {
   const l = at(clamp(p.level, 1, 10), REAL);
   const s: Skill = {
@@ -41,13 +41,13 @@ export function skillFor(p: BotProfile): Skill {
     boostSense: at(l, [[1, 0], [2, 0.25], [4, 0.6], [6, 0.85], [8, 1]]),
     topSpeed: at(l, [[1, 1150], [2, 1350], [3, 1600], [5, 2300]]),
     rotate: at(l, [[1, 0.1], [3, 0.4], [5, 0.8], [6, 1]]),
-    jump: l >= 2, dodge: l >= 3, double: l >= 4.4, aerial: l >= 5.2, fastAerial: l >= 7.5, wall: l >= 5.5, halfFlip: l >= 5.2, speedFlip: l >= 7.8,
+    jump: l >= 2, dodge: l >= 3, double: l >= 4, aerial: l >= 5.2, fastAerial: l >= 7.5, wall: l >= 5.5, halfFlip: l >= 5.2, speedFlip: l >= 7.8,
     slide: l >= 3, airTune: l >= 6, dribble: l >= 7.5, shadow: at(l, [[1, 0], [4, 0.3], [7, 1]]), travelFlip: l >= 3.5, pass: at(l, [[4, 0], [6, 0.12], [8, 0.3]]),
     wavedash: l >= 8, doubleTap: l >= 9,
   };
-  if (p.style === 'aerial') { if (l >= 4) s.aerial = s.double = true; if (l >= 5.8) s.fastAerial = true; }
-  if (p.style === 'dribbler' && l >= 4.4) s.dribble = true;
-  if (p.style === 'passer') s.pass = Math.max(s.pass, l >= 3.5 ? K.passLove : 0.3);
+  if (p.style === 'aerial') { if (l >= 3.9) s.aerial = s.double = true; if (l >= 5.8) s.fastAerial = true; }
+  if (p.style === 'dribbler' && l >= 4) s.dribble = true;
+  if (p.style === 'passer') s.pass = Math.max(s.pass, l >= 3.1 ? K.passLove : 0.3);
   if (p.weakness === 'weakAerial') { s.aerial = s.fastAerial = false; }
   return s;
 }

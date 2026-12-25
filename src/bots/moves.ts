@@ -19,6 +19,16 @@ export function recover(c: Car, w: World, out: Controls, lookX = 0, lookY = 0, u
   if (c.worldContact && c.wcz > 0.7 && c.uz < -0.6 && !c.autoFlip) { out.jump = w.tick % 24 < 3; out.pitch = out.yaw = out.roll = 0; }
 }
 
+// A plain jump, to get in the way of a high ball.
+export class Hop implements Move {
+  name = 'block'; private n = 0;
+  constructor(private hold: number) {}
+  step(c: Car, w: World, out: Controls) {
+    const n = this.n++; if (n > 40) recover(c, w, out); else { clear(out); out.throttle = 1; }
+    out.jump = n < this.hold; return n > 5 && (c.onGround || n > 200);
+  }
+}
+
 // Flip along the ground for speed. dir: angle from the nose, positive to the right.
 export class Flip implements Move {
   name = 'flip'; private n = 0;
