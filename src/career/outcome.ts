@@ -1,4 +1,5 @@
 // Turns what the match engine recorded into the shape the career counts with, and a match setup into a request for the engine.
+import { signature } from '../content/chatter';
 import type { LiveStats, MatchOutcome, MatchRequest, PlayerSlot } from '../game/api';
 import type { CarStats, Goal } from '../game/match';
 import type { CarLook } from '../game/types';
@@ -40,7 +41,7 @@ export function liveGoal(id: string, l: LiveStats): { done: boolean; progress?: 
 export function toMatchRequest(setup: MatchSetup, me: { name: string; look: CarLook; title?: string }): MatchRequest {
   const slots: PlayerSlot[] = [{ info: { id: 0, team: 0, name: me.name, look: me.look, bot: false, me: true, title: me.title } }];
   const say = setup.briefing.quote;      // the captain says it again on the intro card
-  const add = (l: MatchSetup['opponents'], team: 0 | 1) => l.forEach((b, i) => slots.push({ ...(say?.who === b.name ? { taunts: { greeting: [say.text] } } : {}), info: { id: slots.length, team, name: b.name, look: b.look, bot: true, me: false }, profile: { level: b.level, style: b.style, weakness: b.weakness, seed: (setup.seed + i * 7919 + team * 31) >>> 0 } }));
+  const add = (l: MatchSetup['opponents'], team: 0 | 1) => l.forEach((b, i) => slots.push({ ...(say?.who === b.name ? { taunts: { greeting: [say.text] } } : {}), info: { id: slots.length, team, name: b.name, look: team && b.captain ? signature(b.look, b.name) : b.look, bot: true, me: false }, voice: !!b.captain, profile: { level: b.level, style: b.style, weakness: b.weakness, seed: (setup.seed + i * 7919 + team * 31) >>> 0 } }));
   add(setup.teammates, 0); add(setup.opponents, 1);
   const src = setup.fixture.source;
   return {

@@ -1,3 +1,4 @@
+import { HORNS } from '../content/chatter';
 import type { ArenaId, CarInfo, Frame, Team } from '../game/types';
 import type { SimEvent } from '../sim/world';
 import { BANK, type Sound, type SoundId } from './bank';
@@ -171,6 +172,20 @@ export class GameAudio {
   }
   private atCar(id: number, me: boolean) {
     const p = this.frame?.cars[this.idx.get(id) ?? -1]; if (me || !p) { this.spot.g = me ? 1 : 0.4; this.spot.pan = 0; return this.spot; } return this.place(p.x, p.y, p.z);
+  }
+
+  // A character's own horn: a short tune on two reedy tones, from where the car is.
+  honk([pattern, tone]: [number, number], x: number, y: number, z: number): void {
+    const c = this.ctx, out = this.bus.effects, tune = HORNS[pattern % HORNS.length]; if (!c || !out || c.state !== 'running' || this.paused) return;
+    try {
+      const q = this.place(x, y, z, 1600), g = c.createGain(), low = c.createBiquadFilter(), pan = c.createStereoPanner?.(), t = c.currentTime + 0.02, end = Math.max(...tune.map((n) => n[0] + n[1])) + 0.1;
+      g.gain.value = 0.13 * Math.max(0.35, q.g); low.type = 'lowpass'; low.frequency.value = 2300; low.Q.value = 1.2; low.connect(g); if (pan) { pan.pan.value = q.pan; g.connect(pan).connect(out); } else g.connect(out);
+      for (const [at, len, up] of tune) for (const [type, cents, k] of [['sawtooth', -5, 0.6], ['square', 6, 0.35]] as const) {
+        const o = c.createOscillator(), e = c.createGain(); o.type = type; o.frequency.value = 330 * 2 ** ((tone + up) / 12); o.detune.value = cents;
+        e.gain.setValueAtTime(0, t + at); e.gain.linearRampToValueAtTime(k, t + at + 0.012); e.gain.setValueAtTime(k, t + at + len - 0.02); e.gain.linearRampToValueAtTime(0, t + at + len + 0.03); o.connect(e).connect(low); o.start(t + at); o.stop(t + at + len + 0.05);
+      }
+      setTimeout(() => { g.disconnect(); pan?.disconnect(); }, end * 1000 + 400);
+    } catch { /* never let a sound stop the game */ }
   }
 
   // ---------- match

@@ -5,6 +5,7 @@ import { MODES as GAME_MODES } from '../../game/modes';
 import { LEVEL_NAMES, STYLE_NAMES } from '../../bots/types';
 import type { BotProfile, Style } from '../../bots/types';
 import { lookFor } from '../../career/catalog';
+import { signature } from '../../content/chatter';
 import { h } from '../dom';
 import { svg } from '../icons';
 import { profile } from '../profile';
@@ -59,7 +60,7 @@ export const CAST: Face[] = [
 ];
 export function botSlot(id: number, team: Team, c: (typeof CAST)[number], level: number, style = c.style): PlayerSlot {
   const r = c.rival, p: BotProfile = { level: r ? Math.max(1, Math.min(10, level + r.offset)) : level, style, weakness: r?.weakness, aggression: r?.aggression, seed: Math.floor(Math.random() * 1e6) };
-  return { info: { id, team, name: c.name, look: teamLook({ ...lookFor(c.name, level > 6 ? 1 : 0), ...(r && { body: r.look.body }) }), bot: true, me: false, title: STYLE_NAMES[p.style] }, profile: p, taunts: r ? r.taunts : { greeting: [c.hi] } };
+  return { info: { id, team, name: c.name, look: teamLook(r ? signature({ ...lookFor(c.name, level > 6 ? 1 : 0), body: r.look.body }, c.name) : lookFor(c.name, level > 6 ? 1 : 0)), bot: true, me: false, title: STYLE_NAMES[p.style] }, profile: p, voice: !!r, taunts: r ? r.taunts : { greeting: [c.hi] } };
 }
 const teamLook = (l: CarLook): CarLook => ({ ...l, paint: 'team' });
 export const mySlot = (id: number, team: Team): PlayerSlot => ({ info: { id, team, name: profile.name, look: profile.look, bot: false, me: true, title: profile.titleName } });

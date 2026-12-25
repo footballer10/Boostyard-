@@ -1,3 +1,4 @@
+import { signature } from '../../content/chatter';
 import { applyRanked, beginRanked, PLACE, RANKS, rankedSetup, rankOf, rankState, rankStep, rollSeason, seasonBest, seasonEnds, seasonName, seasonPrize, settleRanked, stepName, STYLE_NAMES, toMatchResult } from '../../career/index';
 import type { RankChange, RankedSetup, Size } from '../../career/index';
 import type { MatchRequest, PlayerSlot } from '../../game/api';
@@ -16,7 +17,7 @@ const wide = (p: SVGSVGElement) => { p.setAttribute('preserveAspectRatio', 'xMid
 const roman = (n: number) => ['I', 'II', 'III'][n % 3];
 function request(m: RankedSetup): MatchRequest {
   const st = rankStep(rankState(profile.save, m.size)), their = m.promo ? m.promo * 3 : st, slots: PlayerSlot[] = [mySlot(0, 0)]; slots[0].info.rank = st < 0 ? undefined : st;
-  const add = (l: RankedSetup['opponents'], team: 0 | 1) => l.forEach((b, i) => slots.push({ info: { id: slots.length, team, name: b.name, look: { ...b.look, paint: 'team' }, bot: true, me: false, title: STYLE_NAMES[b.style], rank: (team ? their : st) < 0 ? undefined : team ? their : st }, profile: { level: b.level, style: b.style, weakness: b.weakness, seed: (profile.save.seed + i * 7919 + team * 31 + m.id.length * 97 + rankState(profile.save, m.size).n) >>> 0 }, taunts: { greeting: [b.hi] } }));
+  const add = (l: RankedSetup['opponents'], team: 0 | 1) => l.forEach((b, i) => slots.push({ info: { id: slots.length, team, name: b.name, look: { ...(b.captain ? signature(b.look, b.name) : b.look), paint: 'team' }, bot: true, me: false, title: STYLE_NAMES[b.style], rank: (team ? their : st) < 0 ? undefined : team ? their : st }, profile: { level: b.level, style: b.style, weakness: b.weakness, seed: (profile.save.seed + i * 7919 + team * 31 + m.id.length * 97 + rankState(profile.save, m.size).n) >>> 0 }, voice: b.captain, taunts: { greeting: [b.hi] } }));
   add(m.teammates, 0); add(m.opponents, 1);
   return { arena: m.arena, mode: 'soccar', minutes: m.minutes, slots, kind: 'ranked', music: true, teamNames: [m.size === 1 ? profile.name : 'Your team', m.size === 1 ? m.opponents[0].name : m.promo ? 'Gatekeepers' : 'Challengers'], title: m.promo ? `Promotion match: ${RANKS[m.promo].name}` : `Ranked ${m.size} against ${m.size}` };
 }

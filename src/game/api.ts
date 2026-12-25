@@ -7,7 +7,7 @@ import type { NetLink } from './session';
 import type { Settings } from './settings';
 import type { ArenaId, CarInfo, CarLook, ModeId, Team } from './types';
 
-export interface PlayerSlot { info: CarInfo; profile?: BotProfile; taunts?: Partial<Record<'onGoal' | 'onSave' | 'onLoss' | 'greeting', string[]>>; remote?: string /* player id online */ }
+export interface PlayerSlot { info: CarInfo; profile?: BotProfile; taunts?: Partial<Record<'onGoal' | 'onSave' | 'onLoss' | 'greeting', string[]>>; remote?: string /* player id online */; voice?: boolean /* a captain, rival or boss who talks during the match */ }
 export interface MatchRequest {
   arena: ArenaId; mode: ModeId; minutes: number; slots: PlayerSlot[];       // exactly one slot has info.me (or none = watch bots play)
   rules?: Partial<Rules>; startScore?: [number, number]; goalLimit?: number; noOvertime?: boolean;

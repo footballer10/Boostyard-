@@ -17,6 +17,8 @@ import type { Settings } from './settings';
 import { blend, capture, newFrame, snapSize } from './snapshot';
 import type { CarInfo, Frame, Team } from './types';
 import { ITEMS, canUse } from '../sim/items';
+import { Chatter } from './chatter';
+import { hornOf } from '../content/chatter';
 
 export interface Script {          // drills and tutorials plug in here
   start(m: Match): void; tick(m: Match): void; event(e: SimEvent, m: Match): void; reset(m: Match): void;
@@ -64,6 +66,7 @@ export class Session {
     const people = cars.filter((c) => !c.bot).map((c) => c.id); for (const b of this.bots) if (b) b.humans = people;      // team mates leave shared kickoffs to a person
     this.cam = new ChaseCam(d.view.camera, d.settings.camera, w.arena);
     this.objectivesDone = (req.objectives || []).map(() => false);
+    if (!free) this.chat = new Chatter(req.slots, this.me >= 0 ? cars[this.me].team : 0);
     this.hud = { phase: 'intro', score: [0, 0], clock: '', overtime: false, lastTen: false, timed: this.match.timed, boost: 0, boosting: false, unlimited: this.match.rules.unlimitedBoost, speed: 0, supersonic: false, canFlip: true, inAir: false, ballCam: true, me: this.me,
       cars: cars.map((c) => ({ name: c.name, team: c.team, boost: 0, demoed: false, me: c.me, bot: c.bot, respawn: 0, sx: 0, sy: 0, onScreen: false, dist: 0 })), ball: { sx: 0.5, sy: 0.5, onScreen: true, angle: 0, dist: 0, height: 0 }, fps: 60, ping: 0, showScores: false, skipHold: 0,
       stats: this.match.stats, objectives: (req.objectives || []).map((o) => ({ text: o.text, done: false, failed: false, progress: '' })), hint: '' };
@@ -84,6 +87,14 @@ export class Session {
       try { this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); this.clock.onmessage = () => { if (document.hidden && this.alive) this.step(performance.now()); }; } catch { /* only matters for hidden tabs */ }
     }
   }
+  private chat: Chatter | null = null; private party: { cars: number[]; t: number } | null = null;
+  // Rivals talk, and the car that scored hops, spins and honks. Online the host moves the bots; everybody hears them.
+  private lively(real: number) {
+    const said = this.chat?.tick(real); if (said && this.d.settings.hud.chatter) { const s = this.req.slots[said.who].info; this.d.hud.event({ type: 'call', from: s.name, team: s.team, text: said.text }); this.d.audio.ui('chat'); }
+    const p = this.party; if (!p || (p.t += real) < 0.4) return; const [i] = p.cars.splice(0, 1); if (i === undefined || this.match.phase === 'play' || this.match.phase === 'countdown') { this.party = null; return; } p.t = 0.15;
+    this.honk(i); const c = this.match.world.cars[i]; if (c.demoed || (this.net && !this.net.host)) return; c.vz = Math.max(c.vz, 0) + 380; if (i % 2) c.wz += 6; else { c.wz -= 4.5; c.wx += c.fx * 4; c.wy += c.fy * 4; }
+  }
+  private honk(i: number) { const s = this.req.slots[i], c = this.frame.cars[i]; if (s?.info.bot) this.d.audio.honk(hornOf(s.info.name), c.x, c.y, c.z); }
   photo: PhotoCam | null = null;               // photo mode moves the camera while the match is stopped
   private clock: Worker | null = null;
   stop() { this.clock?.terminate(); this.alive = false; cancelAnimationFrame(this.raf); this.d.keys.onPress = null; this.d.audio.stopMatch(); this.d.hud.show(false); }
@@ -91,7 +102,7 @@ export class Session {
   setPaused(p: boolean) { if (this.net) p = false; this.paused = p; this.d.audio.setPaused(p); this.d.keys.clear(); this.last = performance.now(); this.acc = 0; }
   restart() {
     if (this.match.cfg.freeplay) this.match.world.kickoff(); else {
-      this.match.reset(); if (this.mode === 'replay') { this.d.hud.event({ type: 'replay', on: false }); this.d.audio.music('match', 0.6); } this.mode = 'live'; this.replay = null; this.pendingGoal = null; this.replayAt = -1; this.slowT = 0; this.worst = 0; this.overT = -1; this.outcome = null; this.objectivesDone.fill(false);
+      this.chat?.reset(); this.party = null; this.match.reset(); if (this.mode === 'replay') { this.d.hud.event({ type: 'replay', on: false }); this.d.audio.music('match', 0.6); } this.mode = 'live'; this.replay = null; this.pendingGoal = null; this.replayAt = -1; this.slowT = 0; this.worst = 0; this.overT = -1; this.outcome = null; this.objectivesDone.fill(false);
       this.rec.clear(); this.d.view.fx.clear();
     }
     this.script?.reset(this.match); this.cam.cut(); this.snap(); this.snap();
@@ -138,7 +149,7 @@ export class Session {
     this.liveCamera(real);
     this.d.view.markers(this.script?.markers);
     this.d.view.draw(this.frame, real * scale, real);
-    this.sound(real, scale); this.hudFrame(real);
+    this.sound(real, scale); this.hudFrame(real); this.lively(real);
     if (this.replayAt >= 0) { this.replayAt -= real; if (this.replayAt < 0) this.beginReplay(); }
     if (this.overT >= 0) { this.overT += real; if (this.overT > 1.2 && !this.podiumOn && (!this.net || this.net.host)) this.podium(); if (this.podiumOn) this.cheer(real); if (this.overT > 7) this.finish(); }
   }
@@ -159,7 +170,7 @@ export class Session {
 
   private simEvent(e: SimEvent) {
     const v = this.d.view, w = this.match.world;
-    this.rec.event(e); this.script?.event(e, this.match);
+    this.rec.event(e); this.script?.event(e, this.match); if (e.type === 'demo') this.chat?.demo(e.car, e.other);
     v.event(e, this.frame); this.d.audio.event(e, this.req.slots[this.me]?.info.id ?? -1);
     const mine = this.me >= 0 && 'car' in e && e.car === w.cars[this.me].id;
     if (mine) {
@@ -186,16 +197,17 @@ export class Session {
   private matchEvent(e: MatchEvent) {
     const { hud, audio, view } = this.d, m = this.match;
     if (e.type === 'count') { hud.event({ type: 'count', n: e.n }); audio.countdown(e.n); if (e.n === 3) { this.cam.cut(); for (const b of this.bots) b?.reset(); view.fx.clear(); view.ball.setTeamGlow(-1, 0); } }
-    else if (e.type === 'kickoff') { hud.event({ type: 'count', n: 0 }); }
+    else if (e.type === 'kickoff') { hud.event({ type: 'count', n: 0 }); this.chat?.kickoff(); }
     else if (e.type === 'goalScored') {
       const g = e.goal, mine = g.team === this.myTeam();
       if (m.cfg.freeplay) { if (this.script?.bigGoals) this.bigGoal(g); return; }
       hud.event({ type: 'goal', goal: g, scorer: g.scorer >= 0 ? this.name(g.scorer) : '', assist: g.assist >= 0 ? this.name(g.assist) : '', mine });
       const my = this.myTeam(); this.worst = Math.max(this.worst, m.score[1 - my] - m.score[my]);
-      this.taunt(g); if (!this.net) this.slowT = 0.45;
+      this.chat?.goal(g); const by = this.req.slots.findIndex((s) => s.info.id === g.scorer); this.party = { t: 0, cars: this.req.slots.map((_, i) => i).filter((i) => this.req.slots[i].info.bot && this.req.slots[i].info.team === g.team).sort((a, b) => +(b === by) - +(a === by)) };
+      if (!this.net) this.slowT = 0.45;
       if (this.d.settings.hud.replays) { this.pendingGoal = g; this.replayAt = 1.3; m.hold = true; }
       view.stage.setScore(m.score[0], m.score[1], this.clockText());
-    } else if (e.type === 'overtime') { hud.event({ type: 'overtime' }); audio.crowd('chant'); }
+    } else if (e.type === 'overtime') { hud.event({ type: 'overtime' }); audio.crowd('chant'); this.chat?.overtime(); }
     else if (e.type === 'final') hud.event({ type: 'final' });
     else if (e.type === 'lastSeconds') audio.tenSeconds();
     else if (e.type === 'nearMiss') { audio.crowd('gasp'); }
@@ -204,11 +216,11 @@ export class Session {
       const T: Record<string, string> = { shot: 'Shot on goal', save: 'Save', epicSave: 'Epic save', assist: 'Assist', goal: 'Goal', demo: 'Demolition', clear: 'Clearance', flipReset: 'Flip reset', aerialHit: 'Aerial hit', hatTrick: 'Hat trick', centre: 'Centre ball', firstTouch: 'First touch' };
       if (mine) { hud.event({ type: 'award', text: T[e.kind], points: e.points }); if (e.kind === 'epicSave' || e.kind === 'save' || e.kind === 'hatTrick') audio.ui('medal'); }
       else if (e.kind === 'epicSave' || e.kind === 'hatTrick') hud.event({ type: 'feed', text: `${this.name(e.car)}: ${T[e.kind]}`, team: this.info(e.car)?.team ?? -1 });
-      if (e.kind === 'save' || e.kind === 'epicSave') audio.crowd('cheer');
+      if (e.kind === 'save' || e.kind === 'epicSave') { audio.crowd('cheer'); this.chat?.save(e.car); }
     } else if (e.type === 'trick') {
       if (this.me >= 0 && e.car === m.world.cars[this.me].id) { hud.event({ type: 'award', text: e.name, points: e.points }); if (e.points >= 20) audio.ui('medal'); } else if (e.points >= 20) hud.event({ type: 'feed', text: `${this.name(e.car)}: ${e.name}`, team: this.info(e.car)?.team ?? -1 });
     } else if (e.type === 'over') {
-      this.outcome = this.makeOutcome(true); this.overT = 0; this.d.keys.clear();
+      this.outcome = this.makeOutcome(true); this.overT = 0; this.d.keys.clear(); this.chat?.over(e.winner);
       const won = e.winner === -1 ? null : e.winner === this.myTeam(); audio.whistle(); audio.matchEnd(won); if (e.winner !== -1) view.fx.confetti(e.winner);
       hud.event({ type: 'over', outcome: this.outcome });
     }
@@ -229,11 +241,7 @@ export class Session {
   }
   private cheer(dt: number) {
     this.hopT -= dt; if (this.hopT > 0) return; this.hopT = 0.45;
-    const on = this.match.world.cars.filter((c) => !c.demoed && c.onGround), c = on[Math.floor(Math.random() * on.length)]; if (c) { c.vz += 330; c.wz += (Math.random() - 0.5) * 3; c.wy += (Math.random() - 0.5) * 1.5; }
-  }
-  private taunt(g: Goal) {
-    const s = this.req.slots.find((q) => q.info.id === g.scorer), t = s?.taunts?.onGoal;
-    if (t?.length && !g.own && Math.random() < 0.6) this.d.hud.event({ type: 'call', from: s!.info.name, team: s!.info.team, text: t[Math.floor(Math.random() * t.length)] });
+    const on = this.match.world.cars.filter((c) => !c.demoed && c.onGround), c = on[Math.floor(Math.random() * on.length)]; if (c) { if (Math.random() < 0.35) this.honk(this.match.world.cars.indexOf(c)); c.vz += 330; c.wz += (Math.random() - 0.5) * 3; c.wy += (Math.random() - 0.5) * 1.5; }
   }
 
   private liveCamera(dt: number) {
@@ -274,7 +282,7 @@ export class Session {
     const idx = this.req.slots.findIndex((s) => s.info.id === r.goal.scorer);
     if (left > 0.95 && idx >= 0) { this.cam.ballCam = true; this.cam.lookBack = false; this.cam.follow(f.cars[idx], f.ball, real); }
     else this.goalCam(f, r.goal.team, real);
-    this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real, 'replay', Math.min(1, r.skip));
+    this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real, 'replay', Math.min(1, r.skip)); this.lively(real);
     if (r.t >= r.to || r.skip >= 1) {
       this.mode = 'live'; this.modeT = 0; this.replay = null; this.net?.endReplay(); this.match.hold = false; this.match.phaseT = 99; this.acc = 0; this.last = performance.now(); k.clear();
       this.d.view.fx.clear(); this.cam.cut(); this.cam.ballCam = this.d.settings.camera.ballCam; this.d.audio.music('match', 0.6); this.d.hud.event({ type: 'replay', on: false }); this.script?.afterReplay?.();
@@ -318,7 +326,7 @@ export class Session {
     }
     this.hudT += dt;
     if (this.hudT > 0.25) {
-      this.hudT = 0; v.stage.setScore(m.score[0], m.score[1], h.clock);
+      this.hudT = 0; if (m.phase === 'play' && m.timed && m.cfg.minutes > 1.5 && !m.overtime) this.chat?.clock(m.clock, m.score); v.stage.setScore(m.score[0], m.score[1], h.clock);
       if (this.req.objectives && this.me >= 0) { const L = this.live(); this.req.objectives.forEach((o, k) => { const r = o.check?.(L); if (!r) return; const q = h.objectives[k]; if (r.done && !this.objectivesDone[k]) this.d.audio.ui('medal'); q.done = this.objectivesDone[k] = r.done; q.failed = !!r.failed; q.progress = r.progress || ''; }); }
     }
     this.d.hud.update(h);
