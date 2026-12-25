@@ -66,6 +66,12 @@ export class UI {
   }
   start() {
     this.applyLook(); this.show(true); const code = /join=([a-z0-9-]+)/i.exec(location.hash + location.search)?.[1];
+    const race = /[?&]race=([a-z0-9]{8})/.exec(location.search)?.[1];
+    if (race) {
+      // a friend's time trial run, as a ghost to beat
+      history.replaceState(null, '', location.pathname); this.go('title');
+      void (async () => { try { const [{ loadShared }, { takeChallenge }] = await Promise.all([import('../net/clipshare'), import('./screens/trials')]), at = takeChallenge(await loadShared(race)); if (!at) throw new Error('not a run'); this.home(); this.go('trials', { at }); } catch { this.toast('This challenge is not available any more.', { kind: 'bad' }); } })(); return;
+    }
     const clip = /[?&]clip=([a-z0-9]{8})/.exec(location.search)?.[1];
     if (clip) {
       // a shared replay: straight to the picture, then on to the game

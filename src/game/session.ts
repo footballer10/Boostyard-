@@ -17,6 +17,8 @@ import type { Settings } from './settings';
 import { blend, capture, newFrame, snapSize } from './snapshot';
 import type { CarInfo, Frame, Team } from './types';
 import { ITEMS, canUse } from '../sim/items';
+import type { Cue, TrialScript } from '../training/trials';
+import { clockText, TRIAL_MEDALS } from '../training/trials';
 import { Chatter } from './chatter';
 import { hornOf } from '../content/chatter';
 
@@ -24,7 +26,7 @@ export interface Script {          // drills and tutorials plug in here
   start(m: Match): void; tick(m: Match): void; event(e: SimEvent, m: Match): void; reset(m: Match): void;
   hint: string; hud?: HudState['drill']; done: boolean; result?: MatchOutcome['drill'];
   markers?: { x: number; y: number; z: number; r: number; on: boolean }[];     // rings to drive or fly through
-  bigGoals?: boolean; replayFrom?: number; goal?(g: Goal): void; afterReplay?(): void;     // goals get the full stadium and a replay, which never starts before replayFrom
+  bigGoals?: boolean; replayFrom?: number; before?(m: Match): void; noBall?: boolean; cues?: Cue[]; trial?: HudState['trial']; goal?(g: Goal): void; afterReplay?(): void;     // goals get the full stadium and a replay, which never starts before replayFrom
 }
 export interface NetLink {         // online play plugs in here
   host: boolean; ping: number;
@@ -76,7 +78,7 @@ export class Session {
     await view.setup(req.arena, req.slots.map((s) => s.info), w.arena.shape, w.pads, w.ball.radius, kind);
     if (!this.alive) return;
     audio.startMatch(req.slots.map((s) => s.info), req.arena); audio.music(req.kind === 'free' ? null : 'match', 1);
-    this.script?.start(this.match); this.snap(); this.snap();
+    this.script?.start(this.match); this.startTrial(); this.snap(); this.snap();
     this.mode = this.match.cfg.freeplay || this.net ? 'live' : 'intro'; hud.show(true); hud.event({ type: 'intro', request: req });   // show() clears the screen, so it comes first
     this.d.keys.enabled = true; this.d.keys.clear(); this.d.keys.onPress = (a) => this.press(a);
     this.last = performance.now();
@@ -86,6 +88,24 @@ export class Session {
       // browsers stop drawing hidden tabs; a worker clock keeps the online match running for the others
       try { this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); this.clock.onmessage = () => { if (document.hidden && this.alive) this.step(performance.now()); }; } catch { /* only matters for hidden tabs */ }
     }
+  }
+  // ---- time trials: the ghost, the countdown and the sound of every ring ----
+  private ghost: { rec: Recorder; f: Frame } | null = null;
+  private haunt(c: Clip | undefined, tint?: [number, number, number]) {
+    this.ghost = c && c.cars.length === 1 ? { rec: Recorder.from(c), f: newFrame(1, c.pads) } : null; this.d.view.setGhost(this.ghost && c ? { ...c.cars[0], me: false } : null, tint);
+  }
+  private startTrial() {
+    const t = this.req.trial, s = this.script as TrialScript | null; if (!t || !s) return; this.haunt(t.ghost, t.tint); this.cam.ballCam = false;
+    s.onStart = () => this.rec.clear();
+    s.onFinish = (ms, splits) => { const c = this.rec.clip(0, this.rec.length, this.clipMeta(this.req.drill!)); c.events = []; const up = !t.best || ms < t.best; t.onFinish(ms, splits, c); if (up) { t.best = ms; if (!t.keep) { t.ghost = c; t.ghostSplits = splits; s.setGhost(splits); this.haunt(c, t.tint); } } };
+  }
+  private trialFrame() {
+    const s = this.script!, h = s.trial!, a = this.d.audio, hud = this.d.hud;
+    for (const c of s.cues!.splice(0)) {
+      if (typeof c === 'number') { hud.event({ type: 'count', n: c }); a.countdown(c); } else if (c === 'ring') a.ring(h.ring / h.rings);
+      else if (c === 'finish') { a.ring(1); a.crowd('cheer'); a.ui('medal'); this.d.view.fx.confetti(this.myTeam()); this.cam.punch(4); hud.event({ type: 'banner', text: clockText(h.ms), sub: h.medal ? `${TRIAL_MEDALS[h.medal - 1]} time${s.cues!.length || this.req.trial?.best === h.ms ? '. Your new best!' : ''}` : 'No medal yet. Go again!', tone: h.medal === 4 ? 'epic' : h.medal ? 'good' : 'info' }); }
+    }
+    if (this.ghost) { const g = this.ghost, on = h.state === 'go' && h.ms / 1000 < g.rec.length; if (on) g.rec.at(h.ms / 1000 + this.acc, g.f); this.d.view.ghost = on ? g.f.cars[0] : null; }
   }
   private chat: Chatter | null = null; private party: { cars: number[]; t: number } | null = null;
   // Rivals talk, and the car that scored hops, spins and honks. Online the host moves the bots; everybody hears them.
@@ -110,9 +130,10 @@ export class Session {
 
   private snap() { const t = this.A; this.A = this.B; this.B = t; capture(this.match.world, this.match.time, this.B); }
   private press(a: string) {
+    if (a === 'ballCam' && this.script?.noBall) return;
     if (a === 'ballCam') { if (this.me >= 0) { this.cam.ballCam = !this.cam.ballCam; this.d.audio.ui('move'); } else this.watchIdx++; }
     else if (a.startsWith('call')) this.call(+a[4] - 1);
-    else if (a === 'reset' && this.match.cfg.freeplay) { if (this.script) this.script.reset(this.match); else this.resetBall(); }
+    else if (a === 'reset' && this.match.cfg.freeplay) { if (this.script) { this.script.reset(this.match); if (this.script.noBall) { this.cam.cut(); this.d.view.fx.clear(); this.snap(); this.snap(); } } else this.resetBall(); }
     else if (a === 'jump' && this.mode === 'intro' && this.modeT > 0.5) this.modeT = 99;
     else if (a === 'jump' && this.overT > 1.5) this.overT = 99;
   }
@@ -147,7 +168,7 @@ export class Session {
     let steps = 0; while (this.acc >= DT && steps < 30) { this.tick(); this.acc -= DT; steps++; if ((this.mode as string) !== 'live' || !this.alive) return; } if (steps >= 30) this.acc = 0;
     blend(this.A, this.B, this.acc / DT, this.frame); this.net?.smooth(this.frame, real);
     this.liveCamera(real);
-    this.d.view.markers(this.script?.markers);
+    this.d.view.markers(this.script?.markers); if (this.script?.trial) this.trialFrame();
     this.d.view.draw(this.frame, real * scale, real);
     this.sound(real, scale); this.hudFrame(real); this.lively(real);
     if (this.replayAt >= 0) { this.replayAt -= real; if (this.replayAt < 0) this.beginReplay(); }
@@ -159,7 +180,7 @@ export class Session {
     if (me && m.phase !== 'over') this.d.keys.read(me, w.ball, this.cam.ballCam, me.controls);
     if (this.bots.length && m.phase !== 'over') for (let i = 0; i < this.bots.length; i++) { if (!this.bots[i] && this.net?.owns(i)) this.bots[i] = this.d.makeBot(this.req.slots[i].info.id, this.req.slots[i]); const b = this.bots[i]; if (b && (!this.net || this.net.owns(i))) { const c = w.cars[i]; if (m.phase === 'countdown') { Object.assign(c.controls, noControls()); c.controls.boost = m.phaseT > 2.6; } else Object.assign(c.controls, b.think(w)); } }
     if (this.net) { this.net.before(m, this.me); if (this.net.dirty) { this.net.dirty = false; capture(w, m.time, this.B); } }
-    m.tick(); this.net?.after(m); this.script?.tick(m);
+    this.script?.before?.(m); m.tick(); this.net?.after(m); this.script?.tick(m);
     for (const e of w.events) this.simEvent(e);
     w.events.length = 0;
     for (const e of m.out) this.matchEvent(e);
@@ -317,9 +338,9 @@ export class Session {
       const q = f.cars[k], o = h.cars[k]; v.project(q.x, q.y, q.z + 95, this.p); o.boost = q.boost; o.demoed = q.demoed; o.respawn = w.cars[k].respawnT; o.sx = this.p.x; o.sy = this.p.y;
       o.onScreen = !this.p.behind && !q.demoed && this.p.x > 0 && this.p.x < 1 && this.p.y > 0 && this.p.y < 1; o.dist = Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z); o.ping = this.net?.pings[k];
     }
-    const b = f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
+    const goal = this.script?.noBall ? this.script.markers!.find((q) => q.on) : undefined, b = goal ? { ...goal, visible: true } : f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
     h.ball.angle = Math.atan2((this.p.x - 0.5) * (this.p.behind ? -1 : 1), (0.5 - this.p.y) * (this.p.behind ? -1 : 1)); h.ball.dist = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z); h.ball.height = b.z;
-    h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = skip; h.hint = this.script?.hint || ''; h.drill = this.script?.hud;
+    h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = skip; h.hint = this.script?.hint || ''; h.drill = this.script?.hud; h.trial = this.script?.trial;
     if (w.rules.items && me) {
       const I = w.items, k = this.me, id = I.has[k] || I.act[k] || '', o = (h.item ??= { id: '', name: '', ready: false, wait: 0, active: 0 });
       o.id = id; o.name = id ? ITEMS[id].name : ''; o.ready = !!I.has[k] && canUse(w, k); o.wait = I.has[k] ? 0 : Math.max(0, I.wait[k] ?? 0); o.active = I.act[k] ? I.left[k] : 0;

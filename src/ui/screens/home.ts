@@ -9,7 +9,7 @@ export const home: ScreenFactory = (ui): Screen => {
   const info = homeInfo(ui);
   const big: [string, string, string][] = ([['career', 'Career', info.career], ['quick', 'Quick match', 'Pick the size, the bots and the arena, then play.'], ['ranked', 'Ranked', info.ranked], ['friends', 'Play with friends', 'Share a short code. Bots fill any empty places.'], ['training', 'Training', 'Free play, tutorials and drills with medals.']] as [string, string, string][]).filter((x) => ui.has(x[0]));
   const small: [string, string, string, string, (string | number | null)?][] = ([
-    ['endless', 'Endless', 'loop', 'How long can you keep winning?'], ['cups', 'Cups', 'cup', 'Short knockout cups with a prize at the end.'], ['challenges', 'Challenges', 'calendar', 'New goals every day and every week.', info.challenges], ['garage', 'Garage', 'car', 'Your car, your colours, your trail.'],
+    ['trials', 'Time trials', 'clock', 'Eight ring courses against the clock, and against ghosts.'], ['endless', 'Endless', 'loop', 'How long can you keep winning?'], ['cups', 'Cups', 'cup', 'Short knockout cups with a prize at the end.'], ['challenges', 'Challenges', 'calendar', 'New goals every day and every week.', info.challenges], ['garage', 'Garage', 'car', 'Your car, your colours, your trail.'],
     ['shop', 'Shop', 'cart', 'Spend coins. Never real money.'], ['awards', 'Awards', 'medal', 'Achievements, records and statistics.'], ['replays', 'Replays', 'film', 'Watch your saved clips.'], ['settings', 'Settings', 'gear', 'Keys, camera, picture and sound.'],
   ] as [string, string, string, string, (string | number | null)?][]).filter((x) => ui.has(x[0]));
   const blurb = h('p.hm-b');

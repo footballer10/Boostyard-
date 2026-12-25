@@ -1,6 +1,7 @@
 import type { GameApi, HudApi, HudEvent, HudState, MatchRequest, PlayerSlot } from '../game/api';
 import type { CarStats, Goal } from '../game/match';
 import { LEVEL_NAMES, STYLE_NAMES } from '../bots/types';
+import { clockText, TRIAL_MEDALS, trialRank } from '../training/trials';
 import { ACTION_NAMES, hintFor } from '../input/keys';
 import type { Action } from '../input/keys';
 import { h, inkOn, put } from './dom';
@@ -48,11 +49,11 @@ export class Hud implements HudApi {
     mk('bmark', h('div.bmark', null, svg('0 0 24 16', '<path d="M3 2h18l-9 11z" fill="var(--chalk)" stroke="var(--ink-9)" stroke-width="2.500" stroke-linejoin="round"/>')));
     this.arrow = new Move(e.arrow); this.bmark = new Move(e.bmark);
     mk('count', h('div.count')); mk('awards', h('div.awards')); mk('feed', h('div.feed')); mk('calls', h('div.calls')); mk('banner', h('div.ban')); mk('goal', h('div.goalb'));
-    mk('objs', h('div.objs')); mk('wheel', h('div.wheel')); mk('intro', h('div.intro')); mk('scores', h('div.scores')); mk('hint', h('div.thint')); mk('drill', h('div.drill')); mk('perf', h('div.perf'));
+    mk('objs', h('div.objs')); mk('wheel', h('div.wheel')); mk('intro', h('div.intro')); mk('scores', h('div.scores')); mk('hint', h('div.thint')); mk('drill', h('div.drill')); mk('perf', h('div.perf')); mk('trial', h('div.trl'));
     this.skip = h('i'); mk('skipk', h('span.rp-t'));
     mk('replay', h('div.replay', null, h('div.rp-tl', null, h('b', null, 'REPLAY'), mk('rpwho', h('span'))), h('div.rp-br', null, h('span', null, 'Hold'), mk('skipk', h('kbd', null, 'Space')), h('span', null, 'to skip'), h('span.rp-bar', null, this.skip)), h('div.rp-c.a'), h('div.rp-c.b'), h('div.rp-c.c'), h('div.rp-c.d')));
-    e.objs.hidden = e.drill.hidden = e.hint.hidden = e.scores.hidden = e.intro.hidden = e.replay.hidden = true;
-    this.root.append(e.tags, e.arrow, e.bmark, e.replay, e.board, e.gauge, h('div.pills', null, e.item, e.flip, e.cam), e.awards, e.feed, e.calls, e.objs, e.drill, e.wheel, e.hint, e.count, e.banner, e.goal, e.intro, e.scores, e.perf);
+    e.objs.hidden = e.trial.hidden = e.drill.hidden = e.hint.hidden = e.scores.hidden = e.intro.hidden = e.replay.hidden = true;
+    this.root.append(e.tags, e.arrow, e.bmark, e.replay, e.board, e.gauge, h('div.pills', null, e.item, e.flip, e.cam), e.awards, e.feed, e.calls, e.objs, e.drill, e.trial, e.wheel, e.hint, e.count, e.banner, e.goal, e.intro, e.scores, e.perf);
     const T = (k: string) => new Txt(e[k]); this.t = { s0: T('s0'), s1: T('s1'), sub: T('sub'), boost: T('boost'), speed: T('speed'), camt: T('camt'), camk: T('camk'), itemt: T('itemt'), itemk: T('itemk'), arrowd: T('arrowd'), perf: T('perf'), lab: T('g-l') };
     const r = this.root; this.c = {
       ten: new Cls(e.mid, 'ten'), ot: new Cls(e.mid, 'ot'), low: new Cls(e.gauge, 'low'), empty: new Cls(e.gauge, 'none'), full: new Cls(e.gauge, 'full'), burn: new Cls(e.gauge, 'burn'), inf: new Cls(e.gauge, 'inf'), sonic: new Cls(e.gauge, 'sonic'), flip: new Cls(e.flip, 'on'), cam: new Cls(e.cam, 'on'), arrow: new Cls(e.arrow, 'on'),
@@ -129,6 +130,7 @@ export class Hud implements HudApi {
     // the rest changes rarely
     if (s.objectives.length || this.objKey) { let key = ''; for (const o of s.objectives) key += o.text + o.done + o.failed + o.progress; if (key !== this.objKey) { this.objKey = key; this.drawObjs(s); } }
     if (s.hint !== this.hintKey) { this.hintKey = s.hint; this.el.hint.hidden = !s.hint; if (s.hint) put(this.el.hint, this.keys(s.hint)); }
+    if (s.trial || !this.el.trial.hidden) this.drawTrial(s.trial);
     if (s.drill || !this.el.drill.hidden) this.drawDrill(s.drill);
     const want = s.showScores && live; if (want !== this.scoresOn) { this.scoresOn = want; this.el.scores.hidden = !want; this.scoresAt = 0; }
     const now = performance.now(); if (want && now - this.scoresAt > 500) { this.scoresAt = now; this.drawScores(s); }
@@ -142,6 +144,15 @@ export class Hud implements HudApi {
   private drawObjs(s: HudState) {
     this.el.objs.hidden = !s.objectives.length;
     put(this.el.objs, h('small', null, 'Match goals'), s.objectives.map((o) => h('div.obj', { class: o.done ? 'done' : o.failed ? 'failed' : '' }, h('span.box', null, (o.done || o.failed) && icon(o.done ? 'check' : 'cross')), h('span', null, o.text), o.progress && !o.done && !o.failed && h('b', null, o.progress))));
+  }
+  // Time trials: a big clock, the ring count and how far ahead or behind the ghost you are.
+  private trialKey = ''; private trialMs = h('b.num'); private trialAt = 0;
+  private drawTrial(d: HudState['trial']) {
+    const el = this.el.trial; el.hidden = !d; this.root.classList.toggle('in-trial', !!d); if (!d) { this.trialKey = ''; return; }
+    const now = performance.now(); if (now - this.trialAt > 30 || d.state !== 'go') { this.trialAt = now; this.trialMs.textContent = clockText(d.ms).slice(0, d.state === 'end' ? 9 : 7); }
+    const key = `${d.ring}|${d.delta}|${d.best}|${d.medal}|${d.state}`; if (key === this.trialKey) return; this.trialKey = key;
+    const i = d.targets.findIndex((_, k) => k >= trialRank(d.targets, d.best)), next = i < 0 ? '' : `${TRIAL_MEDALS[i]} ${clockText(d.targets[i])}`;
+    put(el, h('small', null, d.name), h('div.trl-t', { class: d.state }, this.trialMs, d.delta && h('em', { class: d.ahead ? 'up' : 'down' }, d.delta)), h('div.trl-p', null, Array.from({ length: d.rings }, (_, k) => h('i', { class: k < d.ring ? 'on' : k === d.ring ? 'now' : '' }))), h('p', null, h('span', null, d.best ? `Best ${clockText(d.best)}` : 'No time yet'), next && h('span', null, next), h('span', null, h('kbd', null, hintFor('reset', this.game.settings.input.keys)), 'Again')));
   }
   private drillKey = '';
   private drawDrill(d: HudState['drill']) {

@@ -10,6 +10,8 @@ import { Effects } from './fx/fx';
 import { Post } from './post';
 import { access, setTeamColours } from './palette';
 import { toV } from './space';
+import { GhostCar, TrialRings } from './trialfx';
+import type { TrialRing } from './trialfx';
 
 // Puts arena, cars, ball, effects and picture finishing together, and keeps the picture smooth on slow laptops.
 const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
@@ -37,7 +39,7 @@ export class View {
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const t = setTimeout(() => this.onLost?.(), 4000); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(t); this.resize(); }, { once: true }); });
   }
   async setup(arena: ArenaId, infos: CarInfo[], shape: ArenaShape = SOCCAR, pads: { x: number; y: number; big: boolean }[] = [], ballRadius = 91.25, kind: 'ball' | 'puck' | 'hoop' = 'ball') {
-    this.last = [arena, infos, shape, pads, ballRadius, kind]; const key = arena + JSON.stringify(shape) + pads.length;
+    this.setGhost(null); this.gates?.hide(); this.last = [arena, infos, shape, pads, ballRadius, kind]; const key = arena + JSON.stringify(shape) + pads.length;
     if (key !== this.shapeKey) { await this.stage.load(arena, shape, pads); this.shapeKey = key; this.arenaId = arena; }
     await preloadBodies(infos.map((i) => i.look.body)); this.setCars(infos);
     this.ball.setKind(kind); this.ball.setRadius(ballRadius); this.ball.setEnv(this.stage.env); this.ball.setTeamGlow(-1, 0);
@@ -63,9 +65,13 @@ export class View {
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.post.setSize(w, h, pr);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
+  private gates: TrialRings | null = null; private ghostCar: GhostCar | null = null; ghost: Frame['cars'][number] | null = null;
+  // The car of an earlier run, drawn as light. Set `ghost` to its pose before each picture.
+  setGhost(info: CarInfo | null, tint: [number, number, number] = [0.5, 1.4, 2]) { this.ghostCar?.dispose(); this.ghostCar = info && new GhostCar(this.scene, info, this.quality, tint); this.ghost = null; }
   private rings: THREE.Mesh[] = [];
   // Rings for training. The next one is bright, the later ones faint.
-  markers(list?: { x: number; y: number; z: number; r: number; on: boolean }[]) {
+  markers(list?: TrialRing[]) {
+    if (list?.[0]?.nx !== undefined) { (this.gates ??= new TrialRings(this.scene)).update(list, performance.now() / 1000, 1 / 60); list = undefined; } else this.gates?.hide();
     if (!list?.length) { for (const r of this.rings) r.visible = false; return; }
     let first = true;
     for (let i = 0; i < Math.max(list.length, this.rings.length); i++) {
@@ -81,6 +87,7 @@ export class View {
     for (let i = 0; i < this.cars.length; i++) this.cars[i].update(f.cars[i], dt, this.time);
     this.ball.mesh.visible = f.ball.visible; this.ball.update(f.ball, dt);
     const me = this.infos.findIndex((c) => c.me), q = me >= 0 ? f.cars[me] : f.ball; this.stage.focus(q.x, q.y, q.z);
+    this.ghostCar?.update(this.ghost, dt, this.time, this.camera.position, me >= 0 ? f.cars[me] : undefined);
     this.camera.updateMatrixWorld(); this.scene.updateMatrixWorld();
     this.stage.update(f, dt, this.camera); this.fx.update(f, dt, this.camera, this.nozzles);
     this.renderer.info.reset(); const t = performance.now(); this.post.render(dt); this.drawMs = performance.now() - t;

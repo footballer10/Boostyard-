@@ -35,7 +35,7 @@ const dots = (n: number) => h('span.lvd', { 'aria-label': `Difficulty ${n} of 5`
 
 export const training: ScreenFactory = (ui, a?: { tab?: string; at?: string }): Screen => {
   const body = h('div.tr'), side = h('aside.tr-r.slab.hi'); let free: ArenaId = (profile.ui.tab.freeArena as ArenaId) || 'sunset', boost = profile.ui.tab.freeBoost !== 'no';
-  const T = tabs([{ id: 'lessons', name: 'Lessons', icon: 'info' }, { id: 'drills', name: 'Drills', icon: 'target' }, { id: 'free', name: 'Free play', icon: 'car' }], a?.tab || profile.ui.tab.training || 'lessons', (id) => { profile.ui.tab.training = id; profile.commit(); draw(); ui.keepFocus('.tr [data-first]'); });
+  const T = tabs([{ id: 'lessons', name: 'Lessons', icon: 'info' }, { id: 'drills', name: 'Drills', icon: 'target' }, { id: 'trials', name: 'Time trials', icon: 'clock' }, { id: 'free', name: 'Free play', icon: 'car' }], a?.tab || profile.ui.tab.training || 'lessons', (id) => { if (id === 'trials') { ui.go('trials'); return; } profile.ui.tab.training = id; profile.commit(); draw(); ui.keepFocus('.tr [data-first]'); });
   const goFree = () => void run(ui, req({ title: 'Free play', rules: { unlimitedBoost: boost } }, free)).then(() => { ui.home(); ui.go('training', { tab: 'free' }); });
   const show = (e: Entry, drill: boolean) => {
     const m = profile.ui.medals[e.id], done = profile.ui.lessons.includes(e.id);

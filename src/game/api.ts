@@ -14,8 +14,10 @@ export interface MatchRequest {
   teamNames?: [string, string]; teamColors?: [string, string]; title?: string;   // shown on the scoreboard and intro
   objectives?: { id: string; text: string; check?: (o: LiveStats) => { done: boolean; failed?: boolean; progress?: string } }[];
   kind: 'quick' | 'career' | 'cup' | 'daily' | 'endless' | 'ranked' | 'online' | 'free' | 'drill' | 'tutorial' | 'watch';
-  drill?: string; tutorial?: string; music?: boolean;
+  drill?: string; tutorial?: string; music?: boolean; trial?: TrialRun;
 }
+// A time trial: the ghost to race, and what to do with every finished run.
+export interface TrialRun { best: number; ghost?: Clip; ghostSplits?: number[]; tint?: [number, number, number]; keep?: boolean /* always race this ghost, also after a faster run */; onFinish(ms: number, splits: number[], clip: Clip): void }
 export interface LiveStats { me: CarStats; mine: number; theirs: number; clock: number; overtime: boolean; all: CarStats[]; time: number }
 export interface MatchOutcome {
   finished: boolean;                        // false when the player left early
@@ -39,6 +41,7 @@ export interface HudState {
   item?: { id: string; name: string; ready: boolean; wait: number; active: number };   // power-up mode: held item, seconds until the next one, seconds left of a running one
   stats?: CarStats[];                       // same order as cars
   hint: string;                             // short tutorial or tip line, '' for none
+  trial?: { name: string; ms: number; ring: number; rings: number; delta: string; ahead: boolean; best: number; medal: number; state: 'ready' | 'go' | 'end'; targets: number[] };      // time trials; times in milliseconds
   drill?: { name: string; time: number; attempt: number; attempts: number; score: number; targets: string };
 }
 export type HudEvent =

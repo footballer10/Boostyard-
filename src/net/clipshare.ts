@@ -25,8 +25,8 @@ export async function unpackClip(a: Uint8Array): Promise<Clip> {
   for (let k = 0; k < size; k++) { let v = 0, before = 0; for (let f = 0; f < n; f++) { v = ((v + q[k * n + f]) << 16) >> 16; const x = v / S[k]; data[f * 2 * size + k] = x; if (f > 0) data[(f * 2 - 1) * size + k] = Math.abs(x - before) > 200 ? x : (x + before) / 2; before = x; } }
   return { v: 1, name: String(h.name).slice(0, 40), when: Number(h.when) || Date.now(), arena: h.arena, mode: h.mode, cars: h.cars.map((c: Clip['cars'][number], i: number) => ({ ...c, id: Number(c.id) || i, name: String(c.name).slice(0, 24), me: false })), pads: h.pads, size, start: h.start, ballRadius: h.ballRadius, data, events: Array.isArray(h.events) ? h.events : [] };
 }
-export async function shareClip(c: Clip): Promise<string> {
+export async function shareClip(c: Clip, key = 'clip'): Promise<string> {
   const r = await fetch('api/clip', { method: 'POST', body: (await packClip(c)) as BodyInit, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('share');
-  return `${location.origin}${location.pathname}?clip=${((await r.json()) as { id: string }).id}`;
+  return `${location.origin}${location.pathname}?${key}=${((await r.json()) as { id: string }).id}`;
 }
 export async function loadShared(id: string): Promise<Clip> { const r = await fetch(`api/clip?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('gone'); return unpackClip(new Uint8Array(await r.arrayBuffer())); }

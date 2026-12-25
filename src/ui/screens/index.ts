@@ -14,7 +14,8 @@ import { results } from './results';
 import { settings } from './settings';
 import { shot } from './shot';
 import { title, welcome } from './title';
+import { trials } from './trials';
 import { drilldone, training } from './training';
 // The main menu only shows entries that exist here.
 export const SCREENS: Record<string, ScreenFactory> = { title, welcome, home, quick, pause, results, settings, keycheck, training, drilldone, garage, replays, viewer, friends, career, cups, endless, challenges: challengesScreen, shop, awards, shot, photo };
-Object.assign(SCREENS, { ranked, rankup });
+Object.assign(SCREENS, { ranked, rankup, trials });

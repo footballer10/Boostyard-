@@ -289,6 +289,7 @@ export class GameAudio {
     else { if (kind === 'gasp') this.surge = Math.max(this.surge, 0.5); this.shot(kind === 'gasp' ? 'crowd_gasp' : 'crowd_groan', { gain: 0.6, rate: vary(0.03), bus: 'crowd' }); }
   }
   countdown(n: number): void { if (n > 0) this.shot('count', { gain: 0.5, bus: 'ui', keep: true }); else { this.shot('go', { gain: 0.6, bus: 'ui', keep: true }); this.surge = 0.9; } }
+  ring(k: number): void { this.shot('pad_small', { gain: 0.6, rate: 0.85 + 0.6 * clamp(k), keep: true }); }
   whistle(): void { this.shot('whistle', { gain: 0.35, keep: true }); }
   tenSeconds(): void { this.shot('tensec', { gain: 0.5, bus: 'ui', keep: true }); this.surge = Math.max(this.surge, 0.7); }
   matchEnd(won: boolean | null): void {
