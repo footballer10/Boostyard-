@@ -44,6 +44,7 @@ export class Game implements GameApi {
     await s.start();
     const o = await s.done;
     this.lastClip = s.rec.length > 1 ? s.rec.clip(Math.max(0, s.rec.length - 600), s.rec.length, s.clipMeta('Last match')) : null; this.best = s.highlights();
+    if (this.session !== s) return o;                                          // another match has started meanwhile
     this.session = null; this.keyboard.enabled = false; this.audio.music(null, 0.8);
     return o;
   }

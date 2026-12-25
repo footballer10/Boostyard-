@@ -17,14 +17,11 @@ Order: feel first, then one arena + one car at final quality, then everything el
 - [ ] Landing page card on footballer10.github.io
 
 ## NEXT STEP
-All parts exist and are on main. Remaining, in order:
-1. Bots are done (levels ordered except L10 = L9 in 1v1): give level 10 double taps or air dribbles; make aerial and passer styles more obvious; strong bots run out of boost.
-2. Play a full 5-minute match at every level in the browser and judge the feel; tune steering and camera with the owner's feedback.
-3. Test online over the real internet (owner, two laptops) and Safari. Performance on a real M1.
-4. Winners camera; three cars are above the triangle budget (see `bake.ts` HALF).
-5. Play-through done 2026-12-25 (menus, career to the title and encore, all cups, endless, daily, shop, clips, settings, keyboard check, tutorials, drills, lobby in two and three tabs). `npx tsx tools/drillplay.ts` and `tools/drillcheck.ts` prove the drills can be won.
-6. Hosting and the leaderboard database are set up (see PROGRESS.md). Replay links: `functions/api/clip.ts`, `src/net/clipshare.ts` (tested live).
-7. Landing page card links to https://playboostyard.pages.dev (done).
+Everything in the brief exists and is live on https://playboostyard.pages.dev. Order of work:
+A. Finishing (in progress): top bots and clearer styles; owner's feedback on feel, camera, sound, smoothness; real internet test with two laptops; Safari and Edge; crowd chant and announcer moments by ear.
+B. New, being built first: coach report after matches (what to improve + matching drill), shot of the day with a leaderboard, optional gamepad support, photo mode.
+C. Next ideas, in this order: visible ranks for solo play; time trials with a ghost car; decals, number plates and toppers; more modes (homing ball, demolition derby, king of the ball); two players on one laptop (split screen); career cut scenes and a rival feud ending; more arenas with a different mood.
+D. Polish list: winners' podium after a match, arena-specific crowd sounds, boost sound per trail, trick names on screen (flip reset, double tap), colour-blind check of every screen.
 
 ## Usage rule (owner, 2026-12-24)
 Never go above 80% of the session limit. Check usage regularly; pause helpers and work before that point, push, and carry on after the session limit resets.
