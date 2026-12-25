@@ -23,7 +23,7 @@ All parts exist and are on main. Remaining, in order:
 3. Test online over the real internet (owner, two laptops) and Safari. Performance on a real M1.
 4. Winners camera; three cars are above the triangle budget (see `bake.ts` HALF).
 5. Play through: cup, endless, shop purchase, saving a replay clip, settings export/import, keyboard check swaps, all 13 tutorials, all 45 drills (are they winnable, are medals fair?).
-6. Hosting and the leaderboard database are set up (see PROGRESS.md). Share links for replays are not built.
+6. Hosting and the leaderboard database are set up (see PROGRESS.md). Replay links: `functions/api/clip.ts`, `src/net/clipshare.ts` (tested live).
 7. Landing page card links to https://playboostyard.pages.dev (done).
 
 ## Usage rule (owner, 2026-12-24)
