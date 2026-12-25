@@ -202,6 +202,8 @@ export class Session {
       if (mine) { hud.event({ type: 'award', text: T[e.kind], points: e.points }); if (e.kind === 'epicSave' || e.kind === 'save' || e.kind === 'hatTrick') audio.ui('medal'); }
       else if (e.kind === 'epicSave' || e.kind === 'hatTrick') hud.event({ type: 'feed', text: `${this.name(e.car)}: ${T[e.kind]}`, team: this.info(e.car)?.team ?? -1 });
       if (e.kind === 'save' || e.kind === 'epicSave') audio.crowd('cheer');
+    } else if (e.type === 'trick') {
+      if (this.me >= 0 && e.car === m.world.cars[this.me].id) { hud.event({ type: 'award', text: e.name, points: e.points }); if (e.points >= 20) audio.ui('medal'); } else if (e.points >= 20) hud.event({ type: 'feed', text: `${this.name(e.car)}: ${e.name}`, team: this.info(e.car)?.team ?? -1 });
     } else if (e.type === 'over') {
       this.outcome = this.makeOutcome(true); this.overT = 0; this.d.keys.clear();
       const won = e.winner === -1 ? null : e.winner === this.myTeam(); audio.whistle(); audio.matchEnd(won); if (e.winner !== -1) view.fx.confetti(e.winner);

@@ -5,6 +5,7 @@ import { DT, TICK_RATE } from '../sim/constants';
 import { defaultRules, World } from '../sim/world';
 import type { Rules, SimEvent } from '../sim/world';
 import type { ArenaId, CarInfo, ModeId, Team } from './types';
+import { TRICKS, TrickSpotter } from './tricks';
 
 // The referee: countdown, clock, goals, overtime, statistics. No drawing here, so it also runs in tests and online.
 export interface MatchConfig {
@@ -23,11 +24,12 @@ export interface CarStats {
   aerialGoals: number; longGoals: number; aerialTouches: number; wallGoals: number; flipResets: number; doubleTaps: number; passes: number; clears: number; steals: number;
   epicSaves: number; fastestGoal: number; hardestHit: number; boostUsed: number; bigPads: number; smallPads: number; stolenPads: number; distance: number; topSpeed: number;
   airTime: number; superTime: number; wallTime: number; ceilingTime: number; slideTime: number; zeroBoostTime: number; possession: number; goalTimes: number[]; firstTouches: number; dodges: number; longestAir: number; defendTime: number;
+  roofTime: number; crowdTime: number;                    // seconds lying on the roof; seconds near the ball together with a team mate
 }
 export const newStats = (): CarStats => ({
   goals: 0, assists: 0, saves: 0, shots: 0, ownGoals: 0, touches: 0, demos: 0, demoed: 0, bumps: 0, score: 0, aerialGoals: 0, longGoals: 0, aerialTouches: 0, wallGoals: 0,
   flipResets: 0, doubleTaps: 0, passes: 0, clears: 0, steals: 0, epicSaves: 0, fastestGoal: 0, hardestHit: 0, boostUsed: 0, bigPads: 0, smallPads: 0, stolenPads: 0, distance: 0, topSpeed: 0,
-  airTime: 0, superTime: 0, wallTime: 0, ceilingTime: 0, slideTime: 0, zeroBoostTime: 0, possession: 0, goalTimes: [], firstTouches: 0, dodges: 0, longestAir: 0, defendTime: 0,
+  airTime: 0, superTime: 0, wallTime: 0, ceilingTime: 0, slideTime: 0, zeroBoostTime: 0, possession: 0, goalTimes: [], firstTouches: 0, dodges: 0, longestAir: 0, defendTime: 0, roofTime: 0, crowdTime: 0,
 });
 export interface Goal { team: Team; scorer: number; assist: number; own: boolean; time: number; speed: number; overtime: boolean; tags: string[]; recTime: number }
 export type Phase = 'countdown' | 'play' | 'goal' | 'over';
@@ -40,6 +42,7 @@ export type MatchEvent =
   | { type: 'kickoff' }
   | { type: 'over'; winner: Team | -1 }
   | { type: 'award'; car: number; kind: 'shot' | 'save' | 'epicSave' | 'assist' | 'goal' | 'demo' | 'clear' | 'flipReset' | 'aerialHit' | 'hatTrick' | 'centre' | 'firstTouch'; points: number }
+  | { type: 'trick'; car: number; name: string; points: number }
   | { type: 'nearMiss'; team: Team };
 
 export const COUNTDOWN = 3;
@@ -54,6 +57,7 @@ export class Match {
   remote = false;                            // online guest: the host decides goals, clock and results
   recNow: () => number = () => 0;            // recorder time, for finding the goal again
   readonly rules: Rules;
+  private tricks = new TrickSpotter((car, t) => { const [name, points] = TRICKS[t], i = this.idx(car); if (i >= 0) this.stats[i].score += points; this.out.push({ type: 'trick', car, name, points }); });
   private touches: { car: number; team: Team; tick: number; z: number; x: number; y: number }[] = [];
   private threat: Team | -1 = -1; private pending: { tick: number; car: number; before: Team | -1 } | null = null;
   private firstTouch = false; private airStart: number[] = []; private sawFinal = false;
@@ -95,7 +99,7 @@ export class Match {
     const boosts = w.cars.map((c) => c.boost);
     w.step();
     if (this.remote) { if (this.phase === 'play') { this.time += DT; if (this.timed) this.clock = this.overtime ? this.clock + DT : Math.max(0, this.clock - DT); } return; }
-    if (this.phase === 'play') { this.time += DT; this.track(boosts); }
+    if (this.phase === 'play') { this.time += DT; this.track(boosts); this.tricks.tick(w); }
     this.handle(w.events);
     if (this.phase === 'play' && this.timed && !this.overtime) {
       const b = Math.ceil(this.clock);
@@ -126,7 +130,7 @@ export class Match {
       else this.finish();
     } else this.restart();
   }
-  restart() { this.world.kickoff(); this.phase = 'countdown'; this.phaseT = 0; this.touches.length = 0; this.threat = -1; this.pending = null; this.resets.clear(); this.sawFinal = this.clock <= 0; }
+  restart() { this.tricks.clear(); this.world.kickoff(); this.phase = 'countdown'; this.phaseT = 0; this.touches.length = 0; this.threat = -1; this.pending = null; this.resets.clear(); this.sawFinal = this.clock <= 0; }
   // End early (forfeit or leaving).
   abandon(winner: Team | -1) { this.winner = winner; this.phase = 'over'; this.phaseT = 0; this.out.push({ type: 'over', winner }); }
 
@@ -151,6 +155,8 @@ export class Match {
       } else { s.airTime += DT; if (this.airStart[i] < 0) this.airStart[i] = this.time; }
       if (w.ball.lastCar === c.id) s.possession += DT;
       if ((c.team === 0 ? c.py : -c.py) < -3000) s.defendTime += DT;
+      if (!c.onGround && c.uz < -0.2 && c.pz < 90) s.roofTime += DT;
+      const b = w.ball, near = (q: typeof c) => Math.hypot(q.px - b.px, q.py - b.py) < 1300; if (near(c) && w.cars.some((q) => q !== c && q.team === c.team && !q.demoed && near(q))) s.crowdTime += DT;
     }
     if (w.tick % 4 === 0) {
       const t = this.headingIn();
@@ -190,6 +196,7 @@ export class Match {
     for (const e of ev) {
       if (e.type === 'goal') this.goal(e.team, e.speed);
       if (this.phase !== 'play') continue;
+      this.tricks.event(e, w);
       if (e.type === 'touch') {
         const i = this.idx(e.car), c = w.cars[i], s = this.stats[i], prev = this.touches[this.touches.length - 1];
         s.touches++; s.hardestHit = Math.max(s.hardestHit, e.speed);
