@@ -6,6 +6,7 @@ import { keyName } from '../input/keys';
 import type { SimEvent } from '../sim/world';
 import { DRILLS, TUTORIALS } from './catalog';
 import type { Drill, Setup, Step, Tutorial } from './catalog';
+import { shotScript } from './daily';
 
 export interface Marker { x: number; y: number; z: number; r: number; on: boolean }
 function place(m: Match, s: Setup, spread: number, rnd: () => number) {
@@ -93,6 +94,7 @@ export class TutorialScript implements Script {
   private idle = 0;
 }
 export function makeScript(r: MatchRequest, keys: Bindings, ballCam: () => boolean): Script | null {
+  if (r.kind === 'drill' && r.drill?.startsWith('shot:')) return shotScript(r.drill);
   if (r.kind === 'drill') { const d = DRILLS.find((q) => q.id === r.drill); return d ? new DrillScript(d) : null; }
   if (r.kind === 'tutorial') { const t = TUTORIALS.find((q) => q.id === r.tutorial); return t ? new TutorialScript(t, keys, ballCam) : null; }
   return null;

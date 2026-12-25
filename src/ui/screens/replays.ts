@@ -16,8 +16,8 @@ export async function watch(ui: UI, c: Clip) {
   ui.watching = true; ui.go('viewer', { v, c }); try { await p; } catch (e) { console.error(e); ui.toast('This clip could not be played.', { kind: 'bad' }); } finally { ui.watching = false; if (ui.current === 'viewer') ui.back(); }
 }
 const when = (t: number) => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }); };
-export const replays: ScreenFactory = (ui, a?: { clips?: Clip[]; from?: string }): Screen => {
-  const body = h('div.rp'), last = [...(a?.clips || ui.game.highlights())], full = ui.game.lastRecording(); if (full) last.push(full); const kept = new WeakSet<Clip>(); let live = true;
+export const replays: ScreenFactory = (ui, a?: { clips?: Clip[]; full?: Clip | null; from?: string }): Screen => {
+  const body = h('div.rp'), last = [...(a?.clips || ui.game.highlights())], full = a?.full || ui.game.lastRecording(); if (full) last.push(full); const kept = new WeakSet<Clip>(); let live = true;
   const row = (c: Clip, saved: Saved | null) => {
     const w = h('button.rp-i', { 'data-k': saved ? `c${saved.id}` : `n${last.indexOf(c)}`, onclick: () => void watch(ui, c) }, poster(c.arena), h('span', null, h('b', null, c.name), h('small', null, `${arenaName(c.arena)}, ${mmss(clipSeconds(c))}${saved ? `, ${when(c.when)}` : ''}`)), icon('play'));
     const acts = saved ? [btn('Rename', async () => { const n = await ui.ask('Name this clip', '', c.name, 28); if (n) { await renameClip(saved, n); void draw(); } }, { icon: 'pencil' }), btn('Delete', async () => { if (await ui.confirm('Delete this clip?', c.name, 'Delete', true)) { await removeClip(saved.id); void draw(); } }, { icon: 'trash', kind: 'danger' })]

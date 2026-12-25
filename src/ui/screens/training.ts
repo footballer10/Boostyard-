@@ -6,6 +6,8 @@ import { icon } from '../icons';
 import { profile } from '../profile';
 import type { Screen, ScreenFactory, UI } from '../ui';
 import { ARENAS, mySlot } from './common';
+import { shotLine } from './shot';
+import { dailyShot } from '../../training/daily';
 
 interface Entry { id: string; name: string; group: string; blurb: string; level: number; medals?: number[]; attempts?: number }
 // Loaded softly, so the menus still open if the training content is missing.
@@ -15,13 +17,18 @@ const MEDAL = ['No medal yet', 'Bronze', 'Silver', 'Gold'];
 export const medalCount = () => DRILLS.filter((d) => (profile.ui.medals[d.id]?.medal || 0) > 0).length;
 const req = (x: Partial<MatchRequest>, arena: ArenaId = 'sunset'): MatchRequest => ({ kind: 'free', arena, mode: 'soccar', minutes: 0, slots: [mySlot(0, 0)], ...x });
 async function run(ui: UI, r: MatchRequest): Promise<MatchOutcome | null> { try { return await ui.play(r); } catch (e) { console.error(e); ui.toast('Training could not start.', { kind: 'bad' }); return null; } }
-export async function startDrill(ui: UI, id: string) {
-  const d = DRILLS.find((x) => x.id === id)!, o = await run(ui, req({ kind: 'drill', drill: id, title: d.name })); if (!o?.drill) { ui.home(); ui.go('training', { tab: 'drills', at: id }); return; }
+// back = come back to the screen underneath (the results of a match) instead of the training page
+const done = (ui: UI, a: Done | null) => { const again = ui.current === 'drilldone'; if (a) ui.go('drilldone', a, { replace: again }); else if (again) ui.back(); else ui.refresh(); };
+export async function startDrill(ui: UI, id: string, back = false) {
+  const d = DRILLS.find((x) => x.id === id)!, o = await run(ui, req({ kind: 'drill', drill: id, title: d.name }));
+  if (back) { done(ui, o?.drill ? { kind: 'drill', id, medal: o.drill.medal, score: o.drill.score, fresh: profile.medal(id, o.drill.medal, o.drill.score), back } : null); return; }
+  if (!o?.drill) { ui.home(); ui.go('training', { tab: 'drills', at: id }); return; }
   const fresh = profile.medal(id, o.drill.medal, o.drill.score); ui.home(); ui.go('training', { tab: 'drills', at: id }); ui.go('drilldone', { kind: 'drill', id, medal: o.drill.medal, score: o.drill.score, fresh });
 }
-export async function startLesson(ui: UI, id: string) {
-  const o = await run(ui, req({ kind: 'tutorial', tutorial: id, title: TUTORIALS.find((x) => x.id === id)?.name })); ui.home(); ui.go('training', { tab: 'lessons', at: id });
-  if (o?.finished) { if (!profile.ui.lessons.includes(id)) profile.ui.lessons.push(id); profile.commit(); ui.go('drilldone', { kind: 'lesson', id }); }
+export async function startLesson(ui: UI, id: string, back = false) {
+  const o = await run(ui, req({ kind: 'tutorial', tutorial: id, title: TUTORIALS.find((x) => x.id === id)?.name })); if (o?.finished) { if (!profile.ui.lessons.includes(id)) profile.ui.lessons.push(id); profile.commit(); }
+  if (back) { done(ui, o?.finished ? { kind: 'lesson', id, back } : null); return; }
+  ui.home(); ui.go('training', { tab: 'lessons', at: id }); if (o?.finished) { ui.go('drilldone', { kind: 'lesson', id }); }
 }
 const medalIcon = (m: number) => h('span.md', { class: `m${m}`, title: MEDAL[m] }, icon('medal'));
 const dots = (n: number) => h('span.lvd', { 'aria-label': `Difficulty ${n} of 5` }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
@@ -45,17 +52,18 @@ export const training: ScreenFactory = (ui, a?: { tab?: string; at?: string }): 
       put(body, h('div.fr', null, h('h2', null, 'The pitch is yours'), h('p', null, 'No clock and no opponents. Your reset key puts the ball back.'), stepper('Arena', ARENAS.map((x) => ({ v: x.id, t: x.name, note: x.blurb })), free, (v) => { free = v; profile.ui.tab.freeArena = v; profile.commit(); }), stepper('Boost', [{ v: true, t: 'Never runs out' }, { v: false, t: 'Collect it' }], boost, (v) => { boost = v; profile.ui.tab.freeBoost = v ? 'yes' : 'no'; profile.commit(); }), h('div.btns', null, btn('Drive', goFree, { kind: 'primary', icon: 'play', first: true })))); return;
     }
     const drill = T.id === 'drills', list = drill ? DRILLS : TUTORIALS, groups = [...new Set(list.map((x) => x.group))], at = list.find((x) => x.id === a?.at) || list.find((x) => (drill ? !profile.ui.medals[x.id]?.medal : !profile.ui.lessons.includes(x.id))) || list[0];
-    put(body, h('div.tr-l.scroll', null, groups.map((g) => { const l = list.filter((x) => x.group === g); return h('section', { 'data-group': '' }, h('h3.h3', null, g, drill && h('small', null, `${l.filter((x) => profile.ui.medals[x.id]?.medal).length} of ${l.length}`)), h('div.tiles', null, l.map((e) => tile(e, drill, e === at)))); })), side);
+    const today = drill && h('section', { 'data-group': '' }, h('h3.h3', null, 'Today'), h('div.tiles', null, h('button.tile', { 'data-k': 'shot', onclick: () => ui.go('shot'), onfocus: () => put(side, h('small', null, 'Changes every day'), h('h2', null, 'Shot of the day'), h('p', null, `${dailyShot().name}. ${dailyShot().text}`), h('p.note', null, shotLine()), h('span.hint', null, h('kbd', null, 'Enter'), 'Open')) }, h('b', null, 'Shot of the day'), icon('calendar'))));
+    put(body, h('div.tr-l.scroll', null, today, groups.map((g) => { const l = list.filter((x) => x.group === g); return h('section', { 'data-group': '' }, h('h3.h3', null, g, drill && h('small', null, `${l.filter((x) => profile.ui.medals[x.id]?.medal).length} of ${l.length}`)), h('div.tiles', null, l.map((e) => tile(e, drill, e === at)))); })), side);
     if (at) show(at, drill);
   };
   draw(); return { el: ui.frame('Training', body, { tabs: T, right: h('div.tr-c', null, h('span', null, icon('medal'), `${medalCount()} of ${DRILLS.length} drills`)) }), tabs: T };
 };
-interface Done { kind: 'drill' | 'lesson'; id: string; medal?: number; score?: number; fresh?: boolean }
+interface Done { kind: 'drill' | 'lesson'; id: string; medal?: number; score?: number; fresh?: boolean; back?: boolean }
 export const drilldone: ScreenFactory = (ui, a: Done): Screen => {
-  const drill = a.kind === 'drill', list = drill ? DRILLS : TUTORIALS, i = list.findIndex((x) => x.id === a.id), e = list[i], n = list[i + 1], go = (id: string) => void (drill ? startDrill(ui, id) : startLesson(ui, id)), m = a.medal || 0, next = drill && !m ? null : n, want = e?.medals?.[m];
+  const drill = a.kind === 'drill', list = drill ? DRILLS : TUTORIALS, i = list.findIndex((x) => x.id === a.id), e = list[i], n = list[i + 1], go = (id: string) => void (drill ? startDrill(ui, id, a.back) : startLesson(ui, id, a.back)), m = a.medal || 0, next = a.back || (drill && !m) ? null : n, want = e?.medals?.[m];
   const el = h('div.page.dd', null, h('div'), h('div.main', null, drill ? h('div.dd-m', { class: `m${m}` }, icon('medal')) : h('div.dd-m.ok', null, icon('check')), h('div', null, h('span.kick', null, e?.name), h('h1', null, drill ? (m ? `${MEDAL[m]} medal` : 'Not this time') : 'Lesson finished'),
-    h('p', null, drill ? `${a.score} out of ${e?.attempts || 10}. ${m < 3 && want ? `You need ${want} for ${MEDAL[m + 1].toLowerCase()}.` : 'Nothing left to prove here.'}` : n ? `Next up: ${n.name}. ${n.blurb}` : 'That was the last lesson. Time for a real match.'),
-    h('div.btns', { 'data-group': '' }, next && btn(drill ? `Next: ${n.name}` : 'Next lesson', () => go(n.id), { kind: 'primary', icon: 'right', first: true }), !drill && !n && btn('Quick match', () => { ui.home(); ui.go('quick'); }, { kind: 'primary', icon: 'play', first: true }), btn('Try again', () => go(a.id), { icon: 'refresh', kind: next || !drill ? 'plain' : 'primary', first: !next && drill }), btn('All training', () => ui.back(), { icon: 'target' })))), ui.foot());
+    h('p', null, drill ? `${a.score} out of ${e?.attempts || 10}. ${m < 3 && want ? `You need ${want} for ${MEDAL[m + 1].toLowerCase()}.` : 'Nothing left to prove here.'}` : a.back ? 'Now try it in your next match.' : n ? `Next up: ${n.name}. ${n.blurb}` : 'That was the last lesson. Time for a real match.'),
+    h('div.btns', { 'data-group': '' }, a.back && btn('Back to the match result', () => ui.back(), { kind: 'primary', icon: 'left', first: true }), next && btn(drill ? `Next: ${n.name}` : 'Next lesson', () => go(n.id), { kind: 'primary', icon: 'right', first: true }), !a.back && !drill && !n && btn('Quick match', () => { ui.home(); ui.go('quick'); }, { kind: 'primary', icon: 'play', first: true }), btn('Try again', () => go(a.id), { icon: 'refresh', kind: a.back || next || !drill ? 'plain' : 'primary', first: !a.back && !next && drill }), !a.back && btn('All training', () => ui.back(), { icon: 'target' })))), ui.foot());
   return { el, shown: () => { if (drill ? m : true) ui.sound('medal'); if (a.fresh) ui.toast('New best medal', { kind: 'reward', icon: 'medal' }); } };
 };
 // A drill as part of the career: gives back only the medal.

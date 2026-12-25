@@ -1,5 +1,6 @@
 import { sendScore, topScores } from '../../net/scores';
 import { achievements, buy, challenges, chooseEndless, cupFixture, cupList, dailyFixture, dateKey, endEndless, endlessChoices, endlessFixture, endlessOpen, enterCup, leaveCup, levelTrack, matchSetup, RARITY_NAMES, rivalList, shop as shopList, startEndless, statsView, TIER_NAMES } from '../../career/index';
+import { dailyShot } from '../../training/daily';
 import type { StatBucket } from '../../career/index';
 import { bar, btn, chip, coins, crest, empty, tabs } from '../controls';
 import { h, num, plural, put } from '../dom';
@@ -8,6 +9,7 @@ import { profile } from '../profile';
 import type { Screen, ScreenFactory } from '../ui';
 import { fixtureScreen, playSetup } from './career';
 import { MODES, poster } from './common';
+import { shotLine } from './shot';
 
 export const cups: ScreenFactory = (ui): Screen => {
   const s = profile.save, f = cupFixture(s), list = cupList(s);
@@ -26,7 +28,7 @@ export const endless: ScreenFactory = (ui): Screen => {
   const x = fixtureScreen(ui, 'Endless', endlessFixture(s)!, 'endless', stop); x.el.querySelector('.top .sp')!.after(h('div.tr-c', null, h('span', null, lives(), coins(run.coins)))); return x;
 };
 // Online top ten. Stays empty and hidden when there is no connection.
-function boardList(board: string, mine: number, title: string): HTMLElement {
+export function boardList(board: string, mine: number, title: string): HTMLElement {
   const box = h('div.board', { style: { display: 'none' } }); if (mine > 0) sendScore(board, profile.save.name, mine);
   setTimeout(() => void topScores(board).then((r) => { if (!r?.length) return; box.style.display = ''; put(box, h('h3.h3', null, title), h('ol', { style: { margin: '6px 0 0', paddingLeft: '1.6em', lineHeight: '1.6' } }, r.slice(0, 10).map((q) => h('li', null, h('b', null, q.name), ` ${num(q.score)}`)))); }), mine > 0 ? 700 : 0);
   return box;
@@ -35,7 +37,7 @@ const left = (n: number) => { const x = Math.max(0, n > 1e11 ? n - Date.now() : 
 export const challengesScreen: ScreenFactory = (ui): Screen => {
   const s = profile.save, c = challenges(s), m = matchSetup(s, dailyFixture()), today = s.dailyMatch.key === dateKey(); profile.commit();
   const block = (t: string, end: string, l: typeof c.daily) => h('section', null, h('h3.h3', null, t, h('small', null, `New ones in ${end}`)), l.map((x) => h('div.ch', { class: x.done ? 'done' : '' }, h('span.box', null, x.done && icon('check')), h('div', null, h('b', null, x.text), bar(x.progress / x.target, x.done ? 'good' : '')), h('span', null, x.done ? 'Done' : `${num(Math.min(x.progress, x.target))} of ${num(x.target)}`), coins(x.coins))));
-  return { el: ui.frame('Challenges', h('div.cg', null, h('div.scroll', null, block('Today', left(c.dayEnds), c.daily), block('This week', left(c.weekEnds), c.weekly)), h('aside.slab.hi.dm', null, poster(m.arena), h('div', null, h('small', null, 'Match of the day'), h('h2', null, m.team.name), h('p', null, m.twist ? `${m.twist.name}. ${m.twist.text}` : m.briefing.intro), h('p.note', null, `The same match for everyone, once a day for the full reward.${today && s.dailyMatch.best ? ` Your best score today is ${num(s.dailyMatch.best)}.` : ''}`), h('div.btns', null, btn(today && s.dailyMatch.done ? 'Play again' : 'Play', () => void playSetup(ui, m, 'challenges'), { kind: 'primary', icon: 'play', first: true })), h('p', null, `Days in a row: ${c.streak}`), boardList(`daily:${dateKey()}`, today ? s.dailyMatch.best : 0, 'Top scores today'))))) };
+  return { el: ui.frame('Challenges', h('div.cg', null, h('div.scroll', null, block('Today', left(c.dayEnds), c.daily), block('This week', left(c.weekEnds), c.weekly)), h('div.dm-c.scroll', null, h('aside.slab.hi.dm', null, poster(m.arena), h('div', null, h('small', null, 'Match of the day'), h('h2', null, m.team.name), h('p', null, m.twist ? `${m.twist.name}. ${m.twist.text}` : m.briefing.intro), h('p.note', null, `The same match for everyone, once a day for the full reward.${today && s.dailyMatch.best ? ` Your best score today is ${num(s.dailyMatch.best)}.` : ''}`), h('div.btns', null, btn(today && s.dailyMatch.done ? 'Play again' : 'Play', () => void playSetup(ui, m, 'challenges'), { kind: 'primary', icon: 'play', first: true })), h('p', null, `Days in a row: ${c.streak}`), boardList(`daily:${dateKey()}`, today ? s.dailyMatch.best : 0, 'Top scores today'))), h('button.opt.sd-b', { 'data-k': 'shot', onclick: () => ui.go('shot') }, h('b', null, icon('target'), 'Shot of the day'), h('span', null, `${dailyShot().name}. ${shotLine()}`)))) ) };
 };
 const SERVICE: Record<string, string> = { party: 'heart', coach: 'whistle', posters: 'flag', scout: 'search' }, KIND: Record<string, string> = { body: 'car', paint: 'paint', accent: 'pencil', wheels: 'wheel', trail: 'trail', explosion: 'burst' };
 export const shop: ScreenFactory = (ui): Screen => {

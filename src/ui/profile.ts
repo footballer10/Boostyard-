@@ -8,7 +8,7 @@ import { safeStore } from './dom';
 
 setCatalog({ bodies: BODIES, paints: PAINTS, accents: ACCENTS, wheels: WHEELS_LIST, trails: TRAILS, explosions: EXPLOSIONS });
 const KEY = 'boostyard.save', UI_KEY = 'boostyard.ui';
-export interface UiMemory { onboarded: boolean; quick: Record<string, unknown>; seen: string[]; tab: Record<string, string>; medals: Record<string, { medal: number; best: number }>; lessons: string[]; side: 0 | 1; lobby?: object }
+export interface UiMemory { onboarded: boolean; quick: Record<string, unknown>; seen: string[]; tab: Record<string, string>; medals: Record<string, { medal: number; best: number }>; lessons: string[]; side: 0 | 1; lobby?: object; coach?: string[][]; shot?: { key: string; best: number; tries: number } }
 const parse = <T>(s: string | null): T | null => { try { return s ? (JSON.parse(s) as T) : null; } catch { return null; } };
 
 class Profile {

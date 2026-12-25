@@ -2,7 +2,7 @@
 // POST { board, id, name, score }. Needs a D1 database bound as DB; without one it answers 503 and the game carries on.
 interface Env { DB?: { prepare(q: string): { bind(...a: unknown[]): { run(): Promise<unknown>; all(): Promise<{ results: unknown[] }> }; run(): Promise<unknown> } } }
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const BOARD = /^(daily:\d{4}-\d{2}-\d{2}|endless)$/, MAX: Record<string, number> = { daily: 20000, endless: 500 };
+const BOARD = /^((daily|shot):\d{4}-\d{2}-\d{2}|endless)$/, MAX: Record<string, number> = { daily: 20000, shot: 1000, endless: 500 };
 let ready = false;
 async function db(env: Env) {
   if (!env.DB) return null;
@@ -17,7 +17,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   let b: Record<string, unknown>; try { const t = await request.text(); if (t.length > 500) return json({ error: 'size' }, 413); b = JSON.parse(t); } catch { return json({ error: 'json' }, 400); }
   const board = String(b.board || ''), id = String(b.id || ''), name = String(b.name || '').replace(/[^\p{L}\p{N} _.'!-]/gu, '').trim().slice(0, 16) || 'Player', score = Math.round(Number(b.score));
   if (!BOARD.test(board) || !/^[a-z0-9]{8,24}$/.test(id) || !(score > 0) || score > MAX[board.split(':')[0]]) return json({ error: 'data' }, 400);
-  if (board.startsWith('daily:') && Math.abs(Date.parse(board.slice(6)) - Date.now()) > 2 * 864e5) return json({ error: 'day' }, 400);
+  const day = board.split(':')[1]; if (day && !(Math.abs(Date.parse(day) - Date.now()) <= 2 * 864e5)) return json({ error: 'day' }, 400);
   try {
     const d = await db(env); if (!d) return json({ error: 'off' }, 503);
     await d.prepare('INSERT INTO scores (board, id, name, score, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(board, id) DO UPDATE SET name = excluded.name, score = excluded.score, at = excluded.at WHERE excluded.score > scores.score').bind(board, id, name, score, Date.now()).run(); return json({ ok: true });
