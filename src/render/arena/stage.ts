@@ -50,8 +50,8 @@ export class Stage {
     this.root.add(sky.dome); await nextFrame(); if (my !== this.gen) return;
     const cc = t.crowd.map(col).reduce((a, b) => mix3(a, b, 0.4)), crowdGlow = new THREE.Vector3(...cc).multiplyScalar(0.10).add(vec(t.sky, 0.05));
     this.shell = buildShell(shape, t, sh, crowdGlow); this.root.add(this.shell.group); await nextFrame(); if (my !== this.gen) return;
-    const win = ['#ffd08a', '#ffe8c0', '#9fd8ff'].map((c) => vec(c)), cap = vec(id === 'snow' ? '#dcebff' : '#ffffff'), mat = solidMaterial(sh, win, cap);
-    const sc = (this.scenery = buildScenery(t, this.shell, sh, q.dense, () => mat)); sc.windows.forEach((w, i) => win[i].copy(vec(w)));
+    const win = ['#ffd08a', '#ffe8c0', '#9fd8ff'].map((c) => vec(c)), cap = vec(id === 'snow' ? '#dcebff' : '#ffffff'), own: Record<string, number> = id === 'reef' ? { CAUST: 1 } : {}, mat = solidMaterial(sh, win, cap, own);
+    const sc = (this.scenery = buildScenery(t, this.shell, sh, q.dense, (def) => (def ? solidMaterial(sh, win, cap, { ...own, ...def }) : mat))); sc.windows.forEach((w, i) => win[i].copy(vec(w)));
     await nextFrame(); if (my !== this.gen) return;
     const sg = new Geo(), st = (this.stands = buildStands(this.shell, t, sh, sg));
     const near = new THREE.Mesh(sg.build(), mat), far = new THREE.Mesh(sc.solid.build(), mat); near.name = 'stands'; far.name = 'scenery'; near.renderOrder = 1; far.renderOrder = 2; far.frustumCulled = near.frustumCulled = false;
@@ -60,7 +60,7 @@ export class Stage {
     this.pads = new Pads(pads, sh); this.root.add(this.pads.group);
     this.keyDir.copy(sh.uKey.value as THREE.Vector3); this.sun.color.copy(new THREE.Color().setRGB(...col(t.key))); this.sun.intensity = t.keyPower * 1.15;
     this.fill.color.setRGB(...col(t.sky)); this.fill.groundColor.setRGB(...col(t.ground)); this.fill.intensity = t.ambient * 0.95; this.placeSun(); this.setQuality(this.quality);
-    this.root.traverse((o) => { o.matrixAutoUpdate = o.name === 'blimp' || o.name === 'shuttle'; o.updateMatrix(); }); this.showing = ''; this.screen();
+    this.root.traverse((o) => { o.matrixAutoUpdate = !!o.userData.moves; o.updateMatrix(); }); this.showing = ''; this.screen();
   }
   private placeSun() {
     const c = this.sun.shadow.camera, d = this.shell?.d; if (!d) return;

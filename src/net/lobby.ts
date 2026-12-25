@@ -11,7 +11,7 @@ export interface LobbySettings { arena: ArenaId | 'any'; mode: ModeId; size: 1 |
 export interface ChatLine { from: string; team: Team; text: string; system?: boolean }
 export interface Me { name: string; look: CarLook; title?: string }
 type Msg = { k: string; [x: string]: any };
-const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ARENAS: ArenaId[] = ['sunset', 'neon', 'snow', 'canyon', 'orbital'];
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ARENAS: ArenaId[] = ['sunset', 'neon', 'snow', 'canyon', 'orbital', 'reef', 'garden', 'volcano'];
 export const makeCode = () => Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 const pid = () => { try { let p = sessionStorage.getItem('boostyard.pid'); if (!p) sessionStorage.setItem('boostyard.pid', (p = Math.random().toString(36).slice(2, 12))); return p; } catch { return Math.random().toString(36).slice(2, 12); } };
@@ -151,7 +151,7 @@ export class Lobby {
     const size = Math.max(s.size, n[0], n[1]);
     if (s.fillBots) for (const t of [0, 1] as Team[]) while (n[t] < size) { const b = this.botFor?.(s.botLevel, t, n[t]) ?? { info: { id: 0, team: t, name: 'Bot ' + (n[t] + 1), look: this.meInfo.look, bot: true, me: false }, profile: { level: s.botLevel, style: 'balanced' } as BotProfile }; b.info.id = slots.length; b.info.bot = true; b.info.me = false; b.info.team = t; slots.push(b); n[t]++; }
     this.slotOf = {}; slots.forEach((q, i) => { if (q.remote) this.slotOf[q.remote] = i; });
-    const req: MatchRequest = { kind: 'online', arena: s.arena === 'any' ? ARENAS[Math.floor(Math.random() * 5)] : s.arena, mode: s.mode, minutes: s.minutes, slots };
+    const req: MatchRequest = { kind: 'online', arena: s.arena === 'any' ? ARENAS[Math.floor(Math.random() * ARENAS.length)] : s.arena, mode: s.mode, minutes: s.minutes, slots };
     this.net = new NetPlay(true, this.slotOf[this.id], slots.map((q) => q.info)); for (const [id, c] of this.conns) { const i = this.slotOf[id]; if (i === undefined) continue; this.net.addGuest(id, i, this.wire(c)); c.send({ k: 'start', req, slot: i }); }
     const mine = structuredClone(req); mine.slots.forEach((q, i) => (q.info.me = i === this.slotOf[this.id])); this.req = req; this.state = 'match'; this.running = true; this.changed(); this.onStart?.(mine, this.net);
   }

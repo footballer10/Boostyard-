@@ -77,7 +77,7 @@ class Backdrop {
   constructor(private view: View, look?: CarLook) { void this.run(look); }
   stop() { this.alive = false; cancelAnimationFrame(this.raf); }
   private async run(look?: CarLook) {
-    const ids: ArenaId[] = ['sunset', 'neon', 'orbital', 'canyon', 'snow'], arena = ids[Math.floor(Date.now() / 3.6e6) % ids.length];
+    const ids: ArenaId[] = ['sunset', 'neon', 'reef', 'orbital', 'garden', 'canyon', 'volcano', 'snow'], arena = ids[Math.floor(Date.now() / 3.6e6) % ids.length];
     const w = new World(); w.goalsOn = true; const infos = [0, 1, 2, 3].map((i) => ({ id: i, team: (i % 2) as 0 | 1, name: '', look: i === 0 && look ? look : i % 2 ? DEFAULT_LOOKS.orange : DEFAULT_LOOKS.blue, bot: true, me: false }));
     for (const i of infos) w.addCar(i.team, i.id); w.kickoff();
     const bots = infos.map((i) => new Bot(i.id, { level: 7, style: 'balanced', seed: i.id }));

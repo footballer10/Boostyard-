@@ -1,6 +1,6 @@
 import type { ArenaId } from '../../game/types.ts';
 
-export type RoofStyle = 'sail' | 'blade' | 'timber' | 'tent' | 'ring';
+export type RoofStyle = 'sail' | 'blade' | 'timber' | 'tent' | 'ring' | 'shell' | 'eave' | 'crag';
 export interface Theme {
   id: ArenaId; name: string; blurb: string;
   floorStyle: number; floorA: string; floorB: string; line: string; gloss: number; rough: number;
@@ -56,7 +56,7 @@ export const THEMES: Record<ArenaId, Theme> = {
     wall: '#3a2230', wallHi: '#6c4048', frame: '#fff0d8', glass: '#ffe6c0', glassLine: 0.5, strip: '#ffe9bd',
     sunAz: 58, sunEl: 24, sunColor: '#fff0c4', sunPower: 0.9,
     keyAz: 58, keyEl: 48, key: '#ffe2b0', keyPower: 2.9, sky: '#8fd0e8', ground: '#a8603c', ambient: 0.95,
-    haze: '#cfaebc', hazeSun: '#ffdcaa', hazeDist: 1000,
+    haze: '#c8a6b8', hazeSun: '#ffd0a0', hazeDist: 1900,
     roof: 'tent', roofTop: '#fff2dc', roofUnder: '#e0a878', steel: '#6a4636', seatsA: '#1d6a70', seatsB: '#2a8a88', concrete: '#a86a4c',
     crowd: ['#ffffff', '#ffd166', '#2ec4b6', '#ff6b6b', '#f7ede2', '#9b5de5'], beam: '#fff0c8', beamPower: 0.25, envPower: 1.3,
     grade: { exposure: 1, contrast: 1.07, saturation: 1.12, lift: [0.006, 0.002, 0], gain: [1.02, 1, 0.97], bloom: 0.42, vignette: 0.24 },
@@ -71,6 +71,39 @@ export const THEMES: Record<ArenaId, Theme> = {
     roof: 'ring', roofTop: '#dfe8f2', roofUnder: '#5a6680', steel: '#8a96ac', seatsA: '#24304c', seatsB: '#33446c', concrete: '#59657c',
     crowd: ['#ffffff', '#8ff0ff', '#ffd166', '#c8b6ff', '#f2f2f2', '#7dffb2'], beam: '#c8f0ff', beamPower: 0.4, envPower: 1.3,
     grade: { exposure: 1, contrast: 1.1, saturation: 1.1, lift: [0, 0.002, 0.008], gain: [1, 1.01, 1.03], bloom: 0.6, vignette: 0.3 },
+  },
+  reef: {
+    id: 'reef', name: 'Coral Deep', blurb: 'A glass bowl on the sea bed. The locals are watching.',
+    floorStyle: 5, floorA: '#96805a', floorB: '#cbb383', line: '#ffffff', gloss: 0.32, rough: 0.6,
+    wall: '#0b3040', wallHi: '#1f6a7a', frame: '#c8fff2', glass: '#8ffff0', glassLine: 0.45, strip: '#9ffff0',
+    sunAz: 24, sunEl: 62, sunColor: '#a8fff0', sunPower: 0.75,
+    keyAz: 24, keyEl: 62, key: '#fff8ea', keyPower: 2.3, sky: '#48b4c8', ground: '#2a6a70', ambient: 0.9,
+    haze: '#0c6486', hazeSun: '#1787a0', hazeDist: 520,
+    roof: 'shell', roofTop: '#ffd9cc', roofUnder: '#ff8f86', steel: '#2c5560', seatsA: '#164c70', seatsB: '#1f6c88', concrete: '#3f7480',
+    crowd: ['#ffffff', '#ffd166', '#ff8fa3', '#7bffe0', '#f4f1de', '#ffb3c6'], beam: '#c8fff4', beamPower: 0.4, envPower: 1.25,
+    grade: { exposure: 1.04, contrast: 1.07, saturation: 1.12, lift: [0, 0.006, 0.012], gain: [1.02, 1.01, 1], bloom: 0.55, vignette: 0.3 },
+  },
+  garden: {
+    id: 'garden', name: 'Petal Isles', blurb: 'Blossom, waterfalls and a very long way down.',
+    floorStyle: 6, floorA: '#43803f', floorB: '#74a650', line: '#fffdf0', gloss: 0.2, rough: 1,
+    wall: '#2b4656', wallHi: '#5f8f90', frame: '#fff3f6', glass: '#ffe0ea', glassLine: 0.45, strip: '#fff0e0',
+    sunAz: -28, sunEl: 17, sunColor: '#ffe2b4', sunPower: 0.9,
+    keyAz: -34, keyEl: 50, key: '#fff0d6', keyPower: 2.8, sky: '#a4ccf2', ground: '#8f9a80', ambient: 0.95,
+    haze: '#bfd6ee', hazeSun: '#ffe4cc', hazeDist: 900,
+    roof: 'eave', roofTop: '#2f6f80', roofUnder: '#e0a27c', steel: '#94423a', seatsA: '#35667e', seatsB: '#4a889a', concrete: '#a89a8e',
+    crowd: ['#ffffff', '#ffc2d6', '#ffe08a', '#a8e6cf', '#cdb4ff', '#f7ede2'], beam: '#fff2d8', beamPower: 0.22, envPower: 1.3,
+    grade: { exposure: 1, contrast: 1.06, saturation: 1.12, lift: [0.006, 0.004, 0.008], gain: [1.02, 1, 1], bloom: 0.45, vignette: 0.2 },
+  },
+  volcano: {
+    id: 'volcano', name: 'Ember Crater', blurb: 'Lava on every side. Mind the paintwork.',
+    floorStyle: 7, floorA: '#2f3a4c', floorB: '#435064', line: '#f2f8ff', gloss: 0.6, rough: 0.45,
+    wall: '#171722', wallHi: '#444052', frame: '#ffe9d0', glass: '#ffd9b4', glassLine: 0.45, strip: '#ffe9c4',
+    sunAz: 14, sunEl: 7, sunColor: '#ff7a3a', sunPower: 0.55,
+    keyAz: -30, keyEl: 58, key: '#fff0e2', keyPower: 2.4, sky: '#7a74a8', ground: '#8a3420', ambient: 0.85,
+    haze: '#34101a', hazeSun: '#9a3214', hazeDist: 620,
+    roof: 'crag', roofTop: '#35303c', roofUnder: '#5a3e44', steel: '#46414e', seatsA: '#2b2c44', seatsB: '#3d3e5c', concrete: '#524c58',
+    crowd: ['#ffffff', '#ffd166', '#9fd8ff', '#f2f2f2', '#c8b6ff', '#ffe9c4'], beam: '#ffe6c8', beamPower: 0.5, envPower: 1.3,
+    grade: { exposure: 1.05, contrast: 1.08, saturation: 1.1, lift: [0.008, 0.001, 0.006], gain: [1.02, 1, 0.99], bloom: 0.65, vignette: 0.3 },
   },
 };
 export const ARENA_NAMES: Record<ArenaId, { name: string; blurb: string }> = THEMES;

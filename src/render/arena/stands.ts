@@ -59,6 +59,9 @@ export function buildStands(sh: Shell, t: Theme, shared: Shared, solid: Geo): St
     if (t.roof === 'blade') return STAND_TOP + 5.5 + 6.5 * u + (Math.floor(b) % 2 ? 0.9 : 0);
     if (t.roof === 'timber') return STAND_TOP + 4.5 + 9 * (1 - Math.abs(u * 1.5 - 0.62)) * 0.8 - 0.2 * c;
     if (t.roof === 'tent') { const pk = Math.exp(-((f - 0.5) ** 2 * 26 + (u - 0.45) ** 2 * 12)); return STAND_TOP + 4 + 2.2 * u + 7.5 * pk - 1.2 * c * c * u; }
+    if (t.roof === 'shell') return STAND_TOP + 4 + 7.5 * Math.sin(u * 1.9) + 2.6 * (1 - c * c) * (0.25 + u) + 0.45 * Math.cos(f * Math.PI * 10) * u;
+    if (t.roof === 'eave') return STAND_TOP + 4.5 + 8 * (1 - u) ** 1.7 + 3.4 * Math.max(0, u - 0.55) ** 1.6 * 2.2 + 1.5 * c ** 4 * u;
+    if (t.roof === 'crag') return STAND_TOP + 5 + 6 * u + (((Math.floor(b) * 7) % 3) - 1) * 1.1 + 2.2 * (f - 0.5) * (Math.floor(b) % 2 ? 1 : -1) * (0.3 + u);
     return STAND_TOP + 6 + 4.5 * Math.sin(u * Math.PI * 0.5);
   };
   for (const sx of [1, -1]) {

@@ -22,6 +22,7 @@ const put = (o: THREE.Object3D, x: number, y: number, z: number, face = 0) => { 
 type V = [number, number, number]; const views: Record<string, { c: V; l: V; f?: number; car?: V; ball?: V; roll?: number }> = {
   chase: { c: [300, -1270, 127], l: [260, 600, 190], car: [300, -1000, 0], ball: [150, 900, 260] },
   kickoff: { c: [0, -4880, 130], l: [0, 0, 200], car: [0, -4608, 0], ball: [0, 0, 93] },
+  back: { c: [-300, 1270, 127], l: [-260, -600, 190], car: [-300, 1000, 0], ball: [-150, -900, 260] },
   goal: { c: [200, 2500, 150], l: [0, 5120, 330], car: [190, 2780, 0], ball: [-200, 3900, 120] },
   side: { c: [1500, 300, 130], l: [4096, 700, 380], car: [1770, 330, 0], ball: [2600, 600, 200] },
   wall: { c: [3900, -600, 900], l: [2600, 1800, 300], car: [3960, -330, 850], ball: [1500, 1500, 500] },
@@ -38,6 +39,6 @@ const draw = (dt: number) => { t += dt; frame.t = t; place(); stage.update(frame
 const load = async (n: ArenaId) => { id = n; stage.setScore(2, 1, '3:47'); await stage.load(n, shape, pads); stage.excite(0.35); };
 Object.assign(window, { shot: async (v: string, o: { goal?: number; dt?: number; speed?: number } = {}) => { view = v; if (o.goal !== undefined) stage.goal(o.goal as 0 | 1, 0, o.goal ? -5120 : 5120, 100); post.speed(o.speed ?? 0); draw(o.dt ?? 0.5); draw(0.02); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, loadArena: load, setQ: (x: Quality) => { q = x; stage.setQuality(x); post.setQuality(x); }, stage, scene, renderer });
 load(id).then(() => { (window as unknown as { ready: boolean }).ready = true; const loop = () => { if (!live) return; requestAnimationFrame(loop); const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; draw(dt); out.textContent = `${id} ${q} ${view}\n${renderer.info.render.calls} calls ${renderer.info.render.triangles} tris\n${(1 / Math.max(dt, 0.001)).toFixed(0)} fps`; }; loop(); });
-addEventListener('keydown', (e) => { const k = '12345'.indexOf(e.key); if (k >= 0) void load(ids[k]); if (e.key === 'v') { const n = Object.keys(views); view = n[(n.indexOf(view) + 1) % n.length]; } if (e.key === 'g') stage.goal(0, 0, 5120, 100); });
+addEventListener('keydown', (e) => { const k = '12345678'.indexOf(e.key); if (k >= 0) void load(ids[k]); if (e.key === 'v') { const n = Object.keys(views); view = n[(n.indexOf(view) + 1) % n.length]; } if (e.key === 'g') stage.goal(0, 0, 5120, 100); });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; post.setSize(innerWidth, innerHeight, 1); });
 void live;

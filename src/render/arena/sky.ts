@@ -55,6 +55,42 @@ const SKY: Record<ArenaId, string> = {
     vec2 p=d.xz/(e+.2); float f=fbm2(rot(p,.3)*vec2(.7,2.6)+3.); c=mix(c,vec3(1.,.97,.9),smoothstep(.55,.85,f)*.45*smoothstep(.15,.4,e)*(1.-m2));
     float s2=acos(clamp(dot(d,uSun),-1.,1.)); c=mix(c,vec3(2.,1.95,1.7),1.-smoothstep(.040,.046,s2)); c+=${c3('#ffe8b0')}*exp(-s2*8.)*.5;
     return c; }`,
+  reef: `
+  vec3 sky(vec3 d){
+    float e=max(d.y,0.), sd=max(dot(d,uSun),0.);
+    vec3 c=mix(${c3('#0c6486')},${c3('#1590a8')},smoothstep(0.,.38,e)); c=mix(c,${c3('#4fd6d4')},smoothstep(.35,1.,e)); c=mix(c,${c3('#04283e')},smoothstep(0.,-.5,d.y));
+    c*=.82+.36*fbm3(d*vec3(3.,5.,3.)+4.);
+    vec3 tx=normalize(cross(uSun,vec3(0.,1.,.01))), ty=cross(uSun,tx); float an=atan(dot(d,tx),dot(d,ty)); vec2 rp=vec2(cos(an),sin(an))*5.; float ray=smoothstep(.42,.72,fbm2(rp+3.)); c+=${c3('#8ffce8')}*ray*pow(sd,1.6)*.20*smoothstep(-.25,.35,d.y);
+    // the surface seen from below: a bright moving net, brightest round the sun
+    vec2 p=d.xz/(e+.10)*1.7; float w=fbm2(p*.8+2.), n=1.-abs(fbm2(p*1.5+w*2.2)*2.-1.), n4=1.-abs(fbm2(p.yx*2.6+w*1.4+7.)*2.-1.); float net=pow(smoothstep(.74,1.,n),2.)+.5*pow(smoothstep(.8,1.,n4),2.);
+    c+=${c3('#a8fff0')}*net*smoothstep(.16,.62,e)*(.30+.9*pow(sd,3.)); c+=${c3('#d8fff0')}*(pow(sd,6.)*.30+pow(sd,60.)*1.1);
+    return c; }`,
+  garden: `
+  vec3 sky(vec3 d){
+    float e=max(d.y,0.), t=toSun(d), sd=max(dot(d,uSun),0.);
+    vec3 c=mix(mix(${c3('#dfe6f4')},${c3('#ffdcb8')},t),mix(mix(${c3('#a4ccf0')},${c3('#f6c9c4')},t*t*.8),mix(${c3('#5a9ee2')},${c3('#2a66b8')},smoothstep(.4,1.,e)),smoothstep(.10,.46,e)),smoothstep(0.,.20,e));
+    c+=${c3('#ffd8a0')}*(pow(sd,5.)*.28+pow(sd,40.)*.5);
+    vec2 p=d.xz/(e+.16); vec2 q=rot(p,.9)*vec2(.6,2.1); float w=fbm2(q*.6+14.); float f=fbm2(q+w*1.4), g=fbm2(q+w*1.4+rot(uSun.xz,.9)*.2); float m=smoothstep(.52,.82,f)*smoothstep(.06,.26,e); c=mix(c,mix(${c3('#c9c8e8')},${c3('#fff2e6')},clamp(.55+(f-g)*3.,0.,1.)),m*.7);
+    // towering morning clouds
+    vec3 b=vec3(d.x,d.y*1.8,d.z)*4.6; float a0=n3(vec3(d.x,0.,d.z)*2.4+31.), top=.05+.26*smoothstep(.30,.80,a0); float puff=fbm3(b+17.), pf2=fbm3(b+17.+uSun*.40); float k=puff*1.18-smoothstep(-.02,top*1.9,e)*.72;
+    float m2=smoothstep(.23,.285,k)*step(0.,d.y+.02); float li=clamp(.46+(puff-pf2)*3.6+e*.9,0.,1.); vec3 cb=mix(mix(${c3('#a9a8d4')},${c3('#d8a4b4')},t),mix(${c3('#fff4ee')},${c3('#ffe6c4')},t),li); c=mix(c,cb,m2*.93);
+    // a sea of cloud below
+    if(d.y<.03){ vec2 s=d.xz/(max(-d.y,0.)+.07)*1.1; float v=fbm2(s*.55+3.), h=fbm2(s*.9+v*1.8), h2=fbm2(s*.9+v*1.8-uSun.xz*.16); vec3 cs=mix(mix(${c3('#8fa2d0')},${c3('#c49ab4')},t),mix(${c3('#f2f4ff')},${c3('#ffe8d2')},t),clamp(.52+(h-h2)*4.2+(h-.5)*.8,0.,1.)); vec3 far=mix(${c3('#e4e8f6')},${c3('#ffe0c0')},t); c=mix(c,mix(far,cs,smoothstep(.0,-.16,d.y)),smoothstep(.03,-.015,d.y)); }
+    float s2=acos(clamp(dot(d,uSun),-1.,1.)); c=mix(c,vec3(2.,1.85,1.5),1.-smoothstep(.040,.045,s2)); c+=${c3('#ffd8a0')}*exp(-s2*8.)*.5;
+    return c; }`,
+  volcano: `
+  vec3 sky(vec3 d){
+    float e=max(d.y,0.), t=toSun(d), sd=max(dot(d,uSun),0.), az=atan(d.x,-d.z);
+    vec3 hot=mix(${c3('#ffc04a')},mix(${c3('#e8401c')},mix(${c3('#6a1838')},${c3('#0e0c26')},smoothstep(.34,.80,e)),smoothstep(.13,.42,e)),smoothstep(0.,.20,e));
+    vec3 cold=mix(${c3('#a83018')},mix(${c3('#4a1636')},${c3('#0c0b22')},smoothstep(.22,.66,e)),smoothstep(0.,.26,e)); vec3 c=mix(cold,hot,smoothstep(.30,1.,t));
+    // smoke, lit from below by the lava
+    vec2 p=d.xz/(e+.20); float w=fbm2(p*.7+6.); float f=fbm2(p*1.1+w*1.9), g=fbm2(p*1.1+w*1.9+normalize(d.xz+1e-4)*.16); float m=smoothstep(.40,.66,f)*smoothstep(.02,.16,e); float li=clamp(.35+(g-f)*3.8,0.,1.);
+    vec3 cl=mix(${c3('#120d1c')},mix(${c3('#54183a')},${c3('#ff7a2c')},pow(li,1.6)*(1.-smoothstep(.1,.75,e))),li*(1.-.55*smoothstep(.2,.9,e))); c=mix(c,cl*(1.+.7*pow(sd,4.)),m*.88);
+    vec3 sp=d*170.; vec3 ip=floor(sp); float h=h31(ip); c+=vec3(1.,.92,.85)*step(.9958,h)*smoothstep(.42,.08,length(fract(sp)-.5))*smoothstep(.30,.62,e)*(1.-m)*1.5;
+    // ash columns over the two cones
+    for(int i=0;i<2;i++){ float a0=i==0?.20:2.72, base=i==0?.40:.33; float da=az-a0-(e-base)*.55; da=atan(sin(da),cos(da)); float wd=.05+(e-base)*.42; vec3 q=vec3(d.x,d.y*.9,d.z)*7.; float n=fbm3(q+float(i)*9.), n5=fbm3(q+float(i)*9.+vec3(0.,.35,0.)); float k=(1.-abs(da)/max(wd,.01))*.9+(n-.5)*2.1; float mm=smoothstep(.08,.30,k)*smoothstep(base-.05,base+.02,e)*(1.-smoothstep(.75,1.,e)); float lt=clamp(.35+(n5-n)*4.,0.,1.)*exp(-(e-base)*4.2); c=mix(c,mix(${c3('#1a1320')},${c3('#ff6a24')},lt)*(1.+lt),mm*.95); }
+    c+=${c3('#ff7a30')}*(pow(sd,8.)*.20);
+    return c; }`,
   orbital: `
   uniform vec3 uPl;
   vec3 sky(vec3 d){

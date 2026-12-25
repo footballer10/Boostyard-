@@ -116,6 +116,25 @@ void main(){
   c*=.90+.2*nf.r; c*=.90+.2*nz.g; vec4 n4=texture2D(uNoise,p*.06); c*=1.-.16*(1.-smoothstep(0.,.22,n4.a))*exp(-dist*.012);
   float sand=smoothstep(.15,.95,(nz.g+nf.g*.35)-smoothstep(uGoal.w-.2,uGoal.w+4.5,w)*.95); c=mix(c,vec3(.60,.33,.17)*(.8+.4*nf.r),sand*.85); gloss*=1.-sand;
   N=normalize(vec3((nf.r-.5)*.3,1.,(ng.r-.5)*.3));
+#elif STYLE==5
+  float near=exp(-dist*.035); float rp=sin((p.y+p.x*.25+(nz.g-.5)*13.+(nf.g-.5)*1.4)*2.5);
+  c=mix(uA,uB,clamp(.5+rp*.34*near+(nz.g-.5)*.9,0.,1.)); c*=.86+.28*mix(.5,ng.r,near);
+  vec2 sq=p/vec2(6.4,3.2); float row=floor(sq.y), sl=99.; for(int i=0;i<2;i++){ float rw=row+float(i); vec2 o=vec2(fract(sq.x+.5*mod(rw,2.))-.5,(sq.y-rw)*.5); float k=length(o); if(sl>90.||k<.5) sl=abs(k-.5)*6.4; }
+  float shl=ln(sl,.07); c=mix(c,vec3(.62,.80,.78)*(.8+.4*nz.r),shl*.42); gloss+=shl*.8;
+  float a1=texture2D(uNoise,p*.030+vec2(uTime*.012,uTime*.007)).a, a2=texture2D(uNoise,p.yx*.037-vec2(uTime*.009,uTime*.011)).a; float cau=exp(-a1*5.5)*.7+exp(-a2*5.5)*.7+exp(-(a1+a2)*4.)*1.2; c*=.88+cau*.42;
+  N=normalize(vec3((nf.r-.5)*.12,1.,(ng.r-.5)*.12+cos(rp)*.03*near));
+#elif STYLE==6
+  float near=exp(-dist*.05); float rr=length(p/sc)/5.2, tri=abs(fract(rr*.5+.25)-.5)*2.; float mow=smoothstep(.5-.02-fwidth(rr),.5+.02+fwidth(rr),tri);
+  c=mix(uA,uB,mow*.85+.15*nz.g); c*=1.+(nf.r-.5)*.30+(ng.r-.5)*.6*near; c*=.93+.14*nz.g;
+  vec2 pc=p*1.5, ip=floor(pc); vec2 h2=fract(sin(vec2(dot(ip,vec2(12.98,78.23)),dot(ip,vec2(39.34,11.13))))*43758.54); float an=h2.x*6.28; vec2 pq=fract(pc)-.5-(h2-.5)*.5; pq=vec2(pq.x*cos(an)-pq.y*sin(an),pq.x*sin(an)+pq.y*cos(an));
+  float dens=.03+.5*(1.-smoothstep(uGoal.w,uGoal.w+9.,w))*smoothstep(.35,.7,nz.g+.1); float pe=step(fract(h2.x*17.3+h2.y*5.7),dens)*(1.-smoothstep(.13,.13+fwidth(pc.x)+.02,length(pq*vec2(1.,1.9)))); 
+  c=mix(c,vec3(.95,.55,.68)*(.8+.4*h2.y),pe*.9); c=mix(c,vec3(.85,.52,.62),dens*.10);
+  N=normalize(vec3((nf.r-.5)*.22,1.,(ng.r-.5)*.22));
+#elif STYLE==7
+  vec2 hs=p/3.0; const vec2 hr=vec2(1.,1.7320508); vec2 ha=mod(hs,hr)-hr*.5, hb=mod(hs-hr*.5,hr)-hr*.5; vec2 hg=dot(ha,ha)<dot(hb,hb)?ha:hb; vec2 hid=hs-hg; float h1=fract(sin(dot(floor(hid*2.+.5),vec2(12.98,78.23)))*43758.5); vec2 ag=abs(hg); float hx=(.5-max(dot(ag,hr*.5),ag.x))*3.0;
+  float f=fwidth(hx); c=mix(uA,uB,h1)*(.84+.32*nf.r); float bev=1.-smoothstep(.05,.30,hx); c*=1.+.30*bev*clamp(dot(normalize(hg+1e-4),normalize(uKey.xz)),-1.,1.); float seam=(1.-smoothstep(.03,.05+f*1.3,hx))*min(1.,.10/f); c*=1.-.6*seam;
+  float edge=1.-smoothstep(uGoal.w,uGoal.w+7.,w); em+=vec3(.95,.13,.02)*seam*edge*(.35+.65*smoothstep(.35,.7,nz.g+.12*sin(uTime*.6+nz.r*9.)))*.55;
+  rough=mix(.30,.62,h1); N=normalize(vec3((h1-.5)*.05+(nf.r-.5)*.06,1.,(fract(h1*7.3)-.5)*.05+(ng.r-.5)*.06));
 #else
   float hx=hexLine(p,5.12); vec2 hp=p/5.12; c=mix(uA,uB,smoothstep(.35,.65,nz.g)); float f=fwidth(hx);
   float seam=1.-smoothstep(.04,.04+f*1.2+.02,hx); float inner=ln(hx-.32,.03); c*=.9+.2*nf.r; c*=1.+.35*inner; c*=1.-.65*seam*min(1.,.12/f);
@@ -161,7 +180,7 @@ void main(){
 
 const WALL_VS = 'attribute vec4 aw; varying vec4 vA; varying vec3 vW,vN;';
 const WALL_FS = /* glsl */`
-uniform vec3 uWall,uWallHi; uniform float uRib; uniform samplerCube uSky; varying vec4 vA; varying vec3 vW,vN;
+uniform vec3 uWall,uWallHi; uniform float uRib; uniform sampler2D uNoise; uniform samplerCube uSky; varying vec4 vA; varying vec3 vW,vN;
 void main(){
   // vA: metres along the wall, metres up the profile from the floor edge, 0..1 up the solid part, height of the glass line
   vec3 N=normalize(vN), V=normalize(cameraPosition-vW); float s=vA.x, u=vA.y, f=vA.z, y=vW.y;
@@ -171,10 +190,27 @@ void main(){
   c=mix(c,tm*.26,tint*.26*(1.-.5*f));
   // sweeping blades of colour that climb the ramp towards the goals
   float dirz=sign(vW.z)*sign(vN.x*vW.z+1e-5); float sw=(s*(vN.x>0.?1.:-1.)*sign(1.)+0.)/uRib; float k=fract(cell*2.+u*.16*(vN.x>0.?1.:-1.)); float blade=smoothstep(.0,.0+fwidth(cell)*3.+.01,k)*(1.-st(.42,k));
+  vec3 glowc=vec3(0.); vec4 wn=texture2D(uNoise,vec2(s*.035,u*.05)), wf=texture2D(uNoise,vec2(s*.21,u*.3));
+#if STYLE==0
   c*=1.+.55*blade*(1.-f*.5);
+#elif STYLE==1
+  { float bl=floor(u*1.6), bx=s*.5+fract(sin(bl*7.7)*91.)*9.; float on=step(.55,fract(sin(floor(bx)*12.98+bl*78.2)*43758.5)); float bar=(1.-smoothstep(.10,.16,abs(fract(u*1.6)-.5)))*on; glowc+=mix(vec3(.12,.20,.8),tm*.55,tint)*bar*.42*(1.-.5*f); c*=.85+.3*wf.r; }
+#elif STYLE==2
+  { float fr=smoothstep(.30,.75,wn.g+(wf.g-.5)*.5+.30-u*.13); c=mix(c,vec3(.46,.62,.76)*(.85+.3*wf.r),fr*.62); c*=1.+.35*blade*(1.-fr); }
+#elif STYLE==3
+  { float ly=u*1.35+(wn.g-.5)*1.3; float b=fract(ly), id=fract(sin(floor(ly)*91.7)*431.); vec3 st=mix(vec3(.33,.10,.055),vec3(.50,.25,.12),id); c=mix(st,st*.72,smoothstep(.80,.95,b))*(.82+.36*wf.r); c=mix(c,tm*.22,tint*.30); }
+#elif STYLE==4
+  { vec2 pn=vec2(fract(cell*2.),fract(u*.42)); float pm=step(.045,pn.x)*step(pn.x,.955)*step(.06,pn.y)*step(pn.y,.94); float id=fract(sin(dot(floor(vec2(cell*2.,u*.42)),vec2(12.98,78.2)))*43758.5); vec3 pc=mix(vec3(.20,.24,.31),vec3(.42,.47,.55),step(.45,id)); c=mix(c*.6,mix(pc,tm*.30,step(.80,id)*tint),pm*.9); }
+#elif STYLE==5
+  { float wv=u*.95+.42*abs(sin(s*.74+floor(u*.95)*1.57)); float b=fract(wv); c=mix(c,mix(vec3(.10,.42,.46),tm*.30+vec3(.05,.10,.10),tint*.55),(1.-smoothstep(.0,.75,b))*.75); float a1=texture2D(uNoise,vec2(s*.05+uTime*.01,vW.y*.05-uTime*.012)).a; glowc+=vec3(.10,.42,.40)*exp(-a1*3.2)*.22; }
+#elif STYLE==6
+  { float la=min(abs(fract((s+u)*.42)-.5),abs(fract((s-u)*.42)-.5)); vec3 wood=mix(vec3(.62,.55,.46),tm*.42+vec3(.20,.17,.14),tint*.6)*(.86+.28*wf.r); c=mix(wood,wood*.42,1.-smoothstep(.035,.055+fwidth(s)*.42,la)); c=mix(c,uWall,smoothstep(.72,.80,f)); }
+#elif STYLE==7
+  { c=mix(vec3(.050,.050,.068),vec3(.115,.108,.135),wn.r)*(.75+.5*wf.g); c=mix(c,tm*.20,tint*.22); float cr=texture2D(uNoise,vec2(s*.055,u*.075)).a; float lv=exp(-cr*22.)*(1.-smoothstep(1.2,5.,u)); glowc+=vec3(1.,.20,.03)*lv*(.45+.3*sin(uTime*.8+s*.4))*(1.-tint*.55); }
+#endif
   float seam=max(ln(fract(cell*1.+.5)*uRib-uRib*.5,.03),ln(u-4.6,.025)); c*=1.-.45*seam;
   float sh=getShadowMask(); vec3 light=uKeyCol*max(dot(N,uKey),0.)*sh*.8+mix(uAmbDn,uAmbUp,N.y*.5+.5);
-  vec3 colr=c*light*.6;
+  vec3 colr=c*light*.6+glowc;
   // light strips
   vec3 lc=mix(uStrip,tm*1.25,tint*.85);
   float rib=ln(uRib*.5-fc,.075), ribG=exp(-abs(uRib*.5-fc)*2.2);
@@ -293,7 +329,7 @@ export function buildShell(shape: import('../../sim/arena.ts').ArenaShape, t: Th
   }
   const toGeo = (g: Geo) => { const b = g.build(); b.setAttribute('aw', b.getAttribute('aux')); b.deleteAttribute('aux'); b.deleteAttribute('color'); b.deleteAttribute('uv'); return b; };
   const vmain = 'vW=(modelMatrix*vec4(position,1.)).xyz; vN=normal; vA=aw;';
-  const wm = new THREE.Mesh(toGeo(solid), litMaterial(shared, { ...own, uWall: { value: vec(t.wall) }, uWallHi: { value: vec(t.wallHi) } }, WALL_VS, vmain, WALL_FS));
+  const wm = new THREE.Mesh(toGeo(solid), litMaterial(shared, { ...own, uWall: { value: vec(t.wall) }, uWallHi: { value: vec(t.wallHi) } }, WALL_VS, vmain, WALL_FS, { defines: { STYLE: t.floorStyle } }));
   wm.receiveShadow = true; wm.name = 'wall'; group.add(wm);
   const plainVS = 'attribute vec4 aw; varying vec4 vA; varying vec3 vW,vN; void main(){ vA=aw; vN=normal; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
   const glassMat = (ce: boolean) => new THREE.ShaderMaterial({

@@ -1,6 +1,6 @@
 // Shared shapes between simulation, drawing, sound, menus, career and online play. Change with care.
 export type Team = 0 | 1;                       // 0 = blue (defends -y), 1 = orange
-export type ArenaId = 'sunset' | 'neon' | 'snow' | 'canyon' | 'orbital';
+export type ArenaId = 'sunset' | 'neon' | 'snow' | 'canyon' | 'orbital' | 'reef' | 'garden' | 'volcano';
 export type ModeId = 'soccar' | 'hoops' | 'puck' | 'power';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 

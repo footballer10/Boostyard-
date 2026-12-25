@@ -2,26 +2,28 @@ import * as THREE from 'three';
 import type { Theme } from './themes.ts';
 import { COMMON_GLSL, dirOf, type Shared, type Shell } from './shell.ts';
 import { norm, type Glow } from './stands.ts';
+import { garden, reef, volcano } from './places.ts';
+import { gates } from './gates.ts';
 import { Geo, clamp01, col, lerp, mix3, mul3, rng, smooth, type V3 } from './util.ts';
 
 export interface Scenery { solid: Geo; extra: THREE.Object3D[]; glows: Glow[]; windows: [string, string, string]; cap: string; tick?: (t: number) => void }
 const TAU = Math.PI * 2;
-const polar = (azDeg: number, r: number): [number, number] => { const a = (azDeg * Math.PI) / 180; return [Math.sin(a) * r, -Math.cos(a) * r]; };
+export const polar = (azDeg: number, r: number): [number, number] => { const a = (azDeg * Math.PI) / 180; return [Math.sin(a) * r, -Math.cos(a) * r]; };
 
 // small value noise for shapes built on the processor
 const H = (x: number, y: number) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-function vn(x: number, y: number) { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return lerp(lerp(H(i, j), H(i + 1, j), u), lerp(H(i, j + 1), H(i + 1, j + 1), u), v); }
-function fbm(x: number, y: number, o = 5) { let a = 0.5, s = 0; for (let i = 0; i < o; i++) { s += a * vn(x, y); [x, y] = [1.6 * x + 1.2 * y + 3.1, -1.2 * x + 1.6 * y + 7.7]; a *= 0.5; } return s; }
-function ridge(x: number, y: number, o = 5) { let a = 0.5, s = 0, w = 1; for (let i = 0; i < o; i++) { const n = (1 - Math.abs(vn(x, y) * 2 - 1)) ** 2 * w; s += a * n; w = clamp01(n * 1.6); [x, y] = [1.6 * x + 1.2 * y + 3.1, -1.2 * x + 1.6 * y + 7.7]; a *= 0.5; } return s; }
+export function vn(x: number, y: number) { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return lerp(lerp(H(i, j), H(i + 1, j), u), lerp(H(i, j + 1), H(i + 1, j + 1), u), v); }
+export function fbm(x: number, y: number, o = 5) { let a = 0.5, s = 0; for (let i = 0; i < o; i++) { s += a * vn(x, y); [x, y] = [1.6 * x + 1.2 * y + 3.1, -1.2 * x + 1.6 * y + 7.7]; a *= 0.5; } return s; }
+export function ridge(x: number, y: number, o = 5) { let a = 0.5, s = 0, w = 1; for (let i = 0; i < o; i++) { const n = (1 - Math.abs(vn(x, y) * 2 - 1)) ** 2 * w; s += a * n; w = clamp01(n * 1.6); [x, y] = [1.6 * x + 1.2 * y + 3.1, -1.2 * x + 1.6 * y + 7.7]; a *= 0.5; } return s; }
 
 // Ground ring made of a polar grid. Rings are spaced further apart with distance.
-function terrain(g: Geo, r0: number, r1: number, nA: number, nR: number, h: (x: number, z: number, r: number) => number, c: (x: number, z: number, y: number, ny: number) => V3) {
+export function terrain(g: Geo, r0: number, r1: number, nA: number, nR: number, h: (x: number, z: number, r: number) => number, c: (x: number, z: number, y: number, ny: number) => V3) {
   const e = 2.5, base = g.n;
   for (let j = 0; j <= nR; j++) { const r = r0 * (r1 / r0) ** (j / nR);
     for (let i = 0; i <= nA; i++) { const a = (i / nA) * TAU, x = Math.sin(a) * r, z = -Math.cos(a) * r, y = h(x, z, r); const n = norm([h(x - e, z, Math.hypot(x - e, z)) - h(x + e, z, Math.hypot(x + e, z)), 2 * e, h(x, z - e, Math.hypot(x, z - e)) - h(x, z + e, Math.hypot(x, z + e))]); g.v([x, y, z], n, 0, 0, c(x, z, y, n[1])); } }
   for (let j = 0; j < nR; j++) for (let i = 0; i < nA; i++) { const a = base + j * (nA + 1) + i; g.tri(a, a + 1, a + nA + 2); g.tri(a, a + nA + 2, a + nA + 1); }
 }
-function plinth(g: Geo, sh: Shell, y0: number, c: V3, line: V3) {
+export function plinth(g: Geo, sh: Shell, y0: number, c: V3, line: V3) {
   g.kind = [0, 0, 0, 0]; const rx = sh.d.hx + 46, rz = sh.d.hz + 40; g.color = c; const sides = 40;
   for (let i = 0; i < sides; i++) { const a = (i / sides) * TAU, b = ((i + 1) / sides) * TAU, f = (t: number, k: number, y: number): V3 => [Math.cos(t) * rx * k, y, Math.sin(t) * rz * k], n = (t: number): V3 => norm([Math.cos(t) / rx, 0.1 / rx, Math.sin(t) / rz]);
     const p = g.v(f(a, 1, -0.6), [0, 1, 0]); g.v(f(b, 1, -0.6), [0, 1, 0]); g.v([0, -0.6, 0], [0, 1, 0]); g.tri(p, p + 1, p + 2);
@@ -59,23 +61,27 @@ function water(shared: Shared, y: number, deep: string, shallow: string): THREE.
   const me = new THREE.Mesh(discGeo(60, 1700, y), m); me.name = 'water'; return me;
 }
 // Falling or drifting specks that stay outside the glass, so play is never obscured.
-function weather(shared: Shared, sh: Shell, n: number, kind: 0 | 1 | 2, c: V3): THREE.Mesh {
+export function weather(shared: Shared, sh: Shell, n: number, kind: 0 | 1 | 2 | 3 | 4 | 5, c: V3): THREE.Mesh {
   const r = rng(5), g = new THREE.InstancedBufferGeometry(), a = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) a[i] = r();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('ia', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
-  const vel = kind === 0 ? 'vec3(-5.,-46.,3.)' : kind === 1 ? 'vec3(1.6,-2.6,.9)' : 'vec3(2.2,.25,1.2)';
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...shared, uC: { value: new THREE.Vector3(...c) } }, defines: { KIND: kind }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  const vel = kind === 0 ? 'vec3(-5.,-46.,3.)' : kind === 1 ? 'vec3(1.6,-2.6,.9)' : kind === 3 ? 'vec3(.2,3.6,.1)' : kind === 4 ? 'vec3(2.6,-1.5,1.4)' : kind === 5 ? 'vec3(1.8,-3.4,1.1)' : 'vec3(2.2,.25,1.2)';
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...shared, uC: { value: new THREE.Vector3(...c) } }, defines: { KIND: kind }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: kind === 4 ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor,
     vertexShader: `uniform float uTime; uniform vec4 uDim; uniform vec3 uC; attribute vec4 ia; varying vec2 u; varying vec3 vC; void main(){ u=position.xy; vec3 bx=vec3(uDim.x*2.+110.,64.,uDim.y*2.+110.); vec3 v=${vel}*(.8+.4*ia.w); vec3 p=mod(ia.xyz*bx+v*uTime,bx)-bx*vec3(.5,0.,.5);
       #if KIND!=0
       p.xz+=vec2(sin(uTime*.7+ia.w*40.),cos(uTime*.6+ia.x*30.))*1.2;
       #endif
       vec4 q=viewMatrix*vec4(p,1.); float d=-q.z;
-      #if KIND==0
+      #if KIND==4
+      { float z=max(.11*(.7+.6*ia.w),d*.0016), a=uTime*(1.+ia.w*2.)+ia.x*40., f=.35+.65*abs(sin(uTime*(1.3+ia.y)+ia.z*30.)); vec2 e=position.xy*vec2(1.,.6*f)*z; q.xy+=vec2(e.x*cos(a)-e.y*sin(a),e.x*sin(a)+e.y*cos(a)); vC=uC*(.75+.35*ia.w)*(.8+.3*f); }
+      #elif KIND==5
+      { float fl=.55+.45*sin(uTime*(3.+ia.w*6.)+ia.x*50.); q.xy+=position.xy*max(.055*(.6+ia.w),d*.0013); vC=uC*fl*fl*(.4+1.4*ia.w*ia.w); }
+      #elif KIND==0
       vec3 a=mat3(viewMatrix)*normalize(v); vec2 s=normalize(vec2(-a.y,a.x)); q.xyz+=a*position.y*1.1; q.xy+=s*position.x*max(.018,d*.0009); vC=uC*.55;
       #else
-      float sz=${kind === 1 ? '.075' : '.05'}*(.6+ia.w); q.xy+=position.xy*max(sz,d*.0014); vC=uC*(.5+.5*ia.w);
+      float sz=${kind === 1 ? '.075' : kind === 3 ? '.16' : '.05'}*(.6+ia.w); q.xy+=position.xy*max(sz,d*.0014); vC=uC*(.5+.5*ia.w);
       #endif
       bool ins=abs(p.x)<uDim.x+2.5&&abs(p.z)<uDim.y+2.5&&p.y<uDim.z+.5; gl_Position=ins?vec4(2.,2.,2.,1.):projectionMatrix*q; }`,
-    fragmentShader: `varying vec2 u; varying vec3 vC; void main(){ ${kind === 0 ? 'float a=(1.-u.x*u.x)*(1.-u.y*u.y);' : 'float a=clamp(1.-dot(u,u),0.,1.);'} gl_FragColor=vec4(vC*a,1.); }` }));
+    fragmentShader: `varying vec2 u; varying vec3 vC; void main(){ ${kind === 0 ? 'float a=(1.-u.x*u.x)*(1.-u.y*u.y);' : kind === 3 ? 'float r=length(u); float a=smoothstep(1.,.85,r)*(.12+.9*smoothstep(.45,.9,r))+1.2*smoothstep(.3,.0,length(u-vec2(-.35,.4)));' : kind === 4 ? 'float a=smoothstep(1.,.8,length(u));' : 'float a=clamp(1.-dot(u,u),0.,1.);'} gl_FragColor=vec4(vC*a,a); }` }));
   m.frustumCulled = false; m.renderOrder = 4; m.name = 'weather'; return m;
 }
 function balloon(g: Geo, x: number, y: number, z: number, R: number, a: V3, b: V3) {
@@ -84,14 +90,14 @@ function balloon(g: Geo, x: number, y: number, z: number, R: number, a: V3, b: V
   for (let i = s; i < g.n; i++) { const seg = Math.floor((i - s) / 4) % n; const c = seg % 4 < 2 ? a : b; g.colr[i * 3] = c[0]; g.colr[i * 3 + 1] = c[1]; g.colr[i * 3 + 2] = c[2]; }
   g.color = [0.25, 0.14, 0.08]; g.box(x, y - R * 1.75, z, R * 0.34, R * 0.28, R * 0.34); for (const k of [-1, 1]) g.beam([x + k * R * 0.16, y - R * 1.48, z], [x + k * R * 0.3, y - R * 0.95, z], R * 0.012); g.kind = [2, 2.2, 0, 0]; g.color = [1, 0.6, 0.2]; g.box(x, y - R * 1.3, z, R * 0.09, R * 0.12, R * 0.09);
 }
-function mover(g: Geo, mat: THREE.Material, name: string) { const m = new THREE.Mesh(g.build(), mat); m.name = name; m.frustumCulled = false; return m; }
-function blimp(c1: V3, c2: V3, lamp: V3): Geo {
+export function mover(g: Geo, mat: THREE.Material, name: string) { const m = new THREE.Mesh(g.build(), mat); m.name = name; m.frustumCulled = false; m.userData.moves = true; return m; }
+export function blimp(c1: V3, c2: V3, lamp: V3): Geo {
   const g = new Geo(), n = 18, N = 14; const P = (i: number, j: number): V3 => { const t = i / N, x = (t - 0.5) * 34, r = 5.2 * Math.sqrt(Math.max(0, Math.sin(Math.PI * t ** 0.8))), a = (j / n) * TAU; return [x, Math.sin(a) * r, Math.cos(a) * r]; };
   for (let i = 0; i < N; i++) for (let j = 0; j < n; j++) { g.color = i === 3 || i === 4 ? c2 : c1; const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], k = g.n; for (const p of q) g.v(p, norm([(p[0] / 17) * 0.45, p[1] / 5, p[2] / 5])); g.tri(k, k + 1, k + 2); g.tri(k, k + 2, k + 3); }
   g.color = c2; for (const a of [0, 1, 2, 3]) { const y = Math.cos((a * Math.PI) / 2), z = Math.sin((a * Math.PI) / 2); g.beam([12, y * 3, z * 3], [16.5, y * 7, z * 7], 1.6, 0.9); } g.color = mul3(c1, 0.4); g.box(-1, -7, 0, 7, 2, 2.2); g.kind = [2, 2.4, 0, 0]; g.color = lamp; for (const s of [1, -1]) g.quad([-9, -1.6, s * 5.35], [7, -1.6, s * 5.35], [7, 1.6, s * 5.35], [-9, 1.6, s * 5.35], [0, 0, s]); g.kind = [2, 4, 2, 0]; g.color = [1, 0.1, 0.1]; g.box(-1, -7.5, 0, 0.6, 0.5, 0.6); return g;
 }
 
-export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number, moverMat: () => THREE.Material): Scenery {
+export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number, moverMat: (defines?: Record<string, number>) => THREE.Material): Scenery {
   const g = new Geo(), r = rng(t.id.length * 101 + 3), glows: Glow[] = [], extra: THREE.Object3D[] = []; let windows: [string, string, string] = ['#ffd08a', '#ffe8c0', '#9fd8ff'], cap = '#ffffff', tick: Scenery['tick'];
   const city = (rings: [number, number, number, number, number][], y0: number, pal: V3[], lit: number, keep: (az: number, r: number) => number, neon?: V3[]) => {
     for (const [r0, r1, n, h0, h1] of rings) for (let i = 0; i < n; i++) { const az = ((i + r() * 0.8) / n) * 360, R = lerp(r0, r1, r()), k = keep(az, R); if (k <= 0) continue; const [x, z] = polar(az, R); if (Math.abs(x) < sh.d.hx + 62 && Math.abs(z) < sh.d.hz + 60) continue;
@@ -150,10 +156,10 @@ export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number,
     const hgt = (x: number, z: number, R: number) => B + (fbm(x * 0.012 + 3, z * 0.012, 4) - 0.35) * 26 * smooth(95, 220, R) + smooth(850, 1250, R) * fbm(x * 0.004, z * 0.004, 4) * 190;
     const sandA = col('#c4703c'), sandB = col('#e09a5a'); g.kind = [0, 0, 0, 0]; terrain(g, 84, 1500, 160, 30, hgt, (x, z) => mix3(sandA, sandB, vn(x * 0.03, z * 0.03) * 0.6 + vn(x * 0.11, z * 0.11) * 0.4)); plinth(g, sh, B - 5, col('#a8643f'), col('#ffd9a0'));
     const strata = ['#8a3a28', '#c05c34', '#a8482c', '#d8824a', '#b8542f', '#e0a066', '#9c4229', '#cf7440'].map(col);
-    const mesa = (x: number, z: number, R: number, h: number, sd: number) => { const n = 22, L = 11, rad = (a: number, l: number) => { const k = l / L, talus = k < 0.34 ? 1.42 - k * 1.15 : 1.03 - (k - 0.34) * 0.12; const gully = 0.80 + 0.42 * vn(a * 3.2 + sd * 7, sd * 3) + 0.10 * vn(a * 9 + sd, l * 0.5); return R * talus * gully * (l % 2 && k > 0.34 && k < 0.99 ? 0.955 : 1); };
+    const mesa = (x: number, z: number, R: number, h: number, sd: number) => { g.kind = [10, 0, sd % 7, 0]; const n = 22, L = 11, rad = (a: number, l: number) => { const k = l / L, talus = k < 0.34 ? 1.42 - k * 1.15 : 1.03 - (k - 0.34) * 0.12; const gully = 0.80 + 0.42 * vn(a * 3.2 + sd * 7, sd * 3) + 0.10 * vn(a * 9 + sd, l * 0.5); return R * talus * gully * (l % 2 && k > 0.34 && k < 0.99 ? 0.955 : 1); };
       const P = (i: number, l: number): V3 => { const a = ((i % n) / n) * TAU, q = rad(a, l), k = l / L; return [x + Math.cos(a) * q * 1.25, B - 6 + (h + 6) * k ** (k < 0.34 ? 1.25 : 0.98) + (l === L ? vn(a * 2 + sd, 1) * h * 0.07 : 0), z + Math.sin(a) * q]; };
       for (let l = 0; l < L; l++) for (let i = 0; i < n; i++) { const a = P(i, l), b = P(i + 1, l), c = P(i + 1, l + 1), d = P(i, l + 1), nn = new THREE.Vector3().crossVectors(new THREE.Vector3(d[0] - a[0], d[1] - a[1], d[2] - a[2]), new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])).normalize(); const cc = mul3(strata[(l + Math.floor(sd)) % 8], 0.86 + 0.28 * H(i, l)); g.quad(a, b, c, d, [nn.x, nn.y, nn.z], 1, 1, l < 4 ? mix3(cc, sandA, 0.45) : cc, cc); }
-      const c = g.v([x, B + h * 1.02, z], [0, 1, 0], 0, 0, sandB); let pv = -1; for (let i = 0; i <= n; i++) { const v = g.v(P(i, L), [0, 1, 0], 0, 0, mul3(sandB, 0.95)); if (pv >= 0) g.tri(c, pv, v); pv = v; } };
+      const c = g.v([x, B + h * 1.02, z], [0, 1, 0], 0, 0, sandB); let pv = -1; for (let i = 0; i <= n; i++) { const v = g.v(P(i, L), [0, 1, 0], 0, 0, mul3(sandB, 0.95)); if (pv >= 0) g.tri(c, pv, v); pv = v; } g.kind = [0, 0, 0, 0]; };
     const spots: [number, number, number, number][] = [[-16, 300, 46, 104], [12, 420, 60, 128], [-42, 380, 52, 92], [34, 330, 30, 116], [70, 300, 44, 82], [100, 380, 70, 120], [140, 290, 40, 98], [165, 380, 64, 124], [188, 270, 30, 108], [206, 380, 54, 96], [236, 330, 50, 112], [270, 300, 46, 88], [300, 400, 66, 130]];
     spots.forEach(([a, R, w, h], i) => { const [x, z] = polar(a, R); mesa(x, z, w, h, i * 1.7 + 0.3); }); for (let i = 0; i < 26; i++) { const [x, z] = polar(i * 13.8 + r() * 8, 560 + r() * 420); mesa(x, z, 40 + r() * 80, 80 + r() * 120, i + 20); }
     for (let i = 0; i < 12; i++) { const [x, z] = polar(i * 30 + r() * 20, 165 + r() * 70); mesa(x, z, 6 + r() * 7, 34 + r() * 34, i + 60); }
@@ -163,6 +169,7 @@ export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number,
     for (let i = 0; i < 90; i++) { const [x, z] = polar(r() * 360, 106 + r() * 130); if (Math.abs(x) < sh.d.hx + 50 && Math.abs(z) < sh.d.hz + 44) continue; const y = hgt(x, z, Math.hypot(x, z)); if (i % 3) { const h = 6 + r() * 7; g.color = mix3(col('#2f6a4a'), col('#4c8a55'), r()); g.lathe(x, z, [[0.7, y - 1], [0.8, y + h * 0.8], [0.5, y + h * 0.97], [0, y + h]], 7); for (const s of [1, -1]) if (r() < 0.8) { const k = 0.35 + r() * 0.25; g.beam([x, y + h * k, z], [x + s * 2.1, y + h * k + 0.4, z], 0.45, 0.45, 6); g.beam([x + s * 2.1, y + h * k, z], [x + s * 2.1, y + h * (k + 0.32), z], 0.48, 0.34, 6); } } else { g.color = mul3(strata[i % 8], 0.9); const s = 2 + r() * 4; g.lathe(x, z, [[s, y - 1], [s * 1.1, y + s * 0.5], [s * 0.7, y + s * 1.1], [0, y + s * 1.3]], 6, 1.2, 0.9, undefined, true); } }
     const bc = [['#ff5a4a', '#ffe2b0'], ['#1fa8a0', '#fff2dc'], ['#ffb52e', '#d8432e'], ['#6a4ad0', '#ffc4e0'], ['#2a8cff', '#ffffff'], ['#ff7ab0', '#ffe14d']]; ([[-22, 200, 62, 13], [18, 260, 88, 12], [48, 210, 70, 10], [158, 220, 66, 13], [200, 250, 92, 12], [182, 175, 54, 9], [-75, 230, 80, 12], [100, 240, 86, 13], [2, 360, 120, 13]] as const).forEach(([a, R, y, s], i) => { const [x, z] = polar(a, R), c = bc[i % 6]; balloon(g, x, y, z, s, col(c[0]), col(c[1])); });
     extra.push(weather(shared, sh, Math.round(900 * dense), 2, [0.9, 0.62, 0.32]));
+  } else if (t.id !== 'orbital') { const p = (t.id === 'reef' ? reef : t.id === 'garden' ? garden : volcano)({ g, t, sh, shared, dense, moverMat, glows, extra, r }); windows = p.windows; tick = p.tick;
   } else {
     windows = ['#bff0ff', '#ffe2b0', '#8fdcff']; const hull = col('#8e9ab0'), dark = col('#38435a'), white = col('#d6dee8'), cy = col('#7ff0ff');
     plinth(g, sh, -14, col('#2c3650'), cy);
@@ -178,6 +185,7 @@ export function buildScenery(t: Theme, sh: Shell, shared: Shared, dense: number,
     for (let i = 0; i < 5; i++) { const [x, z] = polar([-30, 48, 118, 205, 290][i], 420 + i * 50), y = 80 + i * 26, yaw = i * 1.3; g.kind = [1, 0.4, i, 4]; g.color = i % 2 ? white : hull; g.box(x, y, z, 74, 11, 15, yaw); g.box(x + Math.cos(yaw) * 26, y + 11, z - Math.sin(yaw) * 26, 14, 9, 11, yaw); g.kind = [0, 0, 0, 0]; for (let k = -2; k < 2; k++) { g.color = col(['#e0653c', '#3c8ae0', '#e0b03c', '#58b08a'][k + 2]); g.box(x + Math.cos(yaw) * k * 13, y - 9, z - Math.sin(yaw) * k * 13, 11, 9, 13, yaw); } g.kind = [2, 5, 0, 0]; g.color = cy; const e: V3 = [x - Math.cos(yaw) * 38, y + 5, z + Math.sin(yaw) * 38]; g.box(e[0], e[1] - 3, e[2], 2, 6, 11, yaw); glows.push({ p: e, size: 60, c: [0.10, 0.30, 0.42] }); }
     const sg = new Geo(); sg.color = white; sg.lathe(0, 0, [[0, 0], [0, 0.01]], 3); sg.beam([-5, 0, 0], [3, 0, 0], 1.3, 1.1, 8); sg.beam([3, 0, 0], [6.4, -0.3, 0], 1.1, 0.2, 8); sg.color = col('#e0653c'); sg.beam([-4.5, 0, -4.6], [-1, 0, 0], 0.2, 0.7); sg.beam([-4.5, 0, 4.6], [-1, 0, 0], 0.2, 0.7); sg.beam([-4.6, 2.9, 0], [-2.6, 0.8, 0], 0.4, 0.6); sg.kind = [2, 6, 0, 0]; sg.color = [0.5, 0.9, 1]; sg.beam([-5.9, 0, 0], [-5, 0, 0], 0.5, 1, 8); const ss = mover(sg, moverMat(), 'shuttle'); extra.push(ss); tick = (T) => { const a = T * 0.05; ss.position.set(Math.sin(a) * 128, 58 + Math.sin(a * 2) * 9, -Math.cos(a) * 138); ss.rotation.y = -a; };
   }
+  gates(g, t, sh.d, glows, shared);
   return { solid: g, extra, glows, windows, cap, tick };
 }
 export { dirOf };

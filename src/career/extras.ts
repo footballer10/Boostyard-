@@ -10,7 +10,7 @@ import { rng } from './rng';
 import { getTwist, randomTwist, TWISTS } from './twists';
 import type { Fixture, MatchResult, Metric, News, Save, Size, StatBucket, Style, SumStats, Twist } from './types';
 
-export const ARENAS: ArenaId[] = ['sunset', 'canyon', 'neon', 'snow', 'orbital'];
+export const ARENAS: ArenaId[] = ['sunset', 'canyon', 'neon', 'snow', 'reef', 'volcano', 'garden', 'orbital'];
 // Arenas open up as the career reaches them.
 export const arenasOpen = (s: Save): ArenaId[] => (s.career.finished ? ARENAS : ARENAS.filter((a) => DIVISIONS.slice(0, s.career.division + 1).some((d) => d.arena === a)));
 
@@ -73,10 +73,10 @@ export const CUPS: CupDef[] = [
   { id: 'moon', name: 'Moonlight Cup', text: 'Low gravity, big soft ball, no hurry.', size: 2, twist: 'moonball', arena: 'canyon', div: 1, fee: 80, coins: 650, title: 'Moon Walker' },
   { id: 'ice', name: 'Frozen Puck Trophy', text: 'A flat puck on a floor with no manners.', size: 3, mode: 'puck', arena: 'snow', div: 2, fee: 100, coins: 800, title: 'Ice Cold' },
   { id: 'dry', name: 'The Dry Run', text: 'No boost pads. One tank per kickoff. Think first.', size: 2, twist: 'nopads', arena: 'canyon', div: 2, fee: 100, coins: 850, title: 'Economy Class' },
-  { id: 'smash', name: 'Demolition Derby', text: 'Dodgem rules against teams that love dodgem rules.', size: 3, twist: 'dodgems', style: 'demo', arena: 'canyon', div: 3, fee: 120, coins: 950, title: 'Scrap Dealer' },
+  { id: 'smash', name: 'Demolition Derby', text: 'Dodgem rules against teams that love dodgem rules.', size: 3, twist: 'dodgems', style: 'demo', arena: 'volcano', div: 3, fee: 120, coins: 950, title: 'Scrap Dealer' },
   { id: 'party', name: 'Party Trick Cup', text: 'A new power-up every few seconds. Bring a helmet.', size: 2, mode: 'power', arena: 'neon', div: 3, fee: 120, coins: 950, title: 'Party Animal' },
-  { id: 'sky', name: 'Cloud Nine Cup', text: 'Spring shoes, and opponents who live in the air.', size: 2, twist: 'springs', style: 'aerial', arena: 'snow', div: 4, fee: 150, coins: 1100, title: 'Cloud Nine' },
-  { id: 'gold', name: 'Golden Goal Grand Prix', text: 'Every match ends with the first goal. Every single one.', size: 3, twist: 'golden', arena: 'sunset', div: 5, fee: 150, coins: 1100, title: 'Midas Touch' },
+  { id: 'sky', name: 'Cloud Nine Cup', text: 'Spring shoes, and opponents who live in the air.', size: 2, twist: 'springs', style: 'aerial', arena: 'garden', div: 4, fee: 150, coins: 1100, title: 'Cloud Nine' },
+  { id: 'gold', name: 'Golden Goal Grand Prix', text: 'Every match ends with the first goal. Every single one.', size: 3, twist: 'golden', arena: 'reef', div: 5, fee: 150, coins: 1100, title: 'Midas Touch' },
   { id: 'bosses', name: 'Boss Rush', text: 'Three bosses you have already beaten, back to back, and not in a good mood.', size: 2, arena: 'orbital', div: 7, fee: 300, coins: 2200, title: 'Boss of Bosses' },
 ];
 export const cupOpen = (s: Save, c: CupDef) => s.career.finished || s.career.division >= c.div;
@@ -125,7 +125,7 @@ export function chooseEndless(s: Save, id: string): boolean {
 export function endlessFixture(s: Save): Fixture | null {
   const run = s.endless.run; if (!run || run.choosing) return null;
   const r = rng('endless', s.seed, run.seed, run.stage), twist = getTwist(run.twist), size = Math.max(twist?.minSize || 1, r.pick([1, 2, 2, 3, 3])) as Size;
-  return { id: `endless:${run.seed}:${run.stage}:${run.hearts}`, source: 'endless', opp: `gen:e${s.seed}-${run.seed}-${run.stage}`, label: `Stage ${run.stage + 1}`, size, arena: ARENAS[Math.floor(run.stage / 3) % 5], minutes: 3, twist: run.twist || undefined, round: run.stage };
+  return { id: `endless:${run.seed}:${run.stage}:${run.hearts}`, source: 'endless', opp: `gen:e${s.seed}-${run.seed}-${run.stage}`, label: `Stage ${run.stage + 1}`, size, arena: ARENAS[Math.floor(run.stage / 3) % ARENAS.length], minutes: 3, twist: run.twist || undefined, round: run.stage };
 }
 export function endlessResult(s: Save, won: boolean, news: News[]) {
   const run = s.endless.run; if (!run) return;

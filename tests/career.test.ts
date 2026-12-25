@@ -88,3 +88,14 @@ describe('career', () => {
     expect(K.GOALS.length).toBeGreaterThanOrEqual(40); expect(K.ACHIEVEMENTS.length).toBeGreaterThanOrEqual(60); expect(new Set(K.ACHIEVEMENTS.map((q) => q.id)).size).toBe(K.ACHIEVEMENTS.length); const by = K.allItems().map((i) => K.unlockOf(i.key).by); console.log('items', by.length, Object.entries(by.reduce((o, k) => ({ ...o, [k]: (o[k] || 0) + 1 }), {} as Record<string, number>)).map((q) => q.join(' ')).join(', '));
   });
 });
+
+describe('arenas', () => {
+  it('uses all eight arenas in the career, and any old save gets a real one in every division', () => {
+    expect(K.ARENAS.length).toBe(8); expect(new Set(K.ARENAS).size).toBe(8);
+    const s = K.newSave('Test', 'new', 5), old = JSON.parse(JSON.stringify(s)) as Save, seen = new Set<string>();
+    for (let d = 0; d < 8; d++) { old.career.division = d; const f = K.careerFixture(old); expect(K.ARENAS).toContain(f.arena); seen.add(f.arena); expect(K.arenasOpen(old)).toContain(f.arena); }
+    old.career.finished = true; expect(K.arenasOpen(old).length).toBe(8);
+    for (const c of K.CUPS) seen.add(c.arena); for (const a of K.ARENAS) expect(seen).toContain(a);
+    for (let i = 0; i < 40; i++) seen.delete(K.dailyFixture(new Date(2026, 0, 1 + i)).arena); expect(seen.size).toBe(0);
+  });
+});

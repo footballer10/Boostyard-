@@ -36,7 +36,7 @@ const TWISTS: { name: string; text: string; rules: Partial<Rules>; not?: string[
   { name: 'Rocket fuel', text: 'Boost pushes half as hard again.', rules: { boostPower: 1.5 } },
   { name: 'Spring shoes', text: 'Your jumps are much stronger.', rules: { jumpPower: 1.4 } },
 ];
-const ARENAS: ArenaId[] = ['sunset', 'neon', 'snow', 'canyon', 'orbital'];
+const ARENAS: ArenaId[] = ['sunset', 'neon', 'snow', 'canyon', 'orbital', 'reef', 'garden', 'volcano'];
 const flip = (s: Setup): Setup => ({ ...s, car: [-s.car[0], s.car[1], 180 - s.car[2], s.car[3], s.car[4]], ball: [-s.ball[0], s.ball[1], s.ball[2], -(s.ball[3] || 0), s.ball[4], s.ball[5]] });
 
 export function dailyShot(key = shotKey()): DailyShot {
