@@ -2,7 +2,7 @@
 export type TrackId = 'menu' | 'garage' | 'career' | 'match' | 'replay' | 'victory';
 const LISTS: Record<TrackId, { files: string[]; level: number; resume: boolean }> = {
   menu: { files: ['menu1', 'menu2'], level: 1.05, resume: true }, garage: { files: ['garage'], level: 1, resume: true }, career: { files: ['career'], level: 1, resume: true },
-  match: { files: ['match1', 'match2', 'match3'], level: 0.6, resume: true }, replay: { files: ['replay'], level: 1.05, resume: false }, victory: { files: ['victory'], level: 1.1, resume: false },
+  match: { files: ['match1', 'match2', 'match3'], level: 0.85, resume: true }, replay: { files: ['replay'], level: 1.05, resume: false }, victory: { files: ['victory'], level: 1.1, resume: false },
 };
 interface Deck { el: HTMLAudioElement; src: AudioNode; gain: GainNode; file: string; track: TrackId; dying: boolean }
 export class MusicPlayer {

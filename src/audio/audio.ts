@@ -56,9 +56,15 @@ function character(body: string): [number, number, number, number] {
   if (BODIES[body]) return BODIES[body]; let h = 7; for (let i = 0; i < body.length; i++) h = (h * 31 + body.charCodeAt(i)) >>> 0;
   return [0.86 + (h % 29) / 100, 0.85 + ((h >> 5) % 35) / 100, 0.2 + ((h >> 10) % 80) / 100, 1];
 }
+// How each boost trail bends the rocket sound: [pitch, brightness, throb a second, throb depth]. Small steps, so it is always clearly a boost.
+const TONES: Record<string, [number, number, number, number]> = {
+  comet: [1.08, 1.35, 0, 0], snow: [1.12, 0.75, 0, 0], bubbles: [1.16, 0.6, 9, 0.35], petals: [1.05, 0.7, 2.5, 0.15], pixels: [0.94, 1.5, 14, 0.5], hearts: [1.04, 0.85, 2.2, 0.3], confetti: [1.14, 1.3, 7, 0.25], halo: [0.88, 0.65, 5, 0.4], notes: [1.1, 1.05, 4, 0.4], ink: [0.84, 0.55, 3, 0.2],
+  plasma: [1.18, 1.5, 11, 0.2], toxic: [0.86, 0.8, 6, 0.35], hologram: [1.2, 1.2, 8, 0.3], stardust: [1.15, 1.4, 3, 0.15], ribbon: [1.08, 1.15, 1.5, 0.2], lava: [0.8, 0.7, 4, 0.2], lightning: [1.02, 1.7, 13, 0.45], spirit: [0.9, 0.6, 1.2, 0.35], jackpot: [1.06, 1.5, 10, 0.3],
+};
+const PLAIN: [number, number, number, number] = [1, 1, 0, 0];
 const GEARS = [0, 480, 980, 1500, 2400];
 class CarSound {
-  rpm = 0; load = 0; speed = 0; gear = 0; shift = 0; boosting = false; boostFor = 0; sonic = false; slide = 0; near = 0; vol = 0; pan = 0; dop = 1; kind = character('');
+  rpm = 0; load = 0; speed = 0; gear = 0; shift = 0; boosting = false; boostFor = 0; sonic = false; slide = 0; near = 0; vol = 0; pan = 0; dop = 1; kind = character(''); tone = PLAIN;
   // Works out engine revs from speed: rises through each gear, drops at the change. Free revs in the air.
   step(speed: number, ground: boolean, boosting: boolean, dt: number) {
     const acc = dt > 0 ? (speed - this.speed) / dt : 0; this.speed = speed;
@@ -169,7 +175,7 @@ export class GameAudio {
 
   // ---------- match
   startMatch(cars: CarInfo[], arena: ArenaId): void {
-    this.silence(0.05); this.arena = arena; this.where?.start(arena); this.cars = cars; this.state = cars.map((c) => { const s = new CarSound(); s.kind = character(c.look?.body || ''); return s; });
+    this.silence(0.05); this.arena = arena; this.where?.start(arena); this.cars = cars; this.state = cars.map((c) => { const s = new CarSound(); s.kind = character(c.look?.body || ''); s.tone = TONES[c.look?.trail || ''] || PLAIN; return s; });
     this.idx.clear(); cars.forEach((c, i) => this.idx.set(c.id, i)); this.inMatch = true; this.hype = this.tension = this.surge = 0; this.clock = 0; this.chantAt = 12 + Math.random() * 15; this.lastTouch.clear(); this.frame = null; this.paused = false; this.lastHit = this.lastBounce = this.cheerAt = -9; this.applyVolumes(0.05);
   }
   stopMatch(): void { this.inMatch = false; this.paused = false; this.scale = 1; this.frame = null; this.silence(0.5); this.where?.stop(0.6); this.slow?.frequency.setTargetAtTime(20000, this.ctx!.currentTime, 0.05); this.cut = 20000; this.applyVolumes(0.05); }
@@ -185,7 +191,7 @@ export class GameAudio {
       const p = frame.cars[i], s = this.state[i], sp = Math.hypot(p.vx, p.vy, p.vz), mine = i === meIndex; s.step(sp, p.ground, p.boosting, dt * Math.max(ts, 0.3));
       if (!mine) { const q = this.place(p.x, p.y, p.z, 700); s.vol = p.demoed ? 0 : q.g; s.pan = q.pan; const dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z, d = Math.hypot(dx, dy, dz) || 1; s.dop = 1 - clamp((((p.vx * dx + p.vy * dy + p.vz * dz) / d) * 1.7) / 34300, -0.13, 0.13); } else { s.vol = p.demoed ? 0 : 1; s.pan = 0; s.dop = 1; }
       const b = p.boosting && !p.demoed;
-      if (b !== s.boosting) { s.boosting = b; if (b) this.shot('boost_start', { gain: (mine ? 0.5 : 0.3) * s.vol, rate: vary(0.04), pan: s.pan }); else if (s.boostFor > 0.12) this.shot('boost_end', { gain: (mine ? 0.42 : 0.2) * s.vol, rate: vary(0.05), pan: s.pan }); s.boostFor = 0; } if (b) s.boostFor += dt;
+      if (b !== s.boosting) { s.boosting = b; if (b) this.shot('boost_start', { gain: (mine ? 0.5 : 0.3) * s.vol, rate: s.tone[0] * vary(0.04), pan: s.pan }); else if (s.boostFor > 0.12) this.shot('boost_end', { gain: (mine ? 0.42 : 0.2) * s.vol, rate: vary(0.05), pan: s.pan }); s.boostFor = 0; } if (b) s.boostFor += dt;
       if (p.supersonic !== s.sonic) { s.sonic = p.supersonic; if (p.supersonic && !p.demoed) this.shot('sonic', { gain: (mine ? 0.5 : 0.3) * s.vol, rate: vary(0.05), pan: s.pan }); }
     }
     const m = frame.cars[meIndex], s = this.state[meIndex];
@@ -193,7 +199,8 @@ export class GameAudio {
       const [pitch, bright, whine, loud] = s.kind, on = m.demoed ? 0 : 1, F = (56 + 118 * s.rpm) * pitch * wob * slowRate, x = clamp((F - 72) / 62), dip = s.shift > 0 ? 0.45 : 1, lvl = (0.17 + 0.17 * s.load + 0.07 * s.rpm) * loud * dip * on * (m.boosting ? 0.8 : 1), open = (650 + 2100 * s.rpm + 3600 * s.load) * bright;
       v.low.set(lvl * Math.cos(x * 1.5708), F / 62, dt, open); v.high.set(lvl * 0.85 * Math.sin(x * 1.5708), F / 150, dt, open);
       v.whine.set(0.035 * whine * on * clamp(s.speed / 900) * (0.4 + 0.6 * s.load), (0.75 + (s.speed / 2300) * 1.35) * slowRate, dt);
-      v.boost.set(m.boosting ? 0.36 * on : 0, (0.94 + 0.12 * (s.speed / 2300) + Math.min(0.05, s.boostFor * 0.05)) * slowRate, dt, 2600 + 3800 * clamp(s.speed / 2000), 0, m.boosting ? 0.02 : 0.05);
+      const [tp, tb, tf, td] = s.tone, throb = 1 - td * (0.5 + 0.5 * Math.sin(this.clock * tf * 6.283)) + td * 0.5;
+      v.boost.set(m.boosting ? 0.36 * on * throb : 0, tp * (0.94 + 0.12 * (s.speed / 2300) + Math.min(0.05, s.boostFor * 0.05)) * slowRate, dt, (2600 + 3800 * clamp(s.speed / 2000)) * tb, 0, m.boosting ? 0.02 : 0.05);
       this.windLvl += (((m.supersonic ? 0.3 : 0.13 * clamp((s.speed - 900) / 1400) ** 2) * on) - this.windLvl) * Math.min(1, dt * 5); v.wind.set(this.windLvl, (0.75 + 0.35 * clamp(s.speed / 2300)) * slowRate, dt);
       const grip = m.ground && m.sliding ? clamp((s.speed - 250) / 900) : 0; this.skidLvl += (grip - this.skidLvl) * Math.min(1, dt * (grip > this.skidLvl ? 16 : 10)); v.skid.set(this.skidLvl * 0.2 * on, (0.86 + 0.2 * clamp(s.speed / 1800)) * slowRate, dt);
     } else { v.low.set(0, 1, dt); v.high.set(0, 1, dt); v.whine.set(0, 1, dt); v.boost.set(0, 1, dt); v.wind.set(0, 1, dt); v.skid.set(0, 1, dt); }
@@ -214,7 +221,7 @@ export class GameAudio {
     for (const f of this.far) {
       const s = this.state[f.car]; if (!s || f.car === me) { f.eng.set(0, 1, dt); f.boost.set(0, 1, dt); continue; }
       const F = (56 + 118 * s.rpm) * s.kind[0] * slow * s.dop; f.eng.set((0.16 + 0.12 * s.load) * s.kind[3] * s.vol * (s.shift > 0 ? 0.5 : 1), F / 150, dt, (500 + 4200 * s.vol * (0.4 + 0.6 * s.load)) * s.kind[1], s.pan);
-      f.boost.set(s.boosting ? 0.24 * s.vol : 0, slow * s.dop, dt, 20000, s.pan);
+      f.boost.set(s.boosting ? 0.24 * s.vol : 0, s.tone[0] * slow * s.dop, dt, 20000, s.pan);
     }
   }
   private stands(f: Frame, dt: number) {

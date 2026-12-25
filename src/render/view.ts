@@ -19,9 +19,9 @@ export class View {
   stage: Stage; post: Post; fx: Effects; ball: BallModel; cars: CarModel[] = [];
   quality: Quality; auto = true; scale = 1; fps = 60; drawMs = 0;
   private infos: CarInfo[] = []; private nozzles: THREE.Object3D[][] = [];
-  private slow = 0; private good = 0; private acc = 0; private frames = 0; private lastDrop = -1e9; private raises = 0; private time = 0;
+  private capped = false; private same = 0; private lastFps = 0; private before: [Quality] | null = null; private slow = 0; private good = 0; private acc = 0; private frames = 0; private lastDrop = -1e9; private raises = 0; private time = 0;
   private tmp = new THREE.Vector3();
-  arenaId: ArenaId | null = null; private shapeKey = '';
+  onLost: (() => void) | null = null; arenaId: ArenaId | null = null; private shapeKey = '';
 
   constructor(public canvas: HTMLCanvasElement, quality: Quality | 'auto') {
     this.auto = quality === 'auto'; this.quality = quality === 'auto' ? guess() : quality;
@@ -33,6 +33,8 @@ export class View {
     this.ball = new BallModel(this.quality); this.scene.add(this.ball.mesh);
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality);
     this.resize(); addEventListener('resize', () => this.resize());
+    // The browser can take the graphics away (sleep, a full memory). three.js picks up again when they come back; if they don't, say so.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const t = setTimeout(() => this.onLost?.(), 4000); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(t); this.resize(); }, { once: true }); });
   }
   async setup(arena: ArenaId, infos: CarInfo[], shape: ArenaShape = SOCCAR, pads: { x: number; y: number; big: boolean }[] = [], ballRadius = 91.25, kind: 'ball' | 'puck' | 'hoop' = 'ball') {
     this.last = [arena, infos, shape, pads, ballRadius, kind]; const key = arena + JSON.stringify(shape) + pads.length;
@@ -111,8 +113,11 @@ export class View {
     if (!this.auto) return;
     const now = performance.now();
     if (this.fps < 54) { this.slow++; this.good = 0; } else { this.slow = 0; this.good++; }
+    // Some browsers hold the picture at a steady 30 when the laptop saves power. A plainer picture can't help then, so give the good one back.
+    if (this.capped && this.fps > 26) { this.slow = 0; return; }
     if (this.slow >= 2) {
-      this.slow = 0; this.lastDrop = now;
+      if (this.fps > 28.5 && this.fps < 31.5 && this.lastFps > 28.5 && this.lastFps < 31.5 && ++this.same >= 2) { this.capped = true; this.slow = 0; this.scale = 1; const [q] = this.before!; if (q !== this.quality) this.applyQuality(q); this.resize(); return; }
+      if (!this.before) this.before = [this.quality]; this.lastFps = this.fps; this.slow = 0; this.lastDrop = now;
       if (this.scale > 0.72) { this.scale = Math.max(0.7, this.scale - (this.fps < 40 ? 0.2 : 0.1)); this.resize(); }
       else { const i = ORDER.indexOf(this.quality); if (i > 0) { this.scale = 0.9; this.applyQuality(ORDER[i - 1]); this.resize(); } }
     } else if (this.good > 25 && now - this.lastDrop > 40000 && this.scale < 1 && this.raises < 3) { this.good = 0; this.raises++; this.scale = Math.min(1, this.scale + 0.1); this.resize(); }

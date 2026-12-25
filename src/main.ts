@@ -14,6 +14,7 @@ if (!leaving) try {
   const ui = new UI(document.getElementById('ui')!, game); game.hud = ui.hud; game.onPause = () => ui.openPause();
   // for automated play tests
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) (window as unknown as { boost: unknown }).boost = { game, ui, modeConfig };
+  game.view.onLost = () => void ui.dialog({ title: 'The picture stopped', text: 'The browser switched the 3D graphics off. Your progress is saved. Load the page again to carry on.', buttons: [{ id: 'ok', label: 'Load again', kind: 'primary' }] }).then(() => location.reload());
   ui.start();
 } catch (e) {
   console.error(e);
