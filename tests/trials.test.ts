@@ -2,7 +2,9 @@ import { expect, it } from 'vitest';
 import { FLOOR, onRequestGet, onRequestPost } from '../functions/api/scores';
 import { packClip, unpackClip } from '../src/net/clipshare';
 import { Arena, SOCCAR } from '../src/sim/arena';
-import { COURSES, devRun, readRun, targets, trialMedal } from '../src/training/trials';
+import { Match } from '../src/game/match';
+import { BALL_N } from '../src/game/snapshot';
+import { COURSES, devRun, readRun, targets, trialMedal, TrialScript } from '../src/training/trials';
 const me = { id: 0, team: 0 as const, name: 'Sam', look: { body: 'kicker', paint: 'team', accent: 'white', wheels: 'fiver', trail: 'classic', explosion: 'classic' }, bot: false, me: true };
 it('every developer time is really driven with normal controls, and the ghost survives the trip through a link', async () => {
   const A = new Arena(SOCCAR); expect(COURSES.length).toBe(8);
@@ -21,4 +23,12 @@ it('time trial boards keep the lowest time, other boards the highest score, and 
   expect(await post({ board: 'endless', score: 5 })).toBe(200); await post({ board: 'endless', score: 9 }); await post({ board: 'endless', score: 7 }); expect(await get('endless')).toEqual([9]);
   const day = new Date().toISOString().slice(0, 10); expect(await post({ board: `daily:${day}`, score: 100 })).toBe(200); expect(await post({ board: `shot:${day}`, score: 1001 })).toBe(400); expect(await post({ board: 'shot:2020-01-01', score: 10 })).toBe(400);
   for (const bad of [{ board: 'trial:lap', score: 900 }, { board: 'trial:lap', score: 700000 }, { board: 'trial:moon', score: 20000 }, { board: 'trial:lap ', score: 20000 }, { board: 'trial:lap', score: 'x' }, { board: 'trial:lap', score: -5 }, { board: 'trial:lap', id: 'A', score: 20000 }]) expect(await post(bad)).toBe(400);
+});
+it('missing a ring costs three seconds but never ends the run, and a shared run counts it too', () => {
+  const c = COURSES.find((x) => x.id === 'ladder')!, m = new Match({ arena: c.arena, mode: 'soccar', minutes: 0, freeplay: true, seed: 1, cars: [me] }), s = new TrialScript(c), car = m.world.cars[0]; s.start(m); s.wait = 0; s.tick(m);
+  const at = (i: number) => { const g = c.gates[i]; car.px = g.x; car.py = g.y; car.pz = g.z; s.tick(m); };
+  at(0); expect(s.ring).toBe(1); at(5); expect(s.ring).toBe(1); at(4); expect(s.ring).toBe(5); expect(s.missed).toBe(3); expect(s.ms).toBeGreaterThan(9000); for (let i = 5; i < c.gates.length; i++) at(i);
+  expect(s.result!.score).toBe(s.splits[c.gates.length - 1]); expect(s.splits.length).toBe(c.gates.length);
+  const frames = [0, 4, 5, 6, 7, 8, 9, 10, 11], good = devRun(c, me)!.clip, size = good.size, data = new Float32Array(frames.length * size); frames.forEach((g, f) => data.set([c.gates[g].x, c.gates[g].y, c.gates[g].z], f * size + 1 + BALL_N));
+  const r = readRun(c, { ...good, data, name: 'trial:ladder:1' } as typeof good)!; expect(r.splits.length).toBe(12); expect(r.ms).toBeGreaterThan(9000);
 });

@@ -5,7 +5,7 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const BOARD = /^((daily|shot):\d{4}-\d{2}-\d{2}|endless|trial:(lap|weave|hairpins|wave|overtop|hops|ladder|tour))$/, MAX: Record<string, number> = { daily: 20000, shot: 1000, endless: 500, trial: 600000 };
 // Time trials store milliseconds, so lower is better, and times nobody can drive are refused.
 const quick = (board: string) => board.startsWith('trial:');
-export const FLOOR: Record<string, number> = { lap: 6700, weave: 10100, hairpins: 11300, wave: 8300, overtop: 11200, hops: 7100, ladder: 7800, tour: 13700 };
+export const FLOOR: Record<string, number> = { lap: 6700, weave: 10000, hairpins: 11200, wave: 7700, overtop: 11100, hops: 6600, ladder: 7500, tour: 12600 };
 let ready = false;
 async function db(env: Env) {
   if (!env.DB) return null;

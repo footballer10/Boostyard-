@@ -61,7 +61,7 @@ export const trials: ScreenFactory = (ui, a?: { at?: string }): Screen => {
     clearTimeout(timer); timer = window.setTimeout(() => void topScores(trialBoard(c.id)).then((r) => { if (!r?.length || shown !== c.id) return; put(board, h('h3.h3', null, 'Fastest drivers'), h('ol', null, r.slice(0, 5).map((q) => h('li', null, h('b', null, q.name), h('span.num', null, clockText(q.score)))))); }), 350);
   };
   const tile = (c: Course) => { const b = mine(c.id), m = trialMedal(c, b?.best || 0); return h('button.tile.tl', { 'data-k': c.id, 'data-first': c.id === at, onclick: () => void race(ui, c), onfocus: () => show(c) }, poster(c.arena), h('div', null, h('b', null, c.name), h('small.num', null, b ? clockText(b.best) : c.kind)), friend?.id === c.id ? chip('Challenge', 'sun') : medalIcon(m)); };
-  const got = COURSES.reduce((n, c) => n + trialMedal(c, mine(c.id)?.best || 0), 0), body = h('div.tr.tl-p', null, h('div.tr-l.scroll', null, h('div.tiles.two', { 'data-group': '' }, COURSES.map(tile)), h('p.note', null, 'Drive through every ring in order. The clock starts on GO. Your reset key starts again at once.')), side);
+  const got = COURSES.reduce((n, c) => n + trialMedal(c, mine(c.id)?.best || 0), 0), body = h('div.tr.tl-p', null, h('div.tr-l.scroll', null, h('div.tiles.two', { 'data-group': '' }, COURSES.map(tile)), h('p.note', null, 'Drive through every ring in order. If you miss one, carry on: it costs 3 seconds. The clock starts on GO. Your reset key starts again at once.')), side);
   show(course(at)!);
   return { el: ui.frame('Time trials', body, { right: h('div.tr-c', null, h('span', null, icon('medal'), `${got} of ${COURSES.length * 4} medals`)) }), leave: () => clearTimeout(timer) };
 };
