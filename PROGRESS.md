@@ -10,3 +10,5 @@
 - Coach on the results screen: rules in `src/game/coach.ts` (pure, tested). Shot of the day: `src/training/daily.ts`, UTC date is the seed, 10 tries, board `shot:<date>`; `DAYS=60 npx vitest run tests/daily.test.ts` lets a bot try 60 days. Changing a template or the order changes today's shot for everyone.
 - Photo mode: `src/game/photo.ts` moves the camera while a match is paused or a replay is open; filters are colour sums so preview and saved file match in every browser.
 - Gamepad: `src/input/pad.ts`. In menus its buttons are sent as key presses; in play it feeds the same Controls. `hintFor()` picks the key or pad name; a `kbd` with `data-pad` switches by CSS.
+- Eight arenas. Scenery for reef, garden and volcano is in `src/render/arena/places.ts`, the landmark behind each goal in `gates.ts`, wall patterns follow `floorStyle` in `shell.ts`. Career: reef = Golden Coast, volcano = Red Rock, garden = Grand Continental.
+- Each arena has its own ambience bed (`public/audio/amb`, fetched only when played) and crowd size, echo and chant beat (`src/audio/places.ts`).

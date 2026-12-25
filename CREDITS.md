@@ -28,6 +28,7 @@
 | Cannon hit | Thimras | https://opengameart.org/content/cannon-hit | CC0 1.0 | goal_boom.mp3, hit_smash.mp3 (layer) |
 | Sci-Fi Sounds | Kenney | https://opengameart.org/content/sci-fi-sounds | CC0 1.0 | boost_loop.mp3 (layer) |
 | Interface Sounds | Kenney | https://opengameart.org/content/interface-sounds | CC0 1.0 | ui_*.mp3 (layers) |
+| Arena ambience beds, crowd drums and claps | Made for this game (synthesised, no recordings) | | Original work | amb/*.mp3 |
 | 25 CC0 bang / firework SFX | rubberduck | https://opengameart.org/content/25-cc0-bang-firework-sfx | CC0 1.0 | boost_start, hit_smash, goal_boom, ex_pop, ex_fireworks, it_punch (layers) |
 | 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 1.0 | hit_*, jump, land_hard, bump*, demo, ex_pop, it_hook (layers) |
 | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 | CC0 1.0 | hit_* (layer) |

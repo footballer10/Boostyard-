@@ -2,6 +2,7 @@ import type { ArenaId, CarInfo, Frame, Team } from '../game/types';
 import type { SimEvent } from '../sim/world';
 import { BANK, type Sound, type SoundId } from './bank';
 import { MusicPlayer, type TrackId } from './music';
+import { PlaceSound } from './places';
 import { synth } from './synth';
 
 export interface Volumes { master: number; effects: number; engine: number; crowd: number; music: number; ui: number } // 0..1
@@ -86,6 +87,7 @@ export class GameAudio {
   private cars: CarInfo[] = []; private state: CarSound[] = []; private idx = new Map<number, number>();
   private me = -1; private pose: Listener = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }; private frame: Frame | null = null;
   private v: Record<'low' | 'high' | 'whine' | 'boost' | 'wind' | 'skid' | 'scrape' | 'bed' | 'hot', Voice> | null = null;
+  private where: PlaceSound | null = null; private arena: ArenaId = 'sunset';
   private far: { eng: Voice; boost: Voice; car: number }[] = []; private pick = 0;
   private hype = 0; private tension = 0; private surge = 0; private drift = 0; private clock = 0; private chantAt = 20; private cheerAt = 0; private scrapeLvl = 0; private skidLvl = 0; private windLvl = 0;
   private lastTouch = new Map<number, number>(); private lastBounce = 0; private lastHit = 0; private cut = 20000;
@@ -120,6 +122,7 @@ export class GameAudio {
     master.connect(glue).connect(trim).connect(lim).connect(clip).connect(c.destination);
     const world = (G.world = gain()); this.slow = c.createBiquadFilter(); this.slow.type = 'lowpass'; this.slow.Q.value = 0.4; this.slow.frequency.value = 20000; world.connect(this.slow).connect(master);
     for (const b of ['effects', 'engine', 'crowd'] as const) { const g = (G[b] = gain()); g.connect(world); this.bus[b] = g; }
+    this.where = new PlaceSound(c, G.crowd!, base()); this.bus.crowd = this.where.input; if (this.inMatch) this.where.start(this.arena);
     const ui = (G.ui = gain()); ui.connect(master); this.bus.ui = ui; const music = (G.music = gain()); music.connect(master);
     this.player = new MusicPlayer(c, music, base()); this.applyVolumes(0);
     for (const id of Object.keys(BANK) as SoundId[]) this.load(id);
@@ -165,11 +168,11 @@ export class GameAudio {
   }
 
   // ---------- match
-  startMatch(cars: CarInfo[], _arena: ArenaId): void {
-    this.silence(0.05); this.cars = cars; this.state = cars.map((c) => { const s = new CarSound(); s.kind = character(c.look?.body || ''); return s; });
+  startMatch(cars: CarInfo[], arena: ArenaId): void {
+    this.silence(0.05); this.arena = arena; this.where?.start(arena); this.cars = cars; this.state = cars.map((c) => { const s = new CarSound(); s.kind = character(c.look?.body || ''); return s; });
     this.idx.clear(); cars.forEach((c, i) => this.idx.set(c.id, i)); this.inMatch = true; this.hype = this.tension = this.surge = 0; this.clock = 0; this.chantAt = 12 + Math.random() * 15; this.lastTouch.clear(); this.frame = null; this.paused = false; this.lastHit = this.lastBounce = this.cheerAt = -9; this.applyVolumes(0.05);
   }
-  stopMatch(): void { this.inMatch = false; this.paused = false; this.scale = 1; this.frame = null; this.silence(0.5); this.slow?.frequency.setTargetAtTime(20000, this.ctx!.currentTime, 0.05); this.cut = 20000; this.applyVolumes(0.05); }
+  stopMatch(): void { this.inMatch = false; this.paused = false; this.scale = 1; this.frame = null; this.silence(0.5); this.where?.stop(0.6); this.slow?.frequency.setTargetAtTime(20000, this.ctx!.currentTime, 0.05); this.cut = 20000; this.applyVolumes(0.05); }
   private silence(fade: number) { if (this.v) for (const k in this.v) this.v[k as 'low'].stop(fade); for (const f of this.far) { f.eng.stop(fade); f.boost.stop(fade); f.car = -1; } this.scrapeLvl = this.skidLvl = this.windLvl = 0; }
 
   update(frame: Frame, dt: number, listener: Listener, meIndex: number, timeScale: number): void {
@@ -220,7 +223,7 @@ export class GameAudio {
     this.tension += (t - this.tension) * Math.min(1, dt * (t > this.tension ? 3.2 : 0.7)); this.surge *= Math.exp(-dt / 1.6);
     this.drift += dt; const swell = 0.5 + 0.28 * Math.sin(this.drift * 0.23) + 0.22 * Math.sin(this.drift * 0.61 + 1), e = clamp(this.tension + this.surge * 0.5);
     this.v!.bed.set(0.15 + 0.06 * swell + 0.1 * e, 1 + 0.02 * e, dt, 20000, 0, 0.15); this.v!.hot.set(0.4 * e ** 1.5 + 0.02 * swell, 0.97 + 0.07 * e, dt, 20000, 0, 0.12);
-    this.chantAt -= dt; if (this.chantAt <= 0) { if (e < 0.35 && this.scale > 0.9) this.crowd('chant'); this.chantAt = 28 + Math.random() * 30; }
+    this.chantAt -= dt; if (this.chantAt <= 0) { if (e < 0.35 && this.scale > 0.9) this.crowd('chant'); this.chantAt = (this.where?.place.gap ?? 28) * (1 + Math.random()); }
   }
 
   event(e: SimEvent, meId: number): void {
@@ -260,7 +263,7 @@ export class GameAudio {
   excite(v: number): void { this.hype = clamp(v) || 0; }
   crowd(kind: 'gasp' | 'cheer' | 'groan' | 'chant'): void {
     if (kind === 'cheer') { this.surge = Math.max(this.surge, 0.8); this.shot('crowd_roar2', { gain: 0.5, rate: vary(0.03), bus: 'crowd' }); }
-    else if (kind === 'chant') this.shot('crowd_chant', { gain: 0.4, bus: 'crowd' });
+    else if (kind === 'chant') { const k = this.where?.place.chant ?? 1; this.shot('crowd_chant', { gain: 0.4, rate: k, bus: 'crowd' }); if (this.ctx?.state === 'running') this.where?.rhythm(k); }
     else { if (kind === 'gasp') this.surge = Math.max(this.surge, 0.5); this.shot(kind === 'gasp' ? 'crowd_gasp' : 'crowd_groan', { gain: 0.6, rate: vary(0.03), bus: 'crowd' }); }
   }
   countdown(n: number): void { if (n > 0) this.shot('count', { gain: 0.5, bus: 'ui', keep: true }); else { this.shot('go', { gain: 0.6, bus: 'ui', keep: true }); this.surge = 0.9; } }
