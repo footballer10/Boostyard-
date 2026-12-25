@@ -41,11 +41,12 @@ export class DrillScript implements Script {
     if (this.wait > 0) { this.wait -= T; if (this.wait <= 0) this.next(m); return; }
     if (!this.live) return;
     this.t += T; const g = this.d.goal, w = m.world, b = w.ball, c = w.cars[0]; this.hud!.time = Math.max(0, this.d.time - this.t);
+    if (g.kind === 'score' && g.bank && this.touches) { const h = w.arena.shape, off = b.radius + 45; if (Math.abs(b.px) > h.hx - off || (Math.abs(b.py) > h.hy - off && (Math.abs(b.px) > h.goalW + 60 || b.pz > h.goalH + 60))) this.banked = true; }   // rolling up a wall and back counts too
     if (g.kind === 'save') { if (this.t > this.d.time || (this.touchT >= 0 && this.t - this.touchT > 1.6 && (b.vy > -50 || Math.abs(b.px) > 1500))) this.end(this.touches > 0); return; }
     if (g.kind === 'clear' && b.py > 150) this.end(true);
     if (g.kind === 'centre' && Math.abs(b.px) < 1100 && b.py > 2300 && this.touches > 0) this.end(true);
     if (g.kind === 'carry') { if (b.pz > 118 && b.pz < 420 && Math.hypot(b.px - c.px, b.py - c.py) < 150 && w.tick - c.lastTouch < 60) this.carry += T; else if (b.pz < 100) this.carry = 0; this.hint = `On the roof: ${this.carry.toFixed(1)} of ${g.seconds} s`; if (this.carry >= g.seconds) this.end(true); }
-    if (g.kind === 'rings') { const r = this.markers[this.ring]; if (Math.hypot(c.px - r.x, c.py - r.y, c.pz - r.z) < r.r + 60) { r.on = false; this.ring++; if (this.ring >= this.markers.length) this.end(true); } }
+    if (g.kind === 'rings') { const r = this.markers[this.ring]; if (Math.hypot(c.px - r.x, c.py - r.y, c.pz - r.z) < r.r + 60) { r.on = false; this.ring++; if (r.z > 200) c.boost = Math.min(100, c.boost + 25); if (this.ring >= this.markers.length) this.end(true); } }
     if (this.t > this.d.time && !(g.kind === 'score' && Math.abs(b.py) > 4000 && b.vy > 300 && this.t < this.d.time + 1.5)) this.end(false);
   }
 }
