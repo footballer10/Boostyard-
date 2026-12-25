@@ -20,7 +20,7 @@ Order: feel first, then one arena + one car at final quality, then everything el
 Everything in the brief exists and is live on https://playboostyard.pages.dev. Order of work:
 A. Finishing: bots still to do: open play of levels 9-10 (they concede from the wrong side of the ball; deliberate double taps, air dribbles, 50/50s), L5 v L4 and L9 v L8 too close, dribbler and passer styles not obvious, aerial style costs too much strength, hard saves jump from L4 to L5; owner's feedback on feel, camera, sound, smoothness; real internet test with two laptops; Safari and Edge; crowd chant and announcer moments by ear.
 B. New, being built first: coach report after matches (what to improve + matching drill), shot of the day with a leaderboard, optional gamepad support, photo mode.
-C1. CHOSEN BY THE OWNER (2026-12-25), being built: visible solo ranks; career scenes with a rival showdown; extra polish (podium done, trick names on screen, crowd sounds per arena, three new arenas: reef, garden, volcano).
+C1. CHOSEN BY THE OWNER (2026-12-25), DONE and live (watch scene pace and arena sounds on a real laptop; boss cars could use their own paint in scenes): visible solo ranks; career scenes with a rival showdown; extra polish (podium done, trick names on screen, crowd sounds per arena, three new arenas: reef, garden, volcano).
 C2. Later ideas: time trials with a ghost car; decals, number plates and toppers; more modes (homing ball, demolition derby, king of the ball); two players on one laptop (split screen).
 D. Polish list: winners' podium after a match, arena-specific crowd sounds, boost sound per trail, trick names on screen (flip reset, double tap), colour-blind check of every screen.
 

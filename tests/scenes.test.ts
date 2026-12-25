@@ -21,9 +21,9 @@ function climb(seed: number, p: number) {
 }
 const allScenes = (s: Save) => K.storyList(s).map((x) => x.id);
 describe('career scenes', () => {
-  it('never more than one between two matches, and the whole story plays in one climb', () => {
+  it('never more than one between two matches (except a trophy scene followed by the next division), and the whole story plays in one climb', () => {
     for (const [seed, p] of [[1, 0.75], [2, 0.5], [3, 0.95]] as const) {
-      const { s, seen, duel } = climb(seed, p); expect(s.career.finished).toBe(true); expect(Math.max(...seen.map((x) => x.length))).toBe(1); expect(duel).toBe(1); expect(['won', 'lost']).toContain(s.career.duel);
+      const { s, seen, duel } = climb(seed, p); expect(s.career.finished).toBe(true); for (const x of seen) if (x.length > 1) { expect(x.length).toBe(2); expect(x.join()).toMatch(/^win\d,hello\d$/); } expect(duel).toBe(1); expect(['won', 'lost']).toContain(s.career.duel);
       const got = seen.flat(); expect(new Set(got).size).toBe(got.length); expect(allScenes(s).filter((x) => !got.includes(x)), `seed ${seed}`).toEqual([]);
       expect(K.storyList(s).every((x) => x.open)).toBe(true); const c = K.loadSave(K.exportSave(s)).career; expect(c.scenes).toEqual(s.career.scenes); expect(c.rival).toBe(s.career.rival);
     }

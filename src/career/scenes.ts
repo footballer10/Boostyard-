@@ -18,13 +18,16 @@ export function factsFor(s: Save, id: string): SceneFacts {
 // ---- which scene is due ----
 // At most one between two matches: the step counter goes up with every match, and a scene marks the step it played on.
 export function pendingScene(s: Save): string | null {
-  const c = s.career, d = c.division, has = (id: string) => c.scenes.some((x) => x.id === id); if (c.prestige || c.sceneStep === c.steps) return null;
-  const card = c.cards.find((x) => /^win\d$/.test(x.id)); if (card) return has(card.id) ? null : card.id;
+  const c = s.career, d = c.division, has = (id: string) => c.scenes.some((x) => x.id === id); if (c.prestige) return null;
+  const card = c.cards.find((x) => /^win\d$/.test(x.id)); 
+  // the one exception to the rule above: a new division is introduced before its first match, even right after a trophy scene
+  if (d && !card && c.phase === 'season' && !c.results.length && !has(`hello${d}`)) return `hello${d}`;
+  if (c.sceneStep === c.steps) return null;
+  if (card) return has(card.id) ? null : card.id;
   if (!d && !c.steps) return has('open') ? null : 'open';
   if ((c.duel === 'won' || c.duel === 'lost') && !has('duel')) return 'duel';
   if (c.duel === 'ready') return has('rival6') ? null : 'rival6';
   if (c.phase === 'boss') return c.bossLosses || has(`boss${d}`) ? null : `boss${d}`;
-  if (d && c.phase === 'season' && c.round === 1 && c.results.length && !has(`hello${d}`)) return `hello${d}`;
   // the rival speaks just before your match, or as soon as there is a free moment after it
   if (d && d < 6 && c.rival && c.phase !== 'done' && !has(`rival${d}`) && (c.phase !== 'season' || (c.round >= 2 && c.round >= c.teams.indexOf(c.rival)))) return `rival${d}`;
   return null;

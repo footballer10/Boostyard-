@@ -65,7 +65,7 @@ export function rollSeason(s: Save, now = new Date()): News[] {
 
 // ---- the next match ----
 export interface RankedSetup { id: string; size: Size; arena: ArenaId; minutes: number; level: number; edge: number; promo: number; opponents: (BotDriver & { hi: string })[]; teammates: (BotDriver & { hi: string })[] }   // promo: the rank you play for, 0 = ordinary match
-const ARENAS: ArenaId[] = ['sunset', 'neon', 'snow', 'canyon', 'orbital'], WEAK: Weakness[] = ['slowTurnaround', 'overcommits', 'boostHungry', 'weakAerial', 'nearPostGap', 'panicsUnderPressure', 'jumpsEarly', 'weakLeft', 'sleepyKickoff'];
+const ARENAS: ArenaId[] = ['sunset', 'neon', 'snow', 'canyon', 'orbital', 'reef', 'garden', 'volcano'], WEAK: Weakness[] = ['slowTurnaround', 'overcommits', 'boostHungry', 'weakAerial', 'nearPostGap', 'panicsUnderPressure', 'jumpsEarly', 'weakLeft', 'sleepyKickoff'];
 const r1 = (n: number) => Math.round(clamp(n, 1, 10) * 10) / 10;
 // First match ever at this size: start a little under what the game already knows about the player.
 export const startPoints = (s: Save) => Math.round(clamp(pointsAt(levelOf(s.rating)) - 120, 0, 1300));
