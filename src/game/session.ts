@@ -305,7 +305,7 @@ export class Session {
 
   makeOutcome(finished: boolean): MatchOutcome {
     const m = this.match, t = this.myTeam(); let mvp = 0, best = -1;
-    m.stats.forEach((s, i) => { const v = s.score + (m.winner === this.req.slots[i].info.team ? 0.5 : 0); if (v > best) { best = v; mvp = i; } });
+    m.stats.forEach((s, i) => { const v = s.score + (m.winner === this.req.slots[i].info.team ? 1e6 : 0) /* the best of the winners */; if (v > best) { best = v; mvp = i; } });
     return { finished, score: [m.score[0], m.score[1]], winner: finished ? m.winner : ((1 - t) as Team), myTeam: t, overtime: m.overtime, goals: m.goals, slots: this.req.slots, stats: m.stats, seconds: m.time, mvp, worstDeficit: this.worst, objectives: (this.req.objectives || []).map((o, i) => ({ id: o.id, done: this.objectivesDone[i] })), drill: this.script?.result };
   }
   private finish() { const o = this.outcome || this.makeOutcome(true); this.stop(); this.resolve(o); }

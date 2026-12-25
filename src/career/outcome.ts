@@ -44,7 +44,7 @@ export function toMatchRequest(setup: MatchSetup, me: { name: string; look: CarL
   add(setup.teammates, 0); add(setup.opponents, 1);
   const src = setup.fixture.source;
   return {
-    arena: setup.arena, mode: setup.mode, minutes: setup.minutes, slots, rules: setup.rules, startScore: setup.startScore, goalLimit: setup.goalLimit || undefined, teamNames: ['Boostyard', setup.team.name], teamColors: [setup.colors.us[0], setup.colors.them[0]],
+    arena: setup.arena, mode: setup.mode, minutes: setup.minutes, slots, rules: setup.rules, startScore: setup.startScore, goalLimit: setup.goalLimit || undefined, teamNames: ['Boostyard', setup.team.name],
     title: setup.briefing.kicker, objectives: setup.goals.map((g) => ({ id: g.id, text: g.text, check: (l: LiveStats) => liveGoal(g.id, l) })), kind: src === 'cup' || src === 'endless' || src === 'daily' ? src : 'career',
   };
 }
