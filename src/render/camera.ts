@@ -68,6 +68,9 @@ export class ChaseCam {
       z += step; if (!wall && d > 1) { x += (ex / d) * step * 0.5; y += (ey / d) * step * 0.5; }
       const q = A.dist(x, y, z); if (q < 22) { x += A.nx * (22 - q); y += A.ny * (22 - q); z += A.nz * (22 - q); }
     }
+    // never on the other side of a goal post: come back to the car's side of anything in between
+    const sx = car.x + ux * 45, sy = car.y + uy * 45, sz = car.z + uz * 45, gx = x - sx, gy = y - sy, gz = z - sz, G = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
+    if (G > 40 && A.ray(sx, sy, sz, gx / G, gy / G, gz / G, G)) { const t = Math.max(30, A.t - 26); x = sx + (gx / G) * t; y = sy + (gy / G) * t; z = sz + (gz / G) * t + (G - t) * 0.6; for (let i = 0; i < 3; i++) { const q = A.dist(x, y, z); if (q < 22) { x += A.nx * (22 - q); y += A.ny * (22 - q); z += A.nz * (22 - q); } } }
     this.lift += ((z - z0) - this.lift) * (this.snap ? 1 : smooth(12, dt));
     this.px = x; this.py = y; this.pz = z;
 
