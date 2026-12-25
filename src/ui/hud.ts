@@ -47,7 +47,7 @@ export class Hud implements HudApi {
     mk('count', h('div.count')); mk('awards', h('div.awards')); mk('feed', h('div.feed')); mk('calls', h('div.calls')); mk('banner', h('div.ban')); mk('goal', h('div.goalb'));
     mk('objs', h('div.objs')); mk('wheel', h('div.wheel')); mk('intro', h('div.intro')); mk('scores', h('div.scores')); mk('hint', h('div.thint')); mk('drill', h('div.drill')); mk('perf', h('div.perf'));
     this.skip = h('i'); mk('skipk', h('span.rp-t'));
-    mk('replay', h('div.replay', null, h('div.rp-tl', null, h('b', null, 'REPLAY'), mk('rpwho', h('span'))), h('div.rp-br', null, h('span', null, 'Hold'), h('kbd', null, 'Space'), h('span', null, 'to skip'), h('span.rp-bar', null, this.skip)), h('div.rp-c.a'), h('div.rp-c.b'), h('div.rp-c.c'), h('div.rp-c.d')));
+    mk('replay', h('div.replay', null, h('div.rp-tl', null, h('b', null, 'REPLAY'), mk('rpwho', h('span'))), h('div.rp-br', null, h('span', null, 'Hold'), mk('skipk', h('kbd', null, 'Space')), h('span', null, 'to skip'), h('span.rp-bar', null, this.skip)), h('div.rp-c.a'), h('div.rp-c.b'), h('div.rp-c.c'), h('div.rp-c.d')));
     e.objs.hidden = e.drill.hidden = e.hint.hidden = e.scores.hidden = e.intro.hidden = e.replay.hidden = true;
     this.root.append(e.tags, e.arrow, e.replay, e.board, e.gauge, h('div.pills', null, e.item, e.flip, e.cam), e.awards, e.feed, e.calls, e.objs, e.drill, e.wheel, e.hint, e.count, e.banner, e.goal, e.intro, e.scores, e.perf);
     const T = (k: string) => new Txt(e[k]); this.t = { s0: T('s0'), s1: T('s1'), sub: T('sub'), boost: T('boost'), speed: T('speed'), camt: T('camt'), camk: T('camk'), itemt: T('itemt'), itemk: T('itemk'), arrowd: T('arrowd'), perf: T('perf'), lab: T('g-l') };
@@ -59,6 +59,7 @@ export class Hud implements HudApi {
   private later(ms: number, f: () => void) { const t = window.setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); return t; }
 
   settings() {
+    put(this.el.skipk, keyName(this.game.settings.input.keys.jump[0] || 'Space'));
     const s = this.game.settings; this.t.camk.set(keyName(s.input.keys.ballCam[0] || '')); this.t.itemk.set(keyName(s.input.keys.item?.[0] || '?'));
     put(this.el.wheel, INTRO_CALLS.map((a) => h('span', null, h('kbd', null, keyName(s.input.keys[a][0] || '?')), ACTION_NAMES[a].replace('Call: ', ''))));
     this.hintKey = ''; this.root.classList.toggle('no-names', !s.hud.names); this.resize();
@@ -158,7 +159,7 @@ export class Hud implements HudApi {
       case 'feed': this.feed(e.text, e.team); break;
       case 'call': this.call(e.from, e.team, e.text); break;
       case 'banner': this.banner(e.text, e.sub || '', e.tone); break;
-      case 'replay': this.replaying = e.on; this.el.replay.hidden = !e.on; if (e.on) { this.el.goal.className = 'goalb'; put(this.el.rpwho, e.scorer || '', e.goal ? h('em', null, `${kmh(e.goal.speed)} km/h`) : null); } break;
+      case 'replay': this.replaying = e.on; this.el.replay.hidden = !e.on; if (e.on) { this.el.goal.className = 'goalb'; put(this.el.rpwho, `${e.scorer || ''}${e.goal?.own ? ' (own goal)' : ''}`, e.goal ? h('em', null, `${kmh(e.goal.speed)} km/h`) : null); } break;
       case 'final': this.banner('Time is up', 'Play goes on until the ball lands', 'info'); break;
       case 'overtime': this.banner('Overtime', 'Next goal wins', 'epic'); break;
       case 'over': this.ended = true; this.over(e.outcome.winner, e.outcome.myTeam, e.outcome.score, this.me < 0); break;

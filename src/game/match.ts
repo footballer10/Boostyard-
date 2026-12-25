@@ -226,6 +226,7 @@ export class Match {
         if (g.tags.includes('aerial')) s.aerialGoals++; if (g.tags.includes('long')) s.longGoals++; if (g.tags.includes('wall')) s.wallGoals++;
         if (s.goals === 3) this.award(g.scorer, 'hatTrick');
         if (this.pending?.car === g.scorer || this.threat !== (team === 0 ? 1 : 0)) s.shots++;
+        s.shots = Math.max(s.shots, s.goals);     // every goal was a shot, also a touch on a ball that was already going in
       }
     }
     if (g.assist >= 0) { this.stats[this.idx(g.assist)].assists++; this.award(g.assist, 'assist'); }

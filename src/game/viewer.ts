@@ -2,6 +2,9 @@ import type { GameAudio } from '../audio/audio';
 import { ChaseCam } from '../render/camera';
 import type { View } from '../render/view';
 import { Arena } from '../sim/arena';
+import { defaultRules, World } from '../sim/world';
+import type { MatchRequest } from './api';
+import { modeBall, modeConfig } from './modes';
 import { Recorder } from './recorder';
 import type { Clip } from './recorder';
 import type { Settings } from './settings';
@@ -12,13 +15,14 @@ export class ClipViewer {
   t = 0; playing = true; speed = 1; camera: ViewerCam = 'player'; player = 0; readonly length: number; readonly marks: { t: number; team: number }[];
   onTick: ((t: number) => void) | null = null;
   private rec: Recorder; private alive = true; private held = new Set<string>(); private x = 0; private y = -3000; private z = 700; private yaw = Math.PI / 2; private pitch = -0.15; private end!: () => void;
-  constructor(private clip: Clip, private view: View, private audio: GameAudio, private settings: Settings) { this.rec = Recorder.from(clip); this.length = this.rec.length; this.marks = clip.events.filter((e) => e.e.type === 'goal').map((e) => ({ t: e.t, team: (e.e as { team: number }).team })); }
+  constructor(private clip: Clip, private view: View, private audio: GameAudio, private settings: Settings) { this.player = Math.max(0, clip.cars.findIndex((q) => q.me)); this.rec = Recorder.from(clip); this.length = this.rec.length; this.marks = clip.events.filter((e) => e.e.type === 'goal').map((e) => ({ t: e.t, team: (e.e as { team: number }).team })); }
   seek(t: number) { this.t = Math.max(0, Math.min(this.length, t)); this.view.fx.clear(); }
   stop() { this.alive = false; this.end?.(); }
   async run() {
-    const c = this.clip, A = new Arena(), f = newFrame(c.cars.length, c.pads);
-    const pads = (await import('../sim/world')).World.defaultPads().slice(0, c.pads);
-    await this.view.setup(c.arena, c.cars, A.shape, pads, c.ballRadius);
+    const c = this.clip, r = { mode: c.mode } as MatchRequest, cfg = modeConfig(r), A = new Arena(cfg.shape), f = newFrame(c.cars.length, c.pads);
+    const pads = (cfg.makeWorld ? cfg.makeWorld(defaultRules()).pads : World.defaultPads()).slice(0, c.pads);
+    await this.view.setup(c.arena, c.cars, A.shape, pads, c.ballRadius, modeBall(r));
+    if (!this.alive) return;
     const cam = new ChaseCam(this.view.camera, this.settings.camera, A); let last = performance.now(), sel = this.player;
     const down = (e: KeyboardEvent) => { this.held.add(e.code); if (this.camera === 'free' && /Arrow|Key[WASDQE]/.test(e.code)) e.preventDefault(); }, up = (e: KeyboardEvent) => this.held.delete(e.code);
     addEventListener('keydown', down); addEventListener('keyup', up);
