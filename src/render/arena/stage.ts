@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ArenaId, Frame, Quality, Team } from '../../game/types.ts';
 import type { ArenaShape } from '../../sim/arena.ts';
+import { access } from '../palette.ts';
 import { Pads } from './pads.ts';
 import { buildScenery, type Scenery } from './scenery.ts';
 import { buildShell, sharedUniforms, type Shared, type Shell } from './shell.ts';
@@ -17,7 +18,6 @@ const Q = {
   high: { sky: 1024, crowd: 1, big: 1, dense: 1, shadow: 2048, beams: true },
   ultra: { sky: 1024, crowd: 1, big: 1, dense: 1, shadow: 2048, beams: true },
 } as const;
-const LAMP_BLUE = vec(BLUE, 1.6), LAMP_ORANGE = vec(ORANGE, 1.6);
 const nextFrame = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export class Stage {
@@ -79,13 +79,13 @@ export class Stage {
   update(frame: Frame, dt: number, _camera: THREE.Camera): void {
     const s = this.shared; if (!s || !this.pads) return; this.time += dt; s.uTime.value = this.time;
     this.excited += (this.want - this.excited) * Math.min(1, dt * 2.5); s.uExcite.value = this.excited;
-    const p = s.uPulse.value as THREE.Vector4; p.z += dt; p.w = p.z < 4.5 ? Math.min(1, (4.5 - p.z) / 1.8) : 0;
+    const p = s.uPulse.value as THREE.Vector4; p.z += dt; p.w = (p.z < 4.5 ? Math.min(1, (4.5 - p.z) / 1.8) : 0) * (access.calm ? 0.2 : 1);
     this.pads.update(frame.pads, dt); this.scenery?.tick?.(this.time);
     if (this.goalLeft > 0) { this.goalLeft -= dt; if (this.goalLeft <= 0) this.screen(); }
     this.placeSun();
   }
   goal(team: Team, x: number, y: number, _z: number): void {
-    const s = this.shared; if (!s) return; (s.uPulse.value as THREE.Vector4).set(-x * 0.01, -y * 0.01, 0, 1); (s.uPulseCol.value as THREE.Vector3).copy(team === 0 ? LAMP_BLUE : LAMP_ORANGE); this.goalLeft = 5;
+    const s = this.shared; if (!s) return; (s.uPulse.value as THREE.Vector4).set(-x * 0.01, -y * 0.01, 0, 1); (s.uPulseCol.value as THREE.Vector3).copy(vec(team === 0 ? BLUE : ORANGE, access.calm ? 0.6 : 1.6)); this.goalLeft = 5;
     this.showing = ''; this.stands?.drawScreen(this.blue, this.orange, this.clock, team);
   }
   excite(v: number) { this.want = Math.min(1, Math.max(0, v)); }

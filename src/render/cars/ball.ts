@@ -1,11 +1,12 @@
 // The match ball: twelve dark hubs in white armour panels, with glowing seams that take the colour of the last team to
 // touch it. The pattern is worked out per pixel, so it stays sharp at any distance. Also the hoops ball and the ice puck.
 import * as THREE from 'three';
+import { BLUE, ORANGE } from '../palette';
 import type { BallPose, Quality } from '../../game/types';
 import { S, toQ, toV } from '../space';
 import { Build } from './wheels';
 export type BallKind = 'ball' | 'puck' | 'hoop';
-const GLOW = [new THREE.Color('#1f86ff'), new THREE.Color('#ff6410')], IDLE = new THREE.Color('#9fe8ff'), IDLE_HOOP = new THREE.Color('#ffe9a8');
+const IDLE = new THREE.Color('#9fe8ff'), IDLE_HOOP = new THREE.Color('#ffe9a8');
 const PUCK_H = 62.5;
 
 const PATTERN = /* glsl */`
@@ -40,6 +41,7 @@ const PATTERN = /* glsl */`
 interface BU { uGlow: { value: THREE.Color }; uAmp: { value: number } }
 
 export class BallModel {
+  private glow = new THREE.Color();
   mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>();
   private kind: BallKind = 'ball'; private radius = 91.25; private env: THREE.Texture | null = null;
   private u: BU = { uGlow: { value: IDLE.clone() }, uAmp: { value: 1 } }; private team: -1 | 0 | 1 = -1; private amount = 0; private c = new THREE.Color();
@@ -75,7 +77,7 @@ export class BallModel {
   update(p: BallPose, dt: number): void {
     toV(p.x, p.y, p.z, this.mesh.position); toQ(p.qx, p.qy, p.qz, p.qw, this.mesh.quaternion);
     this.amount = Math.max(0, this.amount - dt * 0.28);
-    const idle = this.kind === 'hoop' ? IDLE_HOOP : IDLE, k = Math.min(1, this.amount * 2.5); this.c.copy(idle); if (this.team >= 0) this.c.lerp(GLOW[this.team], k);
+    const idle = this.kind === 'hoop' ? IDLE_HOOP : IDLE, k = Math.min(1, this.amount * 2.5); this.c.copy(idle); if (this.team >= 0) this.c.lerp(this.glow.set(this.team ? ORANGE : BLUE), k);
     this.u.uGlow.value.lerp(this.c, Math.min(1, dt * 14)); this.u.uAmp.value += (1.15 + this.amount * 2.1 - this.u.uAmp.value) * Math.min(1, dt * 14);
   }
   setTeamGlow(team: -1 | 0 | 1, amount: number) { this.amount = team < 0 ? 0 : Math.max(amount, team === this.team ? this.amount : 0); this.team = team; }

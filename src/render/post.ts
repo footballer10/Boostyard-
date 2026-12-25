@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { access } from './palette';
 import type { Quality } from '../game/types.ts';
 
 // Finishing pass: the scene is drawn once into a high-range picture (with hardware edge smoothing on medium and up),
@@ -55,7 +56,7 @@ export class Post {
   }
   setSize(w: number, h: number, pixelRatio: number) { const a = Math.max(1, Math.round(w * pixelRatio)), b = Math.max(1, Math.round(h * pixelRatio)); if (a === this.w && b === this.h) return; this.w = a; this.h = b; this.build(); }
   setQuality(q: Quality) { if (q === this.quality) return; this.quality = q; this.build(); }
-  flash(strength: number) { this.flashV = Math.max(this.flashV, strength); }
+  flash(strength: number) { this.flashV = Math.max(this.flashV, access.calm ? strength * 0.1 : strength); }
   speed(v: number) { this.speedT = Math.min(1, Math.max(0, v)); }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.renderer.setRenderTarget(to); this.renderer.render(this.qs, this.cam); }
   render(dt: number) {

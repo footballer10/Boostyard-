@@ -107,4 +107,4 @@ export const THEMES: Record<ArenaId, Theme> = {
   },
 };
 export const ARENA_NAMES: Record<ArenaId, { name: string; blurb: string }> = THEMES;
-export const BLUE = '#1f86ff', ORANGE = '#ff6a10';
+export { BLUE, ORANGE } from '../palette.ts';

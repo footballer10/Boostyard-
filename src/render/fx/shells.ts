@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { access } from '../palette';
 import { InstPool, material, OUT, type RGB, type Shared } from './core';
 // Large round 3D forms made from one bendable grid: domes, the black hole, funnel, geyser, paint crown, giant bubbles.
 export const SL = { dome: 0, hole: 1, funnel: 2, column: 3, crown: 4, bubble: 5, mirror: 6, beam: 7, wire: 8, pillar: 9 } as const;
@@ -69,6 +70,7 @@ export class Shells extends InstPool {
   col(c: RGB, k = 1, c2: RGB = c, k2 = k): this { this.r = c[0] * k; this.g = c[1] * k; this.b = c[2] * k; this.r2 = c2[0] * k2; this.g2 = c2[1] * k2; this.b2 = c2[2] * k2; return this; }
   size(a: number, b: number, h = 1): this { this.r0 = a; this.r1 = b; this.h = h; return this; }
   emit() {
+    if (access.calm) this.alpha *= 0.4;
     const birth = this.time + this.delay, o = this.next(birth + this.life), d = this.data;
     d[o] = this.x; d[o + 1] = this.y; d[o + 2] = this.z; d[o + 3] = birth; d[o + 4] = this.r0; d[o + 5] = this.r1; d[o + 6] = this.h; d[o + 7] = this.life;
     d[o + 8] = this.r; d[o + 9] = this.g; d[o + 10] = this.b; d[o + 11] = this.alpha; d[o + 12] = this.r2; d[o + 13] = this.g2; d[o + 14] = this.b2; d[o + 15] = this.add;

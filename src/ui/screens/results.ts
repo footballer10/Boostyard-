@@ -18,7 +18,7 @@ export interface ResultsArg {
   seen?: boolean; coach?: CoachReport | null; clips?: Clip[]; full?: Clip | null;      // kept while the player tries a drill and comes back
 }
 export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
-  const { request: r, outcome: o, report } = a, names = r.teamNames || ['Blue', 'Orange'], watching = !o.slots.some((s) => s.info.me);
+  const { request: r, outcome: o, report } = a, names = r.teamNames || ['Blue', ui.game.settings.graphics.colorblind ? 'Yellow' : 'Orange'], watching = !o.slots.some((s) => s.info.me);
   const won = o.finished && o.winner === o.myTeam, head = !o.finished ? (watching ? 'Match stopped' : 'You left early') : watching ? (o.winner < 0 ? 'Draw' : `${names[o.winner as 0 | 1]} win`) : o.winner < 0 ? 'Draw' : won ? 'You win' : 'You lose';
   let alive = true;
   const drill = o.drill, medals = ['No medal yet', 'Bronze medal', 'Silver medal', 'Gold medal'];

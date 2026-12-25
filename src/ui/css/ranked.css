@@ -36,3 +36,5 @@
 
 /* the versus cards */
 .ic:has(.ic-r) { position: relative; padding-right: 6.6em; } .ic.t1:has(.ic-r) { padding-right: 2em; padding-left: 6.6em; } .ic-r { position: absolute; right: .9em; top: 50%; width: 4.900em; height: 4.900em; margin-top: -2.450em; } .ic.t1 .ic-r { right: auto; left: .9em; }
+/* short windows (small laptops with the browser's bars on): keep the numbers, drop the decoration */
+@media (max-height: 700px) { .rk { gap: .8rem 1.6rem; padding-top: .6rem; } .rk-n > p:not(.rk-g) { display: none; } .rk-n h2 { font-size: 2.4rem; } .rk-s { padding-top: .6rem; } .rk-b .rkb { width: 12rem; height: 12rem; } .rk-me { grid-template-columns: 14rem minmax(0, 1fr); } .rkl > div { padding: .35rem .2rem; } .rkl .rkb { width: 3rem; height: 3rem; } .rk-nh { min-height: 4.6rem; } }

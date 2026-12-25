@@ -27,6 +27,10 @@ export const CLASSIC: readonly TrailDef[] = [
   classic([0.55, 1.25, 2.2], [0.02, 0.32, 1.9], [0.01, 0.05, 1], [0.3, 0.38, 0.7]),
   classic([2.2, 1.3, 0.35], [1.8, 0.4, 0.02], [1, 0.05, 0.01], [0.6, 0.42, 0.36]),
 ];
+export const CLASSIC_EASY: readonly TrailDef[] = [
+  classic([0.45, 0.9, 2.3], [0.02, 0.16, 1.9], [0.01, 0.03, 1], [0.28, 0.34, 0.7]),
+  classic([2, 1.8, 0.6], [1.7, 1.02, 0.02], [1, 0.42, 0.01], [0.6, 0.54, 0.36]),
+];
 export const TRAIL_DEFS: Record<string, TrailDef> = {
   comet: { core: [1.152, 1.512, 1.656], mid: [0.252, 0.864, 1.224], outer: [0.12, 0.4, 1], len: 1.1, width: 0.15, glow: [0.164, 0.656, 0.984],
     rib: { style: RB.soft, w: 0.26, life: 0.75, c: [0.18, 0.697, 1.066], a: 0.6, add: 0.7 },

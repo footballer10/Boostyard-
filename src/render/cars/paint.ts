@@ -1,11 +1,11 @@
+import { TEAM_COLORS, TEAM_GLOWS } from '../palette';
 // One material per car. Colours and shine come from small tables indexed by the material slot baked into the mesh.
 import * as THREE from 'three';
 import type { CarLook, Quality, Team } from '../../game/types';
 import { PAINTS, ACCENTS, type Paint } from '../../content/cosmetics';
 import { M, SLOTS } from './mats';
 import { maskTexture } from './panels';
-export const TEAM_COLORS = ['#0060f2', '#f84200'] as const;
-const GLOWS = ['#2f9bff', '#ff7a1c'] as const;
+export { TEAM_COLORS } from '../palette';
 interface U { uPal: { value: THREE.Vector4[] }; uPar: { value: THREE.Vector4[] }; uSecond: { value: THREE.Color }; uTeam: { value: THREE.Color }; uFx: { value: THREE.Vector4 }; uMask: { value: THREE.Texture | null }; uDim: { value: number } }
 export type CarMaterial = THREE.MeshStandardMaterial & { u: U };
 const tmp = new THREE.Color();
@@ -69,7 +69,7 @@ export function applyLook(m: CarMaterial, look: CarLook, team: Team, q: Quality)
   set(u, M.HEAD, '#f4faff', 1.5, 0.2, 0, 0.6);
   set(u, M.TAIL, '#e8000c', 0.7, 0.25, 0, 0.6);
   set(u, M.NOZZLE, team ? '#ffb070' : '#8fd2ff', 0.5, 0.5, 0, 0);
-  set(u, M.NEON, GLOWS[team], 1.6, 0.3, 0, 0.4);
+  set(u, M.NEON, TEAM_GLOWS[team], 1.6, 0.3, 0, 0.4);
   set(u, M.TYRE, '#17181b', 0, 0.82, 0, 0);
   set(u, M.RIM, '#d5dbe2', 0, 0.24, 0.85, 0.3);
   set(u, M.RIM2, tc, 0.05, 0.3, 0.1, 0.8);

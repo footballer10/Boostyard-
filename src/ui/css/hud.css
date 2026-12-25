@@ -45,6 +45,7 @@
 .tag { position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; } .tag.on { visibility: visible; }
 .tag b { position: absolute; transform: translate(-50%, -100%); font: 750 1em/1 var(--text); padding: .32em .55em .36em; background: var(--t); color: var(--ti); white-space: nowrap; border-radius: .18em .18em .6em .18em; }
 .tag-b { position: absolute; left: -2.2em; top: .18em; width: 4.4em; height: .42em; background: rgba(12, 16, 48, .85); padding: .08em; } .tag-b i { display: block; height: 100%; background: var(--sun); transform-origin: 0 50%; }
+  .bmark { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; } .bmark svg { position: absolute; width: 2.1em; height: 1.4em; left: -1.05em; top: -1.4em; } .is-over .bmark, .in-intro .bmark { visibility: hidden; }
 .arrow { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .15s; will-change: transform; } .arrow.on { opacity: 1; }
 .arrow svg { position: absolute; width: 4.2em; height: 4.2em; left: -2.1em; top: -2.8em; transform-origin: 50% 66.600%; overflow: visible; filter: drop-shadow(0 .1em .25em rgba(8, 11, 34, .8)); }
 .arrow span { position: absolute; top: 1.35em; left: -3em; width: 6em; text-align: center; font-weight: 750; text-shadow: 0 0 .3em var(--ink-9), 0 0 .3em var(--ink-9); }
@@ -86,7 +87,7 @@
 .obj .box { width: 1.25em; height: 1.25em; flex: none; box-shadow: inset 0 0 0 .13em var(--dim); display: grid; place-items: center; } .obj .box .i { width: .85em; height: .85em; } .obj b { font-variant-numeric: tabular-nums; color: var(--sun); white-space: nowrap; }
 .obj.done { color: var(--good); } .obj.done .box { background: var(--good); color: var(--ink-9); box-shadow: none; } .obj.failed { color: var(--dim); text-decoration: line-through; } .obj.failed .box { background: var(--dim); color: var(--ink-9); box-shadow: none; }
 
-.replay { position: absolute; inset: 0; } .rp-tl { position: absolute; left: 2.6em; top: 2.3em; display: flex; align-items: center; }
+.replay { position: absolute; inset: 0; } .rp-tl { position: absolute; left: 2.6em; top: 4.9em; display: flex; align-items: center; }
 .rp-tl b { font: italic 900 1.9em/1 var(--display); background: var(--sun); color: var(--ink-9); padding: .3em .6em .34em; } .rp-tl span { font-weight: 700; font-size: 1.15em; background: var(--ink-9); padding: 0 1.1em 0 .9em; align-self: stretch; display: flex; align-items: center; gap: .8em; border-radius: 0 0 1.1em 0; } .rp-tl span:empty { display: none; } .rp-tl em { font-style: normal; color: var(--sun); }
 .rp-br { position: absolute; right: 2.6em; bottom: 2.3em; display: flex; align-items: center; gap: .55em; font-weight: 650; background: rgba(12, 16, 48, .8); padding: .55em .9em; border-radius: .2em .2em .9em .2em; overflow: hidden; } .rp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: .28em; } .rp-bar i { display: block; height: 100%; background: var(--sun); transform-origin: 0 50%; transform: scaleX(0); }
 .rp-c { position: absolute; width: 3em; height: 3em; border: 0 solid var(--chalk); } .rp-c.a { left: 1.3em; top: 1.2em; border-width: .22em 0 0 .22em; } .rp-c.b { right: 1.3em; top: 1.2em; border-width: .22em .22em 0 0; } .rp-c.c { left: 1.3em; bottom: 1.2em; border-width: 0 0 .22em .22em; } .rp-c.d { right: 1.3em; bottom: 1.2em; border-width: 0 .22em .22em 0; }

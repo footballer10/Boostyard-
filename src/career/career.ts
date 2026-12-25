@@ -97,7 +97,7 @@ export function activities(s: Save): Activity[] {
   const pool: [ActivityKind, number][] = [['drill', 1], ['scout', 1], ['contract', 1.2], ['rest', s.roster.some((m) => m.mood < 50) ? 2.5 : 0.8], ['fans', 0.7]];
   if (!s.sponsor && c.phase === 'season') pool.push(['sponsor', 1.6]);
   if (c.phase === 'season' && c.sideDone < 1 && c.round >= 2) pool.push(['friendly', 1.2]);
-  for (let k = 0; k < 3 && pool.length; k++) {
+  for (let k = 0; k < (d ? 2 : 1) && pool.length; k++) {
     let x = r.next() * pool.reduce((a, p) => a + p[1], 0), i = pool.findIndex((p) => (x -= p[1]) <= 0); if (i < 0) i = 0;
     const kind = pool.splice(i, 1)[0][0];
     if (kind === 'drill') add('drill', r.pick(DRILLS)[1], 'A short drill, just you and the ball. A better medal gives a better bonus.', 'Up to 50% more XP next match, and coins');
@@ -146,7 +146,8 @@ export function matchSetup(s: Save, f: Fixture): MatchSetup {
   const opponents = team.players.slice(0, f.size).map((name, i): BotDriver => ({ id: `${team.id}:${i}`, name, level: Math.round(clamp(level + (f.size === 1 ? 0 : i === 0 ? 0.2 : f.size === 2 ? -0.2 : -0.1), 1, 10) * 10) / 10, style: i === 1 ? PARTNER[team.style] : team.style, weakness: team.weakness, look: lookFor(team.id + name, fancy), lookWords: `${STYLE_NAMES[i === 1 ? PARTNER[team.style] : team.style]} in ${team.name} colours`, captain: i === 0 }));
   const me = baseLevel(s), mates = lineupMates(s).slice(0, Math.max(0, f.size - 1 - (twist?.teammatesMissing || 0)));
   const teammates = mates.map((m): BotDriver => ({ id: m.id, name: m.name, level: Math.round(clamp(me + mateOffset(m, div), 1, 10) * 10) / 10, style: m.style, weakness: mateWeakness(m), look: { ...lookFor('mate:' + m.id), paint: defaultLook().paint }, lookWords: `${m.personality} ${STYLE_NAMES[m.style].toLowerCase()}` }));
-  const goals = pickGoals(s, f, team, twist, div, seed, (s.buffs.includes('scouted') || s.buffs.includes('doubleGoals') ? 2 : 1) * (1 + 0.12 * div)).filter((g) => !f.mode || f.mode === 'soccar' || !['long1', 'wallgoal', 'epic1', 'clears2', 'fast90', 'fast120', 'bank1', 'doubletap', 'slide8'].includes(g.id));
+  const firstEver = f.source === 'league' && !c.prestige && !c.division && !c.wins && !c.losses;      // the very first match asks for simple things
+  const goals = firstEver ? ['score1', 'touch15', 'win2'].map((g) => offer(getGoal(g)!)) : pickGoals(s, f, team, twist, div, seed, (s.buffs.includes('scouted') || s.buffs.includes('doubleGoals') ? 2 : 1) * (1 + 0.12 * div)).filter((g) => !f.mode || f.mode === 'soccar' || !['long1', 'wallgoal', 'epic1', 'clears2', 'fast90', 'fast120', 'bank1', 'doubletap', 'slide8'].includes(g.id));
   if (goals.length < 3) for (const id of ['score1', 'win2', 'hat']) if (goals.length < 3 && !goals.some((g) => g.id === id)) goals.push(offer(getGoal(id)!));
   const us: [string, string] = team.colors[0] === '#1f8fff' ? ['#ffb703', '#ffffff'] : ['#1f8fff', '#ffffff'];
   return {

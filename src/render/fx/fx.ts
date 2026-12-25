@@ -13,7 +13,8 @@ import { RB, Ribbon, Ribbons } from './ribbons';
 import { SD, Shards } from './shards';
 import { SH, Shapes } from './shapes';
 import { Shells, SL } from './shells';
-import { CLASSIC, TRAIL_DEFS, type TrailDef } from './trails';
+import { access } from '../palette';
+import { CLASSIC, CLASSIC_EASY, TRAIL_DEFS, type TrailDef } from './trails';
 
 const AMOUNT: Record<Quality, number> = { low: 0.32, medium: 0.65, high: 1, ultra: 1.3 };
 const CARS = 8, NOZ = 4, BEAM = 12;
@@ -72,7 +73,7 @@ export class Effects {
     this.cars = []; this.byId.clear();
     cars.slice(0, CARS).forEach((c, i) => {
       const f = new CarFx(); f.team = c.team; f.id = c.id; f.me = c.me; this.byId.set(c.id, i);
-      f.def = TRAIL_DEFS[c.look.trail] || CLASSIC[c.team];
+      f.def = TRAIL_DEFS[c.look.trail] || (access.easy ? CLASSIC_EASY : CLASSIC)[c.team];
       f.ribs.forEach((r) => { const d = f.def.rib; if (!d) return; r.style = d.style; r.width = d.w; r.life = d.life; r.alpha = d.a; r.add = d.add; r.col(d.c); });
       f.streak.forEach((r) => { r.style = RB.streak; r.width = 0.055; r.life = 0.45; r.alpha = 0.6; r.add = 0.7; r.col(TEAM_HOT[c.team], 0.8); });
       f.skid.forEach((r) => { r.style = RB.skid; r.width = 0.105; r.life = 4.5; r.alpha = 1; r.add = 0; r.col(TEAM_HOT[c.team], 1.1); });
@@ -442,7 +443,7 @@ export class Effects {
   }
   private scratch = new Ribbon();
 
-  goal(explosion: string, team: Team, x: number, y: number, z: number) { this.stage.k = this.k; explode(this.stage, explosion, team, -x * S, z * S, -y * S); }
+  goal(explosion: string, team: Team, x: number, y: number, z: number) { this.stage.k = this.k * (access.calm ? 0.45 : 1); explode(this.stage, explosion, team, -x * S, z * S, -y * S); }
 
   /** Winners' celebration: a long fall of confetti in front of the camera, with two bursts from the sides. */
   confetti(team: Team) {

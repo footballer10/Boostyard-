@@ -28,6 +28,7 @@ export class Game implements GameApi {
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new View(canvas, this.settings.graphics.quality);
+    void this.view.setAccess(this.settings.graphics.colorblind, this.settings.graphics.reduceFlashes);
     this.keyboard = new Keyboard(this.settings.input);
     this.keyboard.enabled = false;
     pad.inMenu = () => !this.keyboard.enabled; pad.onPress = (a) => this.keyboard.onPress?.(a); pad.onPause = () => { if (this.session && !this.session.paused) this.onPause?.(); };
@@ -37,7 +38,7 @@ export class Game implements GameApi {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.session && !this.session.net && !this.session.paused) this.onPause?.(); });
   }
   applySettings() {
-    saveSettings(this.settings); this.keyboard.settings = this.settings.input; this.keyboard.rebuild(); this.audio.setVolumes(this.settings.volume); this.view.setQuality(this.settings.graphics.quality);
+    saveSettings(this.settings); this.keyboard.settings = this.settings.input; this.keyboard.rebuild(); this.audio.setVolumes(this.settings.volume); this.view.setQuality(this.settings.graphics.quality); void this.view.setAccess(this.settings.graphics.colorblind, this.settings.graphics.reduceFlashes);
     if (this.session) { this.session.cam.settings = this.settings.camera; this.session.cam.ballCam = this.settings.camera.ballCam; }
   }
   async play(r: MatchRequest, net: NetLink | null = null): Promise<MatchOutcome> {

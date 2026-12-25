@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Quality } from '../../game/types.ts';
+import { SCREEN } from '../palette.ts';
 import { BLUE, ORANGE, type Theme } from './themes.ts';
 import { COMMON_GLSL, dirOf, type Shared, type Shell } from './shell.ts';
 import { Geo, clamp01, col, lerp, mix3, mul3, outline, rng, smooth, type OutlinePoint, type V3 } from './util.ts';
@@ -120,12 +121,12 @@ export function buildStands(sh: Shell, t: Theme, shared: Shared, solid: Geo): St
     const W = 1024, H = 416; const F = (px: number, w = 900) => { g2.font = `italic ${w} ${px}px "Arial Black", Impact, system-ui, sans-serif`; };
     g2.textAlign = 'center'; g2.textBaseline = 'middle';
     if (goal >= 0) {
-      const c = goal === 0 ? ['#0b3fc0', '#2a9bff'] : ['#c23600', '#ff8a1e']; const gr = g2.createLinearGradient(0, 0, W, H); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); g2.fillStyle = gr; g2.fillRect(0, 0, W, H);
+      const c = SCREEN[goal]; const gr = g2.createLinearGradient(0, 0, W, H); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); g2.fillStyle = gr; g2.fillRect(0, 0, W, H);
       g2.fillStyle = 'rgba(255,255,255,.13)'; for (let i = -2; i < 9; i++) { g2.beginPath(); g2.moveTo(i * 150, H); g2.lineTo(i * 150 + 70, H); g2.lineTo(i * 150 + 260, 0); g2.lineTo(i * 150 + 190, 0); g2.fill(); }
       g2.fillStyle = '#fff'; F(250); g2.fillText('GOAL!', W / 2, H * 0.46); F(58); g2.fillText(`${blue}  -  ${orange}`, W / 2, H * 0.86);
     } else {
       g2.fillStyle = '#070b1c'; g2.fillRect(0, 0, W, H);
-      for (const k of [0, 1]) { const x0 = k ? W / 2 + 96 : 0, w = W / 2 - 96, gr = g2.createLinearGradient(x0, 0, x0 + w, 0); if (k) { gr.addColorStop(0, '#a83200'); gr.addColorStop(1, '#ff7a1a'); } else { gr.addColorStop(0, '#1b7dff'); gr.addColorStop(1, '#0a3aa8'); } g2.fillStyle = gr; g2.beginPath(); if (k) { g2.moveTo(x0 + 46, 0); g2.lineTo(W, 0); g2.lineTo(W, H - 84); g2.lineTo(x0, H - 84); } else { g2.moveTo(0, 0); g2.lineTo(w, 0); g2.lineTo(w - 46, H - 84); g2.lineTo(0, H - 84); } g2.fill(); }
+      for (const k of [0, 1]) { const x0 = k ? W / 2 + 96 : 0, w = W / 2 - 96, gr = g2.createLinearGradient(x0, 0, x0 + w, 0); if (k) { gr.addColorStop(0, SCREEN[1][0]); gr.addColorStop(1, SCREEN[1][1]); } else { gr.addColorStop(0, SCREEN[0][1]); gr.addColorStop(1, SCREEN[0][0]); } g2.fillStyle = gr; g2.beginPath(); if (k) { g2.moveTo(x0 + 46, 0); g2.lineTo(W, 0); g2.lineTo(W, H - 84); g2.lineTo(x0, H - 84); } else { g2.moveTo(0, 0); g2.lineTo(w, 0); g2.lineTo(w - 46, H - 84); g2.lineTo(0, H - 84); } g2.fill(); }
       g2.fillStyle = '#fff'; F(270); g2.fillText(String(blue), W * 0.19, H * 0.43); g2.fillText(String(orange), W * 0.81, H * 0.43);
       F(94); g2.fillText(clock, W / 2, H * 0.44, 200); F(30); g2.fillStyle = '#9fb4ff'; g2.fillText('TIME', W / 2, H * 0.2); F(46); g2.fillStyle = '#ffffff'; g2.fillText('BOOSTYARD  LIVE', W / 2, H - 40);
     }

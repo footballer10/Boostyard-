@@ -16,7 +16,7 @@ export interface Division {
 }
 export const DIVISIONS: Division[] = [
   { id: 'rooftop', name: 'Rooftop League', short: 'Rooftops', arena: 'sunset', level: 2, tagline: 'Eight teams, one car park, no railings.',
-    hook: 'Gran Torque runs the Boostyard, a garage on top of an old warehouse. Forty years ago her team won the Grand Kettle, the oldest cup in car soccer. She made tea in it, which upset people, so they took it apart and shared out the eight pieces. She would like it back. She has a spare car. You have a free evening.',
+    hook: 'Seven matches on the car park roof. Finish in the top four and you are in the playoffs. Win those and you meet Big Dolores, who keeps toast under the first piece of the Kettle.',
     sizes: [1, 1, 2, 1, 2, 2, 1], playoffSize: 2, bossSize: 2, piece: 'the lid', title: 'Rooftop Regular',
     bossIntro: 'Big Dolores has parked in front of the same goal for eleven years. She says it is not a hobby, it is a lifestyle. She has the lid of the Kettle and keeps toast under it.',
     bossWin: 'Dolores looks at the empty goal behind her for a long time. "Huh," she says, "it is quite wide, isn\'t it?" She hands you the lid. It smells of toast.',

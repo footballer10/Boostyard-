@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { access } from './palette';
 import type { Arena } from '../sim/arena';
 import type { CarPose, Frame } from '../game/types';
 import { S } from './space';
@@ -87,7 +88,7 @@ export class ChaseCam {
   }
   private apply(lx: number, ly: number, lz: number, dt: number) {
     const c = this.cam; this.t += dt;
-    const q = this.trauma * this.trauma * this.settings.shake; this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    const q = this.trauma * this.trauma * this.settings.shake * (access.calm ? 0.2 : 1); this.trauma = Math.max(0, this.trauma - dt * 1.7);
     const n = (f: number, o: number) => Math.sin(this.t * f + o) * 0.6 + Math.sin(this.t * f * 2.3 + o * 3) * 0.4;
     c.position.set(-this.px * S, this.pz * S, -this.py * S);
     c.up.set(0, 1, 0);

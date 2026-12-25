@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { InstPool, material, OUT, quadGeo, type RGB, type Shared } from './core';
 // Big flat shapes with crisp edges at any size: shock rings, floor glows, splats, the landing marker, flashes.
+import { access } from '../palette';
+const SOFT = new Set([0, 1, 8, 11, 12, 14]);     // rings, glows and flashes: dimmed by "Softer flashes"
 export const SH = { shock: 0, glow: 1, marker: 2, scorch: 3, grid: 4, splat: 5, tech: 6, shadow: 7, flash: 8, crack: 9, disk: 10, impact: 11, thin: 12, flower: 13, wall: 14 } as const;
 const VS = /* glsl */`
 attribute vec4 a0;attribute vec4 a1;attribute vec4 a2;attribute vec4 a3;attribute vec4 a4;attribute vec4 a5;
@@ -80,7 +82,7 @@ export class Shapes extends InstPool {
     d[o + 8] = this.r0; d[o + 9] = this.r1; d[o + 10] = this.rot; d[o + 11] = this.style; d[o + 12] = this.r; d[o + 13] = this.g; d[o + 14] = this.b; d[o + 15] = this.alpha;
     d[o + 16] = this.r2; d[o + 17] = this.g2; d[o + 18] = this.b2; d[o + 19] = this.param; d[o + 20] = this.add; d[o + 21] = this.grow; d[o + 22] = this.spin; d[o + 23] = this.seed;
   }
-  emit() { const b = this.time + this.delay; this.write(this.next(b + this.life), b); }
+  emit() { if (access.calm && SOFT.has(this.style)) this.alpha *= 0.3; const b = this.time + this.delay; this.write(this.next(b + this.life), b); }
   // Keeps a reserved shape alive for this frame only. `age` 0..1 sets how far through its life it looks.
   hold(i: number, age = 0) { this.life = 1; this.write(this.slot(i, this.time + 0.2), this.time - age); }
   hide(i: number) { const o = i * this.vecs * 4; if (this.data[o + 15] !== 0) { this.slot(i, this.time + 0.05); this.data[o + 15] = 0; } }

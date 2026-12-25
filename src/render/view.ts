@@ -8,6 +8,7 @@ import { BallModel } from './cars/ball';
 import { CarModel, preloadBodies } from './cars/car';
 import { Effects } from './fx/fx';
 import { Post } from './post';
+import { access, setTeamColours } from './palette';
 import { toV } from './space';
 
 // Puts arena, cars, ball, effects and picture finishing together, and keeps the picture smooth on slow laptops.
@@ -34,11 +35,14 @@ export class View {
     this.resize(); addEventListener('resize', () => this.resize());
   }
   async setup(arena: ArenaId, infos: CarInfo[], shape: ArenaShape = SOCCAR, pads: { x: number; y: number; big: boolean }[] = [], ballRadius = 91.25, kind: 'ball' | 'puck' | 'hoop' = 'ball') {
-    const key = arena + JSON.stringify(shape) + pads.length;
+    this.last = [arena, infos, shape, pads, ballRadius, kind]; const key = arena + JSON.stringify(shape) + pads.length;
     if (key !== this.shapeKey) { await this.stage.load(arena, shape, pads); this.shapeKey = key; this.arenaId = arena; }
     await preloadBodies(infos.map((i) => i.look.body)); this.setCars(infos);
     this.ball.setKind(kind); this.ball.setRadius(ballRadius); this.ball.setEnv(this.stage.env); this.ball.setTeamGlow(-1, 0);
   }
+  // Team colours and softer flashes from the settings. New team colours need the arena, cars and trails to be built again.
+  private last: Parameters<View['setup']> | null = null;
+  async setAccess(easy: boolean, calm: boolean) { access.calm = calm; if (!setTeamColours(easy)) return; this.shapeKey = ''; if (this.last) await this.setup(...this.last); }
   setCars(infos: CarInfo[]) {
     for (const c of this.cars) { this.scene.remove(c.group); c.dispose(); }
     this.infos = infos; this.fx.clear(); this.fx.setup(infos);
@@ -92,7 +96,7 @@ export class View {
     this.fx.event(e, f);
     if (e.type === 'touch') { const i = this.infos.findIndex((c) => c.id === e.car); if (i >= 0) this.ball.setTeamGlow(this.infos[i].team, Math.min(1, 0.4 + e.speed / 2000)); }
   }
-  goal(explosion: string, team: Team, x: number, y: number, z: number) { this.fx.goal(explosion, team, x, y, z); this.stage.goal(team, x, y, z); this.post.flash(0.5); }
+  goal(explosion: string, team: Team, x: number, y: number, z: number) { this.fx.goal(explosion, team, x, y, z); this.stage.goal(team, x, y, z); this.post.flash(0.32); }
   // Screen position (0..1) of a point in the arena. behind = true when it is behind the camera.
   project(x: number, y: number, z: number, out: { x: number; y: number; behind: boolean }) {
     const v = toV(x, y, z, this.tmp); v.applyMatrix4(this.camera.matrixWorldInverse); out.behind = v.z > -0.05;
