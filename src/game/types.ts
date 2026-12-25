@@ -7,7 +7,7 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 // How a car looks. All ids come from src/content/cosmetics.ts and src/content/fxlist.ts. Looks never change physics.
 export interface CarLook { body: string; paint: string; accent: string; wheels: string; trail: string; explosion: string }
 
-export interface CarInfo { id: number; team: Team; name: string; look: CarLook; bot: boolean; me: boolean; title?: string }
+export interface CarInfo { id: number; team: Team; name: string; look: CarLook; bot: boolean; me: boolean; title?: string; rank?: number /* solo rank step, for the intro card */ }
 
 // One drawable moment. Positions in game units (see src/render/space.ts), already smoothed between physics steps.
 export interface CarPose {

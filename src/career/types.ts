@@ -2,6 +2,7 @@
 import type { Style, Weakness } from '../bots/types';
 import type { ArenaId, CarLook, ModeId } from '../game/types';
 import type { Rules } from '../sim/world';
+import type { RankedState } from './ranked';
 
 export type { Style, Weakness };
 export type Size = 1 | 2 | 3;
@@ -185,6 +186,7 @@ export interface Save {
   drops: number;                    // matches since the last drop
   cup: CupRun | null; cupWins: Record<string, number>;
   endless: { run: EndlessRun | null; best: number; bestStreak: number; runs: number };
+  ranked: RankedState;
   applied: string;                  // id of the last match counted, so a result is never counted twice
 }
 

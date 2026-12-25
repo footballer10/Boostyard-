@@ -13,7 +13,7 @@ export interface MatchRequest {
   rules?: Partial<Rules>; startScore?: [number, number]; goalLimit?: number; noOvertime?: boolean;
   teamNames?: [string, string]; teamColors?: [string, string]; title?: string;   // shown on the scoreboard and intro
   objectives?: { id: string; text: string; check?: (o: LiveStats) => { done: boolean; failed?: boolean; progress?: string } }[];
-  kind: 'quick' | 'career' | 'cup' | 'daily' | 'endless' | 'online' | 'free' | 'drill' | 'tutorial' | 'watch';
+  kind: 'quick' | 'career' | 'cup' | 'daily' | 'endless' | 'ranked' | 'online' | 'free' | 'drill' | 'tutorial' | 'watch';
   drill?: string; tutorial?: string; music?: boolean;
 }
 export interface LiveStats { me: CarStats; mine: number; theirs: number; clock: number; overtime: boolean; all: CarStats[]; time: number }

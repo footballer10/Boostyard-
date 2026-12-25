@@ -4,6 +4,7 @@ import { DIVISIONS, leagueTeams, teamExists } from './divisions';
 import { emptySum, CUPS } from './extras';
 import { ATTRS, mateDef, ROSTER_MAX, signedMate } from './mates';
 import { fixLook } from './progress';
+import { blankRanked, PLACE, TOP_STEP } from './ranked';
 import { hash } from './rng';
 import { getTwist } from './twists';
 import type { CareerState, Mate, Phase, Save, StatBucket } from './types';
@@ -18,7 +19,7 @@ export function blankSave(name: string, seed: number): Save {
     stats: Object.fromEntries(BUCKETS.map((b) => [b, emptySum()])) as Save['stats'],
     records: { mostGoals: 0, mostSaves: 0, mostAssists: 0, mostDemos: 0, mostTouches: 0, fastestGoal: 0, topBallSpeed: 0, topCarSpeed: 0, biggestWin: 0, quickestGoal: 0, longestStreak: 0, bestComeback: 0, mostScore: 0, mostSupersonic: 0 }, streak: 0,
     feats: {}, achievements: {}, goalsDone: {}, daily: { key: '', progress: [0, 0, 0], claimed: [false, false, false] }, weekly: { key: '', progress: [0, 0, 0], claimed: [false, false, false] }, dailyMatch: { key: '', best: 0, done: false },
-    days: { last: '', streak: 0, best: 0 }, shop: { bought: [] }, coinsEarned: 0, drops: 0, cup: null, cupWins: {}, endless: { run: null, best: 0, bestStreak: 0, runs: 0 }, applied: '',
+    days: { last: '', streak: 0, best: 0 }, shop: { bought: [] }, coinsEarned: 0, drops: 0, cup: null, cupWins: {}, endless: { run: null, best: 0, bestStreak: 0, runs: 0 }, ranked: blankRanked(), applied: '',
   };
 }
 type Obj = Record<string, unknown>;
@@ -62,6 +63,12 @@ function repair(s: Save, raw: Obj): Save {
   if (!(isObj(s.contract) && typeof s.contract.goal === 'string' && num(s.contract.stake) && num(s.contract.pays))) s.contract = null;
   if (!(isObj(s.cup) && CUPS.some((c) => c.id === s.cup!.id) && [0, 1, 2].includes(s.cup.round) && num(s.cup.seed))) s.cup = null;
   const run = s.endless.run; if (run !== null && !(isObj(run) && num(run.seed) && num(run.stage) && num(run.hearts) && run.hearts > 0)) s.endless.run = null; else if (run) { run.coins = num(run.coins) ? run.coins : 0; run.streak = num(run.streak) ? run.streak : 0; run.choosing = run.choosing === true; if (!getTwist(run.twist)) run.twist = null; }
+  const R = s.ranked; if (!/^\d{4}-\d\d$/.test(R.season)) R.season = ''; if (!/^ranked:[123]:\d+$/.test(R.live)) R.live = '';
+  for (const r of [R.s1, R.s2, R.s3]) {
+    r.points = whole(r.points, 0, 99999); r.placed = whole(r.placed, 0, PLACE); r.strikes = whole(r.strikes, 0, 2); r.best = whole(r.best, -1, TOP_STEP); r.top = Math.max(r.best, whole(r.top, -1, TOP_STEP)); r.streak = Math.round(r.streak);
+    r.w = whole(r.w, 0, 1e6); r.l = whole(r.l, 0, 1e6); r.n = whole(r.n, 0, 1e6); r.promo = r.promo && r.placed === PLACE && r.points > 0 && r.points <= 2100 && r.points % 300 === 0;
+  }
+  R.past = (R.past as unknown[]).filter((x): x is Save['ranked']['past'][0] => isObj(x) && typeof x.key === 'string' && num(x.best) && num(x.coins)).slice(0, 24); R.notes = (R.notes as unknown[]).filter((x): x is Save['ranked']['notes'][0] => isObj(x) && typeof x.title === 'string' && typeof x.text === 'string').slice(-5);
   // The career itself. If the season does not add up, the division starts again; everything won so far stays.
   const c = s.career; c.division = whole(c.division, 0, DIVISIONS.length - 1); c.prestige = whole(c.prestige, 0, 99); c.steps = whole(c.steps, 0, 1e6); c.slips = whole(c.slips, 0, 99); c.bossLosses = whole(c.bossLosses, 0, 99); c.round = whole(c.round, 0, 7);
   c.history = (c.history as unknown[]).filter((h): h is CareerState['history'][0] => isObj(h) && num(h.division) && num(h.prestige)); c.medals = (c.medals as unknown[]).filter((m) => ['none', 'bronze', 'silver', 'gold'].includes(m as string)) as CareerState['medals'];

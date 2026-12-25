@@ -283,14 +283,14 @@ function winDivision(s: Save, rep: ResultReport, coins: (l: string, n: number) =
 // Start the climb again with stronger teams, more twists and 25% more coins each time. Everything you own stays.
 export function startPrestige(s: Save): boolean { if (s.career.phase !== 'done') return false; s.career.prestige++; startDivision(s, 0); return true; }
 // Rewards for any match outside the career: quick play, online, modes. level = average opponent bot level (0 when there were people).
-export interface QuickInfo { size: Size; level: number; online?: boolean; twist?: string; mode?: ModeId }
+export interface QuickInfo { size: Size; level: number; online?: boolean; twist?: string; mode?: ModeId; edge?: number }
 export function applyQuickMatch(s: Save, result: MatchResult, info: QuickInfo, now = new Date()): ResultReport {
   const r = clean(result), rep = newReport(s, r), before = s.coins; rep.headline = rep.won ? 'Victory!' : r.forfeit ? 'You left the match' : 'Defeat';
   // Beating bots far below your level pays less, so tough matches are the better deal.
   const hard = info.online || !info.level ? 1 : clamp(1 + (info.level - baseLevel(s)) * 0.15, 0.3, 1.3);
   bank(s, rep, r, 0.8 * hard, getTwist(info.twist)?.coins || 1, [info.online ? 'online' : 'quick', `s${info.size}` as StatBucket], now, 0, 'quick'); s.buffs = s.buffs.filter((b) => b !== 'sharp' && b !== 'fired-up');
   if (rep.won && getTwist(info.twist)) s.feats['twist:' + info.twist] = (s.feats['twist:' + info.twist] || 0) + 1;
-  if (info.level && !info.online && !r.forfeit && !info.twist && (!info.mode || info.mode === 'soccar')) rate(s, info.level, 0, rep.won, Math.abs(r.us - r.them), r.overtime);
+  if (info.level && !info.online && !r.forfeit && !info.twist && (!info.mode || info.mode === 'soccar')) rate(s, info.level, info.edge || 0, rep.won, Math.abs(r.us - r.them), r.overtime);
   finish(s, rep, before); return rep;
 }
 // ---- the career screen ----

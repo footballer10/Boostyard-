@@ -2,17 +2,18 @@ import { coach, remember } from '../../game/coach';
 import type { CoachReport } from '../../game/coach';
 import type { Clip } from '../../game/recorder';
 import type { MatchOutcome, MatchRequest } from '../../game/api';
-import type { QuickInfo, ResultReport } from '../../career/index';
+import type { QuickInfo, RankChange, ResultReport } from '../../career/index';
 import { btn, chip, coins } from '../controls';
 import { countUp, h, mmss, put, wait } from '../dom';
 import { kmh, tagName } from '../hud';
 import { icon } from '../icons';
 import { profile } from '../profile';
+import { rankPanel } from '../rankbadge';
 import type { Screen, ScreenFactory } from '../ui';
 import { DRILLS, startDrill, startLesson, TUTORIALS } from './training';
 
 export interface ResultsArg {
-  request: MatchRequest; outcome: MatchOutcome; report?: ResultReport | null; reward?: { level: number; k: number }; // progress before the match
+  request: MatchRequest; outcome: MatchOutcome; report?: ResultReport | null; rank?: RankChange | null; reward?: { level: number; k: number }; // progress before the match
   info?: QuickInfo; next?: () => void; again?: (() => void) | null; nextLabel?: string;
   seen?: boolean; coach?: CoachReport | null; clips?: Clip[]; full?: Clip | null;      // kept while the player tries a drill and comes back
 }
@@ -38,7 +39,7 @@ export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
   const el = h('div.page.rs', { class: won ? 'won' : watching ? '' : 'lost' }, h('header.rs-h', null, h('div', null, h('span.kick', null, r.title || (o.overtime ? 'After overtime' : 'Full time')), h('h1', null, drill ? medals[drill.medal] : report?.headline || head)),
     drill ? h('div.rs-s', null, h('b.num', null, drill.score), drill.best && chip('New best', 'sun', 'star')) : h('div.rs-s', null, h('span.t0', null, names[0]), h('b.t0', null, o.score[0]), h('b.t1', null, o.score[1]), h('span.t1', null, names[1]))),
     h('div.main.rs-m', null, h('div.rs-l.scroll', null, !drill && [table(o.myTeam), table((1 - o.myTeam) as 0 | 1)], teamGoals.length > 0 && h('div.rs-gl', null, teamGoals)),
-      h('div.rs-r.scroll', null, coachBox, report && h('div.slab.pad.hi', null, h('div.rs-x', null, lv, h('div', null, xp, h('span.bar', null, lbar)), money)), goals.length > 0 && h('div.slab.pad', null, h('h3', null, 'Match goals'), objs), extra, report?.quote && h('blockquote', null, h('p', null, report.quote.text), h('cite', null, report.quote.who)))),
+      h('div.rs-r.scroll', null, a.rank && rankPanel(a.rank, !!a.seen, (k) => ui.sound(k)), coachBox, report && h('div.slab.pad.hi', null, h('div.rs-x', null, lv, h('div', null, xp, h('span.bar', null, lbar)), money)), goals.length > 0 && h('div.slab.pad', null, h('h3', null, 'Match goals'), objs), extra, report?.quote && h('blockquote', null, h('p', null, report.quote.text), h('cite', null, report.quote.who)))),
     h('div.rs-f', null, h('div.btns', { 'data-group': '' }, btn(a.nextLabel || 'Continue', cont, { kind: 'primary', icon: 'right', first: true }), again && btn(drill ? 'Try again' : 'Play again', again, { icon: 'refresh' }), (clips.length > 0 || full) && btn(clips.length ? `Highlights (${clips.length})` : 'Watch the match', () => void watch(), { icon: 'film', sub: undefined }))));
   const play = async () => {
     if (!report) return; const p = profile.level(), b = a.reward || { level: p.level, k: 0 };

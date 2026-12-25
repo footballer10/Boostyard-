@@ -5,6 +5,7 @@ import { ACTION_NAMES, keyName } from '../input/keys';
 import type { Action } from '../input/keys';
 import { h, inkOn, put } from './dom';
 import { icon, svg } from './icons';
+import { rankBadge } from './rankbadge';
 
 // Writes to the page only when something changed.
 class Txt { private v: string | undefined; constructor(readonly el: HTMLElement) {} set(v: string) { if (v !== this.v) { this.v = v; this.el.textContent = v; } } }
@@ -203,7 +204,7 @@ export class Hud implements HudApi {
     if (r.kind === 'free' || r.kind === 'drill' || r.kind === 'tutorial' || r.kind === 'online') return;
     const card = (s: PlayerSlot, i: number) => {
       const g = s.taunts?.greeting, p = s.profile, line = s.info.me ? 'You' : p ? `${LEVEL_NAMES[Math.max(0, Math.min(9, Math.round(p.level) - 1))]} ${STYLE_NAMES[p.style].toLowerCase()}` : 'Friend';
-      return h(`div.ic.t${s.info.team}`, { style: { animationDelay: `${i * 0.09 + 0.15}s` } }, h('b', null, s.info.name), h('small', null, s.info.title && !p ? s.info.title : line), g?.length ? h('q', null, g[Math.floor(Math.random() * g.length)]) : null);
+      return h(`div.ic.t${s.info.team}`, { style: { animationDelay: `${i * 0.09 + 0.15}s` } }, s.info.rank !== undefined && rankBadge(s.info.rank, 'ic-r'), h('b', null, s.info.name), h('small', null, s.info.title && !p ? s.info.title : line), g?.length ? h('q', null, g[Math.floor(Math.random() * g.length)]) : null);
     };
     const side = (t: 0 | 1) => h(`div.is.t${t}`, null, h('h2', null, r.teamNames?.[t] || (t ? 'Orange' : 'Blue')), r.slots.filter((s) => s.info.team === t).map(card));
     put(this.el.intro, side(0), h('div.iv', null, r.title && h('span', null, r.title), h('b', null, 'VS')), side(1)); this.el.intro.hidden = false; this.el.intro.className = 'intro';
