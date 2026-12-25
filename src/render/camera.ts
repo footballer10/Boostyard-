@@ -14,7 +14,7 @@ export class ChaseCam {
   private dx = 0; private dy = 1; private dz = 0;     // smoothed look direction
   private sx = 0; private sy = 0; private sz = 0;     // smoothed "above the car" offset direction
   private dist = 280; private fov = 108; private trauma = 0; private t = 0; private kick = 0;
-  private px = 0; private py = 0; private pz = 0; private snap = true;
+  private px = 0; private py = 0; private pz = 0; private snap = true; private lift = 0;
   readonly pos = { x: 0, y: 0, z: 0 }; readonly right = { x: 1, y: 0, z: 0 };
   constructor(public cam: THREE.PerspectiveCamera, public settings: CameraSettings, private arena: Arena) { this.ballCam = settings.ballCam; }
   setArena(a: Arena) { this.arena = a; }
@@ -59,10 +59,19 @@ export class ChaseCam {
     let x = cx - this.dx * this.dist, y = cy - this.dy * this.dist, z = cz - this.dz * this.dist;
     const A = this.arena;
     for (let i = 0; i < 3; i++) { const d = A.dist(x, y, z), min = 22; if (d < min) { x += A.nx * (min - d); y += A.ny * (min - d); z += A.nz * (min - d); } }
+    // squeezed between wall and car: slide up along the wall until there is room, never into the car
+    const room = Math.min(200, s.distance * 0.8), z0 = z;
+    for (let i = 0; i < 10; i++) {
+      const ex = x - car.x, ey = y - car.y, ez = z - car.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez); if (d >= room) break;
+      const step = (room - d) * 0.8 + 4, wall = A.dist(x, y, z) < 60 && Math.abs(A.nz) < 0.7;
+      z += step; if (!wall && d > 1) { x += (ex / d) * step * 0.5; y += (ey / d) * step * 0.5; }
+      const q = A.dist(x, y, z); if (q < 22) { x += A.nx * (22 - q); y += A.ny * (22 - q); z += A.nz * (22 - q); }
+    }
+    this.lift += ((z - z0) - this.lift) * (this.snap ? 1 : smooth(12, dt));
     this.px = x; this.py = y; this.pz = z;
 
     // look along the direction, tipped by the angle setting, keeping the car in the lower middle of the picture
-    const a = (s.angle * Math.PI) / 180;
+    const a = (s.angle * Math.PI) / 180 - Math.min(0.42, Math.max(0, this.lift) / 330);     // higher up looks further down, so the car stays in view
     let lx = cx + this.dx * 1200 - x, ly = cy + this.dy * 1200 - y, lz = cz + this.dz * 1200 - z;
     const H = Math.hypot(lx, ly) || 1; const pitch = Math.max(-1.45, Math.min(1.45, Math.atan2(lz, H) + a)), M = Math.cos(pitch);
     lx = (lx / H) * M; ly = (ly / H) * M; lz = Math.sin(pitch);
