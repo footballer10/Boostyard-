@@ -14,7 +14,7 @@ import { memory, quoteAfter, quoteBefore, remember, rivalTeam } from './rivals';
 import { clamp, hash, rng } from './rng';
 import { blankSave } from './save';
 import type { Experience } from './save';
-import { getTwist, randomTwist } from './twists';
+import { getTwist, randomTwist, SHOWDOWN } from './twists';
 import type { Activity, ActivityKind, BotDriver, Briefing, Contract, DrillSkill, Fixture, MatchResult, MatchSetup, Medal, News, ResultReport, Save, Size, SponsorDeal, StatBucket, StoryCard, StoryEvent, Style, TeamInfo } from './types';
 
 const START: Record<Experience, number> = { new: 1.6, some: 3.6, good: 6 };
@@ -22,16 +22,26 @@ const START: Record<Experience, number> = { new: 1.6, some: 3.6, good: 6 };
 export function newSave(name: string, experience: Experience = 'new', seed = hash(name, Date.now(), Math.random())): Save {
   const s = blankSave(name, seed); s.rating = s.ratingPeak = ratingOf(START[experience]); startDivision(s, 0); return s;
 }
+const CAME_TOO = [
+  '{n} leans on your car. "They moved us up as well. Funny, that. I asked for the same division as you." They have a notebook. Your name is on the cover.',
+  'There is a familiar car in the car park, parked slightly too close to yours. {n} waves the notebook. It is thicker now.',
+  '{n} is already at the hotel. They have asked for the room next to yours, "for research". You can hear pages turning.',
+  '{n} has followed you again. They bring a biscuit for Gran and a dirty look for you. Gran says the biscuit is excellent.',
+  '{n} arrives without the notebook for once. "I know it by heart," they say. They seem nervous. You have never seen that before.',
+  '{n} is here too, of course. "One of us is going to finish this," they say. "I would like it to be me. I would not mind if it was you."',
+  '{n} got a ticket to space. Nobody knows how. They have a seat in your corner, if you want them there.',
+];
 export function startDivision(s: Save, d: number) {
   const c = s.career, div = DIVISIONS[d], r = rng('division', s.seed, c.prestige, d);
   let teams = leagueTeams(d);
   // The rival with the biggest grudge follows you up and takes the weakest team's place.
-  const nem = Object.entries(s.rivals).filter(([id, m]) => m.lastDivision === d - 1 && getTeam(id).division >= 0 && !getTeam(id).boss && !teams.some((t) => t.id === id)).sort((a, b) => b[1].grudge + b[1].l - (a[1].grudge + a[1].l))[0]?.[0] || null;
+  let nem = Object.entries(s.rivals).filter(([id, m]) => m.lastDivision === d - 1 && getTeam(id).division >= 0 && !getTeam(id).boss && !teams.some((t) => t.id === id)).sort((a, b) => b[1].grudge + b[1].l - (a[1].grudge + a[1].l))[0]?.[0] || null;
+  if (c.rival && !teams.some((t) => t.id === c.rival)) nem = c.rival; else if (!c.rival && !c.prestige) c.rival = nem;      // once somebody holds a grudge, they come along every time
   if (nem) teams = [...teams.filter((t) => t.strength > -1), getTeam(nem)].slice(-7);
   const order = teams.map((t) => ({ t, k: t.strength + r.range(-0.5, 0.5) })).sort((a, b) => a.k - b.k).map((x) => x.t.id);
   Object.assign(c, { division: d, phase: 'season', round: 0, teams: order, results: [], event: null, eventMate: null, activityDone: true, side: null, sideDone: 0, drill: null, opp: null, slips: 0, bossLosses: 0, nemesis: nem, wins: 0, losses: 0, startPos: 0 });
   c.cards.push({ id: `div${d}`, kind: 'division', title: div.name, text: c.prestige ? `Encore ${c.prestige}. ${div.tagline} Everybody here has heard of you now, and everybody has been practising.` : div.hook, who: 'Gran Torque', arena: div.arena });
-  if (nem) { const t = getTeam(nem); c.cards.push({ id: `nem${d}`, kind: 'chapter', title: `${t.name} came too`, text: `${t.players[0]} leans on your car. "They moved us up as well. Funny, that. I asked for the same division as you." They have a notebook. Your name is on the cover.`, who: t.players[0] }); }
+  if (nem) { const t = getTeam(nem); c.cards.push({ id: `nem${d}`, kind: 'chapter', title: `${t.name} came too`, text: CAME_TOO[(d - 1) % CAME_TOO.length].replace(/\{n\}/g, t.players[0]), who: t.players[0] }); }
   if (s.roster.length < 1) c.event = 'join1'; else if (d >= 1 && s.roster.length < 2) c.event = 'join2';
 }
 // ---- what to show next ----
@@ -47,7 +57,7 @@ export function nextStep(s: Save): Step {
   if (c.drill) return { kind: 'drill', skill: c.drill };
   if (c.phase === 'done') return { kind: 'champion', canPrestige: true };
   const fixture = careerFixture(s), setup = matchSetup(s, fixture);
-  return !c.activityDone && !c.side ? { kind: 'activity', activities: activities(s), next: setup } : { kind: 'match', fixture, setup };
+  return !c.activityDone && !c.side && c.duel !== 'ready' ? { kind: 'activity', activities: activities(s), next: setup } : { kind: 'match', fixture, setup };
 }
 export const readCard = (s: Save) => { s.career.cards.shift(); };
 export function chooseEvent(s: Save, optionId: string): { ok: boolean; text: string; news: News[] } {
@@ -61,6 +71,7 @@ export function chooseEvent(s: Save, optionId: string): { ok: boolean; text: str
 export function careerFixture(s: Save): Fixture {
   const c = s.career, div = DIVISIONS[c.division], key = `${c.prestige}.${c.division}.${c.steps}`, r = rng('fixture', s.seed, key);
   const pick = (size: Size, p: number) => s.nextTwist && (getTwist(s.nextTwist)?.minSize || 1) <= size ? s.nextTwist : r.chance(Math.min(0.8, p + c.prestige * 0.15)) ? randomTwist(size, s.seed, key) : undefined;
+  if (c.duel === 'ready' && c.rival) return { id: `showdown:${key}`, source: 'showdown', opp: c.rival, label: 'The rival showdown', size: 1, arena: 'sunset', minutes: 10, twist: SHOWDOWN.id, round: 0 };
   if (c.side) return { id: `friendly:${key}`, source: 'friendly', opp: c.side.opps[c.side.round], label: ['Friendly cup: semi-final', 'Friendly cup: final'][c.side.round], size: 2, arena: div.arena, minutes: 3, mode: c.side.mode, round: c.side.round };
   if (c.phase === 'season') {
     const size = div.sizes[c.round], seen = [...new Set(DIVISIONS.slice(0, c.division + 1).map((d) => d.arena))], away = c.round % 3 === 2 && seen.length > 1;
@@ -104,7 +115,7 @@ const sideMode = (s: Save): ModeId => (s.career.division < 1 ? 'soccar' : rng('s
 // For kind 'train' pass the team mate's id.
 export function chooseActivity(s: Save, id: string, opts: { mate?: string } = {}): { ok: boolean; text: string; news: News[] } {
   const c = s.career, news: News[] = [], fail = (text: string) => ({ ok: false, text, news });
-  if (c.activityDone || c.side || c.phase === 'done') return fail('Nothing to choose right now.');
+  if (c.activityDone || c.side || c.duel === 'ready' || c.phase === 'done') return fail('Nothing to choose right now.');
   const a = activities(s).find((x) => x.id === id); if (!a) return fail('That is not on offer today.');
   if (!a.affordable) return fail(`You need ${a.cost - s.coins} more coins.`);
   const m = s.roster.find((x) => x.id === opts.mate), f = careerFixture(s), d = c.division;
@@ -148,13 +159,13 @@ function briefing(s: Save, f: Fixture, t: TeamInfo, seed: number): Briefing {
   const cup = CUPS.find((x) => f.source === 'cup' && x.id === s.cup?.id), left = ROUNDS - c.round;
   const intro = {
     league: c.round === 0 ? 'First match of the season. The top four go through to the playoffs.' : left === 1 ? `Last match of the season. You are ${ord(pos)}, and the top four go through.` : `You are ${ord(pos)} in the table with ${left} matches to go.`, playin: 'You finished outside the top four, so this is the last way in. Win and you are in the semi-final.', semi: 'Win and you play the final. Lose and there is a second chance, but no gold medal.', lucky: 'Win this and you still get your shot at the boss.', final: 'The league title is on the table. Either way, the boss is waiting after this.',
-    boss: `Win, and ${div.piece} of the Grand Kettle is yours.${c.bossLosses ? ` Attempt ${c.bossLosses + 1}. You know more than last time.` : ''}`, friendly: 'Nothing at stake but money, fans and a jug.', cup: cup?.text || '', endless: `${s.endless.run?.hearts || 0} ${s.endless.run?.hearts === 1 ? 'life' : 'lives'} left.`, daily: 'Everyone in the world gets this match today. Play as often as you like; your best score counts.',
+    boss: `Win, and ${div.piece} of the Grand Kettle is yours.${c.bossLosses ? ` Attempt ${c.bossLosses + 1}. You know more than last time.` : ''}`, showdown: 'No table, no trophy, no boss. Just the two of you on the rooftop where it started. Whatever happens, the final is still yours to play afterwards.', friendly: 'Nothing at stake but money, fans and a jug.', cup: cup?.text || '', endless: `${s.endless.run?.hearts || 0} ${s.endless.run?.hearts === 1 ? 'life' : 'lives'} left.`, daily: 'Everyone in the world gets this match today. Play as often as you like; your best score counts.',
   }[f.source];
   // Bosses give a hint from the start and the full answer once you have lost to them or scouted them.
   const known = scouted || m.w + m.l > 0, tip = t.boss ? (known ? div.weaknessTip : `${STYLE_TIP[t.style]} They also have a weak spot. Scout them, or find it the hard way.`) : known ? `${STYLE_TIP[t.style]} Weak spot (${WEAKNESS_NAMES[t.weakness].toLowerCase()}): ${WEAKNESS_TIP[t.weakness]}` : STYLE_TIP[t.style];
-  const quote = t.boss ? { who: t.players[0], text: c.bossLosses ? rng('boss', seed).pick(div.bossAgain) : t.motto } : f.source === 'daily' || f.source === 'endless' ? undefined : quoteBefore(s, t, seed), st = starsOf(t);
+  const quote = t.boss ? { who: t.players[0], text: c.bossLosses ? rng('boss', seed).pick(div.bossAgain) : t.motto } : f.source === 'daily' || f.source === 'endless' ? undefined : quoteBefore(s, t, seed), st = f.source === 'showdown' ? 5 : starsOf(t);
   return {
-    title: t.name, kicker: `${cup ? cup.name : f.source === 'daily' ? 'Match of the day' : f.source === 'endless' ? 'Endless' : div.name} · ${f.label}`, intro, tip, quote, twistText: twist ? `${twist.name}: ${twist.text}` : f.mode === 'hoops' ? 'Hoops: drop the ball into the ring from above.' : f.mode === 'puck' ? 'Ice puck: it is flat and it does not stop.' : f.mode === 'power' ? 'Power-ups: a new trick every few seconds.' : undefined,
+    title: t.name, kicker: f.source === 'showdown' ? f.label : `${cup ? cup.name : f.source === 'daily' ? 'Match of the day' : f.source === 'endless' ? 'Endless' : div.name} · ${f.label}`, intro, tip, quote, twistText: twist ? `${twist.name}: ${twist.text}` : f.mode === 'hoops' ? 'Hoops: drop the ball into the ring from above.' : f.mode === 'puck' ? 'Ice puck: it is flat and it does not stop.' : f.mode === 'power' ? 'Power-ups: a new trick every few seconds.' : undefined,
     opponent: { name: t.name, motto: t.motto, style: t.style, styleText: `${STYLE_NAMES[t.style]}: ${STYLE_TEXT[t.style]}`, strengthText: t.boss ? 'Division boss' : ['', 'Beatable', 'Decent', 'Good', 'Very good', 'Title favourites'][st], stars: st, record: m.w + m.l ? `You have won ${m.w} and lost ${m.l} against them` : 'You have never met' },
     contractText: s.contract && f.source !== 'friendly' && f.source !== 'cup' && f.source !== 'endless' && f.source !== 'daily' ? `Contract: ${s.contract.text}. Pays ${Math.round(s.contract.stake * s.contract.pays)} coins.` : undefined, sponsorText: s.sponsor ? `${s.sponsor.name}: ${sponsorText(s.sponsor)} (${Math.floor(s.sponsor.progress)}/${s.sponsor.target}, ${s.sponsor.matchesLeft} ${s.sponsor.matchesLeft === 1 ? 'match' : 'matches'} left)` : undefined,
   };
@@ -189,7 +200,7 @@ export function applyResult(s: Save, setup: MatchSetup, result: MatchResult, now
   const current = src === 'daily' ? true : inCareer ? c.phase !== 'done' && careerFixture(s).id === f.id : src === 'cup' ? s.cup !== null && f.id.startsWith(`cup:${s.cup.id}:${s.cup.seed}:${s.cup.round}`) : s.endless.run !== null && f.id === `endless:${s.endless.run.seed}:${s.endless.run.stage}:${s.endless.run.hearts}`;
   if (!current || (src !== 'daily' && s.applied === f.id)) return { ...rep, duplicate: true };
   s.applied = f.id;
-  const won = rep.won, margin = Math.abs(r.us - r.them), boss = src === 'boss', scale = (1 + 0.1 * (inCareer ? c.division : 3)) * (1 + 0.25 * c.prestige) * (boss ? 1.6 : src === 'final' ? 1.4 : src === 'friendly' ? 0.6 : src === 'daily' ? 0.4 : src === 'endless' ? 0.4 : 1);
+  const won = rep.won, margin = Math.abs(r.us - r.them), boss = src === 'boss', scale = (1 + 0.1 * (inCareer ? c.division : 3)) * (1 + 0.25 * c.prestige) * (boss ? 1.6 : src === 'final' || src === 'showdown' ? 1.4 : src === 'friendly' ? 0.6 : src === 'daily' ? 0.4 : src === 'endless' ? 0.4 : 1);
   rep.headline = won ? (boss ? 'Boss beaten!' : r.overtime ? 'Won it in overtime!' : margin >= 4 ? 'A thrashing!' : margin === 1 ? 'Just enough!' : 'Victory!') : r.forfeit ? 'You left the match' : r.overtime ? 'So close' : margin >= 4 ? 'A long afternoon' : margin === 1 ? 'Beaten by one' : 'Defeat';
   let done = 0;
   for (const g of setup.goals) { const p = goalProgress(g.id, r); rep.goals.push({ offer: g, done: p.done, value: p.value, target: p.target }); if (p.done) { done++; s.goalsDone[g.id] = (s.goalsDone[g.id] || 0) + 1; s.feats.matchGoals = (s.feats.matchGoals || 0) + 1; } }
@@ -235,6 +246,10 @@ function careerResult(s: Save, setup: MatchSetup, r: MatchResult, rep: ResultRep
   const was = memory(s, t.id).adapted, mem = remember(s, t.id, r.us, r.them);
   rep.quote = t.boss && !won ? { who: t.players[0], text: r0.pick(div.bossAgain) } : t.boss ? undefined : quoteAfter(t, won, Math.abs(r.us - r.them), r.overtime, seed);
   if (!was && mem.adapted && !t.boss) news.push({ kind: 'rival', title: `${t.name} will remember this`, text: 'Expect new tactics next time.', good: false });
+  if (f.source === 'showdown') {
+    c.duel = won ? 'won' : 'lost'; coins(won ? 'Showdown won' : 'Showdown played', won ? 600 : 250); giveTitle(s, won ? 'The Last Page' : 'Worthy Rival', news); if (won) giveDrop(s, 'epic', 'showdown', `A present from ${t.players[0]}`, news);
+    news.push({ kind: 'rival', title: won ? `You beat ${t.players[0]} when it counted` : `${t.players[0]} wins the showdown`, text: 'The notebook is closed. Next up: the final.', good: won }); return;
+  }
   if (won) c.wins++; else c.losses++;
   c.activityDone = false;
   const enter = (phase: typeof c.phase, opp: string | null) => { c.phase = phase; c.opp = opp; };
@@ -265,7 +280,8 @@ function careerResult(s: Save, setup: MatchSetup, r: MatchResult, rep: ResultRep
   } else if (c.phase === 'boss') {
     if (!won) { c.slips++; c.bossLosses++; say('The boss holds on', c.bossLosses === 1 ? 'You saw how they play, though. Check the tip before the rematch.' : 'Each time you know a little more, and they get a little more sure of themselves.', false); } else winDivision(s, rep, coins);
   }
-  if (c.phase !== 'done' && !c.cards.length && !c.event && r0.chance(c.phase === 'season' ? 0.5 : 0.25)) rollEvent(s);
+  if (c.division === 6 && !c.prestige && c.rival && !c.duel && (c.phase === 'final' || c.phase === 'lucky')) c.duel = 'ready';
+  if (c.phase !== 'done' && c.duel !== 'ready' && !c.cards.length && !c.event && r0.chance(c.phase === 'season' ? 0.5 : 0.25)) rollEvent(s);
 }
 function winDivision(s: Save, rep: ResultReport, coins: (l: string, n: number) => void) {
   const c = s.career, d = c.division, div = DIVISIONS[d], news = rep.news, medal: Medal = c.slips === 0 ? 'gold' : c.slips <= 2 ? 'silver' : 'bronze', order = ['none', 'bronze', 'silver', 'gold'];
@@ -281,7 +297,7 @@ function winDivision(s: Save, rep: ResultReport, coins: (l: string, n: number) =
   if (c.prestige) { for (const it of itemsFrom((u) => u.by === 'prestige' && u.n <= c.prestige)) giveItem(s, it, `Champion on encore ${c.prestige}`, news); giveTitle(s, `Champion x${c.prestige + 1}`, news); } else news.push({ kind: 'story', title: 'Endless mode is open', text: 'And every arena, every cup, and an encore career if you want one.', good: true });
 }
 // Start the climb again with stronger teams, more twists and 25% more coins each time. Everything you own stays.
-export function startPrestige(s: Save): boolean { if (s.career.phase !== 'done') return false; s.career.prestige++; startDivision(s, 0); return true; }
+export function startPrestige(s: Save): boolean { if (s.career.phase !== 'done') return false; s.career.prestige++; s.career.rival = null; startDivision(s, 0); return true; }
 // Rewards for any match outside the career: quick play, online, modes. level = average opponent bot level (0 when there were people).
 export interface QuickInfo { size: Size; level: number; online?: boolean; twist?: string; mode?: ModeId; edge?: number }
 export function applyQuickMatch(s: Save, result: MatchResult, info: QuickInfo, now = new Date()): ResultReport {

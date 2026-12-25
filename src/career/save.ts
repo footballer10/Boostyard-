@@ -3,6 +3,7 @@ import { defaultLook } from './catalog';
 import { DIVISIONS, leagueTeams, teamExists } from './divisions';
 import { emptySum, CUPS } from './extras';
 import { ATTRS, mateDef, ROSTER_MAX, signedMate } from './mates';
+import { blankFacts } from './scenes';
 import { fixLook } from './progress';
 import { blankRanked, PLACE, TOP_STEP } from './ranked';
 import { hash } from './rng';
@@ -10,7 +11,7 @@ import { getTwist } from './twists';
 import type { CareerState, Mate, Phase, Save, StatBucket } from './types';
 export const SAVE_VERSION = 1;
 const BUCKETS: StatBucket[] = ['all', 'career', 'quick', 'cup', 'endless', 'online', 's1', 's2', 's3'];
-export const newCareer = (): CareerState => ({ division: 0, prestige: 0, phase: 'season', round: 0, teams: leagueTeams(0).map((t) => t.id), results: [], cards: [], event: null, eventMate: null, activityDone: true, side: null, sideDone: 0, drill: null, opp: null, slips: 0, bossLosses: 0, steps: 0, activitySeed: 0, medals: [], nemesis: null, seenEvents: [], wins: 0, losses: 0, startPos: 0, finished: false, history: [] });
+export const newCareer = (): CareerState => ({ division: 0, prestige: 0, phase: 'season', round: 0, teams: leagueTeams(0).map((t) => t.id), results: [], cards: [], event: null, eventMate: null, activityDone: true, side: null, sideDone: 0, drill: null, opp: null, slips: 0, bossLosses: 0, steps: 0, activitySeed: 0, medals: [], nemesis: null, rival: null, duel: '', scenes: [], sceneStep: -1, seenEvents: [], wins: 0, losses: 0, startPos: 0, finished: false, history: [] });
 export type Experience = 'new' | 'some' | 'good';
 export function blankSave(name: string, seed: number): Save {
   return {
@@ -75,6 +76,8 @@ function repair(s: Save, raw: Obj): Save {
   c.seenEvents = strs(c.seenEvents); c.cards = (c.cards as unknown[]).filter((x) => isObj(x) && typeof x.title === 'string' && typeof x.text === 'string') as CareerState['cards'];
   if (typeof c.event !== 'string') c.event = null; if (!['shooting', 'saving', 'aerials', 'dribbling', 'driving'].includes(c.drill as string)) c.drill = null;
   if (!(isObj(c.side) && Array.isArray(c.side.opps) && c.side.opps.length === 2 && c.side.opps.every(teamExists) && [0, 1].includes(c.side.round) && ['soccar', 'hoops', 'puck', 'power'].includes(c.side.mode))) c.side = null;
+  if (!teamExists(c.rival)) c.rival = c.prestige === 0 && teamExists(c.nemesis) ? c.nemesis : null; if (!['', 'ready', 'won', 'lost'].includes(c.duel) || (c.duel === 'ready' && !c.rival)) c.duel = '';
+  c.scenes = (c.scenes as unknown[]).filter((x): x is CareerState['scenes'][0] => isObj(x) && typeof x.id === 'string').map((x) => ({ id: x.id, f: merge(blankFacts(), x.f) }));
   const teamsOk = c.teams.length === 7 && new Set(c.teams).size === 7 && c.teams.every(teamExists), ids = new Set(['me', ...(teamsOk ? c.teams : [])]);
   const rowsOk = teamsOk && c.results.length === Math.min(c.round, 7) * 4 && c.results.every((r) => isObj(r) && ids.has(r.a) && ids.has(r.b) && num(r.ga) && num(r.gb) && num(r.r));
   const phaseOk = PHASES.includes(c.phase) && (c.phase === 'season' ? c.round < 7 : c.round === 7) && (['playin', 'semi', 'lucky', 'final'].includes(c.phase) ? teamExists(c.opp) : true) && (c.phase !== 'done' || c.finished);

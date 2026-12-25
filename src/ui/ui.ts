@@ -208,6 +208,11 @@ export class UI {
     const b = profile.level(), info = arg.info as QuickInfo | undefined, report = info && r.kind !== 'watch' ? applyQuickMatch(profile.save, toMatchResult(o), info) : null; if (report) profile.commit();
     this.home(); this.go('quick'); this.go('results', { request: r, outcome: o, report, reward: { level: b.level, k: b.k }, info, next: () => this.back(), ...arg });
   }
+  // Puts the menus away for a career scene and draws the screen again afterwards.
+  async cinema(el: HTMLElement, run: () => Promise<void>) {
+    this.game.backdrop(false); this.watching = true; this.arenaOn = false; this.drop(this.stack); this.host.replaceChildren(); this.show(false); this.game.keyboard.enabled = false; this.box.append(el);
+    try { await run(); } finally { this.watching = false; el.remove(); this.show(true); this.draw(true); }
+  }
   get playing() { return this.request; }
   closeDialogs() { for (const d of [...this.dialogs]) d.close(null); }
   openPause() {

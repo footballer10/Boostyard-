@@ -1,9 +1,10 @@
-import { applyResult, ATTR_NAMES, ATTRS, careerView, chemWord, chooseActivity, chooseEvent, DIVISIONS, finishDrill, market, matchSetup, moodWord, nextStep, overall, readCard, refund, releaseMate, ROSTER_MAX, setLineup, signMate, startPrestige, STYLE_NAMES, toMatchRequest, toMatchResult } from '../../career/index';
+import { applyResult, ATTR_NAMES, ATTRS, careerView, chemWord, chooseActivity, chooseEvent, DIVISIONS, finishDrill, market, matchSetup, moodWord, nextStep, overall, pendingScene, readCard, refund, releaseMate, ROSTER_MAX, setLineup, signMate, startPrestige, storyList, STYLE_NAMES, toMatchRequest, toMatchResult } from '../../career/index';
 import type { Activity, Fixture, Mate, MatchSetup, News, Step } from '../../career/index';
 import { bar, btn, chip, coins, crest, stars, tabs } from '../controls';
 import { h, plural, put } from '../dom';
 import { icon } from '../icons';
 import { profile } from '../profile';
+import { playScene } from '../sceneview';
 import type { Screen, ScreenFactory, UI } from '../ui';
 import { arenaName, MODES, poster } from './common';
 import { NEWS } from './results';
@@ -37,7 +38,7 @@ const ACT: Record<string, string> = { train: 'dumbbell', drill: 'target', sponso
 
 export const career: ScreenFactory = (ui, a?: { tab?: string }): Screen => {
   const s = profile.save, body = h('div.cr'); let v = careerView(s);
-  const T = tabs([{ id: 'next', name: 'Next up', icon: 'play' }, { id: 'table', name: 'Table', icon: 'chart' }, { id: 'team', name: 'Team', icon: 'people' }, { id: 'map', name: 'Road to the top', icon: 'map' }], a?.tab || profile.ui.tab.career || 'next', (id) => { profile.ui.tab.career = id; draw(); ui.keepFocus('.cr [data-first]'); });
+  const T = tabs([{ id: 'next', name: 'Next up', icon: 'play' }, { id: 'table', name: 'Table', icon: 'chart' }, { id: 'team', name: 'Team', icon: 'people' }, { id: 'map', name: 'Road to the top', icon: 'map' }, { id: 'story', name: 'Story', icon: 'film' }], a?.tab || profile.ui.tab.career || 'next', (id) => { profile.ui.tab.career = id; draw(); ui.keepFocus('.cr [data-first]'); });
   const kick = () => `${v.division.name}${v.prestige ? `, encore ${v.prestige}` : ''}. ${v.phaseText}`, kicker = h('span.kick', null, kick());
   const after = () => { profile.commit(); ui.refresh(); };
   const drawNext = (st: Step): Node => {
@@ -81,9 +82,10 @@ export const career: ScreenFactory = (ui, a?: { tab?: string }): Screen => {
     return h('div.mp', null, h('div.mp-r', { 'data-group': '' }, v.medals.map((m, i) => h('button.dv', { class: m.state, 'data-first': i === v.index, onfocus: () => show(i), onclick: () => { if (i === v.index) T.go('next'); } }, poster(m.arena), h('b', null, i + 1), h('span', null, m.short), m.state === 'done' ? h(`span.md.m${Math.max(0, ['none', 'bronze', 'silver', 'gold'].indexOf(m.medal))}`, null, icon('medal')) : m.state === 'ahead' ? icon('lock') : h('em', null, 'You are here')))),
       h('div.mp-f', null, side, h('div.slab.pad', null, h('h3', null, 'The Grand Kettle'), h('div.pcs', null, Array.from({ length: 8 }, (_, i) => h('i', { class: i < v.pieces ? 'on' : '' }))), h('p.note', null, `${v.pieces} of 8 pieces found. ${v.pieces >= 8 ? 'The Kettle is whole again.' : v.goldPossible ? 'A gold medal is still possible in this division: do not lose a playoff match.' : 'You slipped once in the playoffs, so gold is gone for this division.'}`))));
   };
-  const draw = () => { v = careerView(s); kicker.textContent = kick(); put(body, T.id === 'next' ? drawNext(nextStep(s)) : T.id === 'table' ? drawTable() : T.id === 'team' ? drawTeam() : drawMap()); };
+  const drawStory = () => h('div.scroll.sty', null, h('div.sty-g', { 'data-group': '' }, storyList(s).map((x, i) => h('button.sty-b', { 'data-k': `sc-${x.id}`, 'data-first': i === 0, class: x.open ? '' : 'shut', onclick: () => { if (x.open) void playScene(ui, x.id, true); else ui.toast('Keep playing the career to see this one.', { icon: 'lock' }); } }, wide(poster(x.arena)), h('span', null, h('small', null, x.kicker), h('b', null, x.open ? x.title : 'Not yet'))))));
+  const draw = () => { v = careerView(s); kicker.textContent = kick(); put(body, T.id === 'next' ? drawNext(nextStep(s)) : T.id === 'table' ? drawTable() : T.id === 'team' ? drawTeam() : T.id === 'story' ? drawStory() : drawMap()); };
   draw(); const el = ui.frame('Career', body, { tabs: T }); el.querySelector('.top > div')!.prepend(kicker);
-  return { el, tabs: T, music: 'career' };
+  return { el, tabs: T, music: 'career', shown: () => { setTimeout(() => { const id = ui.current === 'career' && el.isConnected ? pendingScene(s) : null; if (id) void playScene(ui, id); }); } };
 };
 // One page for any single match outside the league: cups, endless.
 export function fixtureScreen(ui: UI, title: string, f: Fixture, back: string, extra?: Node | null): Screen { const m = matchSetup(profile.save, f); return { el: ui.frame(title, h('div.cr.full', null, briefing(m, () => void playSetup(ui, m, back), extra)), { kick: f.label }), music: 'career' }; }

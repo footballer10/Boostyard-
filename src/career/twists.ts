@@ -24,7 +24,9 @@ export const TWISTS: Twist[] = [
   { id: 'golden', name: 'Golden Goal', text: 'The next goal wins. Yes, the very next one.', goalLimit: 1, minutes: 5, ease: 0, coins: 0.8 },
   { id: 'moonball', name: 'Moonball', text: 'Low gravity and a big soft ball. Dreamy, until it lands on you.', rules: { gravity: 400, ballRadius: 125, ballBounce: 0.75 }, ease: 0, coins: 1.25 },
 ];
-const map = new Map(TWISTS.map((t) => [t.id, t]));
+// Only for the rival showdown, never handed out at random.
+export const SHOWDOWN: Twist = { id: 'showdown', name: 'The Last Page', text: 'One against one, first to five, ten minutes at most. Full tanks at every kickoff, and the ball comes off the bumper harder.', rules: { startBoost: 100, hitPower: 1.2 }, goalLimit: 5, minutes: 10, ease: 0.2, coins: 1.5 };
+const map = new Map([...TWISTS, SHOWDOWN].map((t) => [t.id, t]));
 export const getTwist = (id?: string | null): Twist | null => (id && map.get(id)) || null;
 // Twists handed out at random in the league. Golden goal is kept for cups, daily matches and endless mode.
 export function randomTwist(size: Size, ...seed: (string | number)[]): string {

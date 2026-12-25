@@ -3,6 +3,7 @@ import type { Style, Weakness } from '../bots/types';
 import type { ArenaId, CarLook, ModeId } from '../game/types';
 import type { Rules } from '../sim/world';
 import type { RankedState } from './ranked';
+import type { SceneFacts } from './scenes';
 
 export type { Style, Weakness };
 export type Size = 1 | 2 | 3;
@@ -55,7 +56,7 @@ export interface Twist {
   minSize?: Size;
 }
 
-export type Source = 'league' | 'playin' | 'semi' | 'lucky' | 'final' | 'boss' | 'friendly' | 'cup' | 'endless' | 'daily';
+export type Source = 'league' | 'playin' | 'semi' | 'lucky' | 'final' | 'boss' | 'showdown' | 'friendly' | 'cup' | 'endless' | 'daily';
 export interface Fixture {
   id: string; source: Source; opp: string;   // team id, see getTeam
   label: string;                              // "Round 3 of 7", "Semi-final"
@@ -151,6 +152,9 @@ export interface CareerState {
   steps: number;                    // counts every match and choice, seeds the next ones
   medals: Medal[];
   nemesis: string | null;
+  rival: string | null;             // the one rival who follows you all the way (first climb only)
+  duel: '' | 'ready' | 'won' | 'lost';   // the rival showdown before the final of division 7
+  scenes: { id: string; f: SceneFacts }[]; sceneStep: number;   // scenes seen, with the facts of that moment; sceneStep: value of steps at the last one
   seenEvents: string[];
   wins: number; losses: number; startPos: number;   // this division; startPos: league finish, 0 before
   finished: boolean;                // world championship won at least once

@@ -43,9 +43,9 @@ export function opponentLevel(s: Save, f: Pick<Fixture, 'source' | 'round'>, tea
   if (f.source === 'endless') return r1(me - 0.7 + (s.endless.run?.stage || 0) * 0.15 - ease * 0.7);
   if (f.source === 'cup') return r1(me - 0.5 + f.round * 0.25 - ease);
   if (f.source === 'daily') return r1(me - ease);
-  const seen = s.rivals[team.id], grudge = seen?.adapted ? 0.15 : 0, tired = f.source === 'league' || f.source === 'friendly' ? 0 : 0.25 * Math.min(5, f.source === 'boss' ? c.bossLosses : c.slips);
+  const seen = s.rivals[team.id], grudge = seen?.adapted ? 0.15 : 0, tired = f.source === 'league' || f.source === 'friendly' || f.source === 'showdown' ? 0 : 0.25 * Math.min(5, f.source === 'boss' ? c.bossLosses : c.slips);
   const pull = s.fixedLevel ? 0 : clamp(((DIVISIONS[c.division]?.level || 5) - me) * 0.2, -0.4, 0.25);
-  return r1(me - (s.fixedLevel ? 0 : LEAD) + pull + team.strength * 0.35 + grudge + c.prestige * 0.2 - tired - ease);
+  return r1(me - (s.fixedLevel ? 0 : LEAD) + pull + (f.source === 'showdown' ? 1 : team.strength) * 0.35 + grudge + c.prestige * 0.2 - tired - ease);
 }
 export const winChance = (mine: number, theirs: number, edge = 0) => 1 / (1 + 10 ** (((theirs - mine - edge) * 160) / 400));
 // Moves the rating. Bigger wins move it more; overtime counts less. The first matches and long streaks move it fast, to find the player's level.
