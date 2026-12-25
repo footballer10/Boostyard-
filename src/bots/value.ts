@@ -10,6 +10,7 @@ export class Judge {
   f = 1; goal!: Goal; own!: Goal; g = 650; R = 91; hx = 4096; hy = 5120; bounce = 0.6;
   foes: Someone[] = []; mates: Someone[] = []; nf = 0; nm = 0; me: Someone = blank();
   passing = 0;          // extra weight on balls to a teammate
+  unselfish = 0;        // how much of a shot's worth is given up for a pass
   keeping = 0;          // extra weight on keeping the ball close
   aimErr = 0;           // sideways aiming fault, as a slope
   setup(w: World, team: 0 | 1) {
@@ -75,7 +76,7 @@ export class Judge {
     const f = this.f, G = this.goal, O = this.own;
     let v = 0; this.pGoal = this.pOwn = 0;
     const on = this.crosses(G, x, y, z, vx, vy, vz, this.aimErr);
-    if (on > 0.02) { this.pGoal = on * this.stopped(this.foes, this.nf, x, y, G, 1); v += K.goal * this.pGoal + 0.12 * on; }
+    if (on > 0.02) { this.pGoal = on * this.stopped(this.foes, this.nf, x, y, G, 1); v += K.goal * this.pGoal * (this.pGoal < 0.6 ? 1 - this.unselfish : 1) + 0.12 * on; }
     const bad = this.crosses(O, x, y, z, vx, vy, vz, 0.03);
     if (bad > 0.02) { this.pOwn = bad * (0.35 + 0.65 * this.stopped(this.mates, this.nm, x, y, O, 0.9)); v -= 1.6 * this.pOwn; }
     // where it ends up a moment later
@@ -94,6 +95,8 @@ export class Judge {
     const mine = Math.hypot(this.me.x + vx * 0.3 - nx, this.me.y + vy * 0.3 - ny);
     const ours = Math.min(mate, mine + 150);
     if (this.nf) v += (K.next + this.keeping * 0.2) * clamp((Math.min(foe, 3500) - ours) / 1500, -1, 1);
+    // a gentle lift the car can run under
+    if (this.keeping > 0) { const s = Math.hypot(vx, vy); if (vz > 180 && vz < 800 && s < 1450 && vy * f > -200) v += this.keeping * K.lift * clamp((Math.min(foe, 2500) - 500) / 1000, 0, 1) * clamp((1450 - s) / 400, 0, 1); }
     if (mate < 1300 && this.passing > 0) v += this.passing * (1 - mate / 1300) * (0.25 + 0.75 * clamp(up + 0.3, 0, 1)) * clamp((foe - mate) / 700 + 0.4, 0, 1);
     return v;
   }

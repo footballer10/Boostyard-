@@ -20,60 +20,70 @@ export class Path {
   timeOf(i: number) { return this.t0 + i * STEP; }
 }
 
-const HISTORY = 8;
+const HISTORY = 10;
+const CHUNK = 32;                            // samples worked out per tick, so a touch never costs a whole frame
 export class Predictor {
   private sim: World;
   private paths: Path[] = [];
   private cur = 0;
+  private todo = -1; private last = 0;       // path being worked out, and how many samples it gets
   private tick = -1;
   constructor(private world: World) {
     this.sim = new World({ ...world.rules, pads: false }, world.arena.shape);
     this.sim.silent = true; this.sim.goalsOn = false;
     for (let i = 0; i < HISTORY; i++) this.paths.push(new Path());
   }
+  // Does the ball still follow this path? undefined: no sample for this tick.
+  private follows(p: Path): boolean | undefined {
+    const b = this.world.ball, k = (this.world.tick - p.t0) / STEP;
+    if (k !== Math.floor(k) || (p === this.paths[this.todo] && k >= p.n)) return undefined;
+    if (k >= p.n) return false;
+    const dx = p.px[k] - b.px, dy = p.py[k] - b.py, dz = p.pz[k] - b.pz, ex = p.vx[k] - b.vx, ey = p.vy[k] - b.vy, ez = p.vz[k] - b.vz;
+    return dx * dx + dy * dy + dz * dz < 25 && ex * ex + ey * ey + ez * ez < 100;
+  }
   // Call every tick (the first bot of the tick does the work).
   update() {
-    const w = this.world, b = w.ball;
+    const w = this.world;
     if (w.tick === this.tick) return;
-    const back = w.tick < this.tick;
+    const back = w.tick < this.tick || w.tick > this.tick + 30;
     this.tick = w.tick;
-    let p = this.paths[this.cur];
-    if (back) for (const q of this.paths) { q.born = -1e9; q.n = 0; }
-    if (p.n > 0 && !back && !w.ballGone) {
-      const k = (w.tick - p.t0) / STEP;
-      if (k !== Math.floor(k) && k < p.n - 1) return;                         // between samples: check at the next one
-      if (k < p.n) {
-        const dx = p.px[k] - b.px, dy = p.py[k] - b.py, dz = p.pz[k] - b.pz, ex = p.vx[k] - b.vx, ey = p.vy[k] - b.vy, ez = p.vz[k] - b.vz;
-        if (dx * dx + dy * dy + dz * dz < 25 && ex * ex + ey * ey + ez * ez < 100) {
-          if (p.n - k < N * (w.rules.puck ? 0.3 : 0.6) && p.goalAt < 0) this.build(p.born);           // same path, just look further
-          return;
-        }
-      }
-    }
-    this.build(w.tick);
-  }
-  private build(born: number) {
-    const w = this.world, b = w.ball, s = this.sim.ball;
-    if (born === w.tick) this.cur = (this.cur + 1) % HISTORY;
+    if (back) { for (const q of this.paths) { q.born = -1e9; q.n = 0; } this.todo = -1; }
     const p = this.paths[this.cur];
+    if (p.n === 0 || w.ballGone) { this.start(w.tick); this.more(N); return; }
+    if (this.todo >= 0) {
+      if (this.follows(this.paths[this.todo]) === false) this.start(w.tick);
+      this.more(CHUNK); return;
+    }
+    const ok = this.follows(p);
+    if (ok === undefined) return;                                              // between samples: check at the next one
+    if (!ok) { this.start(w.tick); this.more(CHUNK); } else if (p.n - (w.tick - p.t0) / STEP < N * (w.rules.puck ? 0.3 : 0.6) && p.goalAt < 0) { this.start(p.born); this.more(CHUNK); }   // same path, just look further
+  }
+  private start(born: number) {
+    const w = this.world, b = w.ball, s = this.sim.ball;
+    if (this.todo < 0) this.todo = (this.cur + 1) % HISTORY;
+    const p = this.paths[this.todo];
     s.px = b.px; s.py = b.py; s.pz = b.pz; s.vx = b.vx; s.vy = b.vy; s.vz = b.vz; s.wx = b.wx; s.wy = b.wy; s.wz = b.wz;
     p.t0 = w.tick; p.born = born; p.goalAt = -1; p.goalTeam = -1; p.n = 0;
-    const still = b.vx === 0 && b.vy === 0 && b.vz === 0 && b.wx === 0 && b.wy === 0 && b.wz === 0;
-    const sh = w.arena.shape, line = sh.hy + 4 + s.radius;
-    const last = w.rules.puck ? N / 2 : N;            // the puck costs more to follow
-    for (let i = 0; i < last; i++) {
+    this.last = w.rules.puck ? N >> 1 : N;            // the puck costs more to follow
+  }
+  private more(count: number) {
+    const w = this.world, s = this.sim.ball, p = this.paths[this.todo], sh = w.arena.shape, line = sh.hy + 4 + s.radius;
+    const still = s.vx === 0 && s.vy === 0 && s.vz === 0 && s.wx === 0 && s.wy === 0 && s.wz === 0;
+    let done = false;
+    for (let i = p.n, e = Math.min(this.last, i + count); i < e; i++) {
       p.px[i] = s.px; p.py[i] = s.py; p.pz[i] = s.pz; p.vx[i] = s.vx; p.vy[i] = s.vy; p.vz[i] = s.vz;
       p.wx[i] = s.wx; p.wy[i] = s.wy; p.wz[i] = s.wz; p.n = i + 1;
-      if (sh.goalD > 0 && Math.abs(s.py) > line) { p.goalAt = i; p.goalTeam = s.py > 0 ? 0 : 1; break; }
-      if (w.rules.hoops && s.pz < HOOP.z - 90 && s.px * s.px + (Math.abs(s.py) - sh.hy + HOOP.back) ** 2 < (HOOP.r - 40) ** 2) { p.goalAt = i; p.goalTeam = s.py > 0 ? 0 : 1; break; }
+      if (sh.goalD > 0 && Math.abs(s.py) > line) { p.goalAt = i; p.goalTeam = s.py > 0 ? 0 : 1; done = true; break; }
+      if (w.rules.hoops && s.pz < HOOP.z - 90 && s.px * s.px + (Math.abs(s.py) - sh.hy + HOOP.back) ** 2 < (HOOP.r - 40) ** 2) { p.goalAt = i; p.goalTeam = s.py > 0 ? 0 : 1; done = true; break; }
       if (!still) for (let k = 0; k < STEP; k++) this.sim.stepBallOnly();
     }
+    if (done || p.n >= this.last) { this.cur = this.todo; this.todo = -1; }
   }
   // The newest path a player with this reaction delay (in ticks) can know about.
   view(delay: number): Path {
     const lim = this.tick - delay;
     let best: Path | null = null;
-    for (const p of this.paths) if (p.n > 0 && p.born <= lim && (!best || p.born > best.born)) best = p;
+    for (let i = 0; i < HISTORY; i++) { const p = this.paths[i]; if (i !== this.todo && p.n > 0 && p.born <= lim && (!best || p.born > best.born || (p.born === best.born && p.t0 > best.t0))) best = p; }
     return best && best.t0 + (best.n - 1) * STEP > this.tick + 30 ? best : this.paths[this.cur];
   }
   get now(): Path { return this.paths[this.cur]; }

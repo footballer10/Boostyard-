@@ -32,7 +32,7 @@ export interface PlanInput {
   w: World; c: Car; sh: Shared; path: Path; judge: Judge; skill: Skill;
   foeT: number;                           // when the first opponent gets a touch, seconds
   nx: number; ny: number; nz: number;     // current misjudgement of the ball, units per second of looking ahead
-  aggression: number; last: Shot | null; loseCost: number; allowAir: boolean; maxT: number;
+  aggression: number; last: Shot | null; loseCost: number; allowAir: boolean; maxT: number; noBoost?: boolean;
   catchLove: number;                      // how much it wants to carry the ball on its roof, below 0 = can't
   airLove: number;                        // extra liking for balls in the air
 }
@@ -91,7 +91,7 @@ export class Planner {
     const flying = this.flying = !c.onGround;
     if (flying) { const L = findLanding(c, w.arena, w.rules.gravity); this.wait = L.t + 0.08; landPose(L, s, P); }
     const wallBx = P.side ? 1e9 : s.hx - 130, wallBy = P.side ? 1e9 : s.hy - 130; route.bx = direct.bx = wallBx; route.by = direct.by = wallBy;
-    this.boost = w.rules.unlimitedBoost ? 100 : c.boost * (skill.boostSense > 0.3 ? 1 : 0.5); this.slow = clamp(P.v, 650, 1250);
+    this.boost = w.rules.unlimitedBoost ? 100 : I.noBoost ? 0 : c.boost * (skill.boostSense > 0.3 ? 1 : 0.5); this.slow = clamp(P.v, 650, 1250);
     const from = Math.max(0, Math.ceil((now + 6 - path.t0) / STEP)), end = Math.min(path.goalAt >= 0 ? path.goalAt : path.n, path.at(now + I.maxT * 120) + 1);
     if (I.allowAir && skill.aerial) this.air(from, end);
     // the first moment it can be reached at all
@@ -208,19 +208,20 @@ export class Planner {
     for (let i = first; i < end && n < 3; i++) {
       const z = path.pz[i], vz = path.vz[i]; if (vz > -60 || z < top + 5 || z > top + 5 - vz * 0.05) continue;
       const vx = path.vx[i], vy = path.vy[i], v = Math.hypot(vx, vy), t = (path.timeOf(i) - w.tick) / 120;
-            if (v > 1350 || vz < -900 || this.I.foeT < t + (this.I.catchLove > 0.2 ? 0.02 : 0.3) || !this.look(i)) continue;
+            if (v > (this.I.catchLove > 0 ? 1650 : 1350) || vz < -900 || this.I.foeT < t + 0.3 - this.I.catchLove * 0.7 || !this.look(i)) continue;
       n++;
       const h = v > 220 ? Math.atan2(vy, vx) : Math.atan2(J.goal.y - this.by, J.goal.x - this.bx), ch = Math.cos(h), sh = Math.sin(h);
       this.qx = this.bx + ch * 150; this.qy = this.by + sh * 150; this.extra = 0;
       const eta = this.lined(h);  if (eta + 0.03 > this.tg || this.tg > eta + 1.6) continue;
-      const S = this.offer(0.62 + this.I.catchLove + (this.I.last && this.I.last.kind === 'catch' ? 0.3 : 0), this.time, eta + this.wait, this.T, h);
+      const S = this.offer(0.62 + this.I.catchLove + (this.I.last && this.I.last.kind === 'catch' ? 0.3 + Math.max(0, this.I.catchLove) * 0.4 : 0), Math.min(this.time, this.I.foeT + 0.1), eta + this.wait, this.T, h);
       if (S) { S.kind = 'catch'; S.side = 0; S.bx = this.bx; S.by = this.by; S.bz = this.bz; S.cx = this.bx - ch * 8; S.cy = this.by - sh * 8; S.h = h; S.l = 0; S.speed = v; S.s1 = this.s1; S.s2 = this.s2; S.v1 = this.v1; S.v2 = Math.max(this.v2, 900); S.slack = this.tg - eta; S.aim = 8; S.pGoal = 0; }
     }
   }
 
   private air(from: number, end: number) {
     const { w, c, skill, path } = this.I, R = w.rules.ballRadius, fly = this.flying;
-    if (fly ? c.flipping || c.pz < 60 : c.uz < 0.85) return;
+    const wall = !fly && c.uz < 0.3 && c.pz > 280 && skill.fastAerial;            // off the wall into the air
+    if (fly ? c.flipping || c.pz < 60 : c.uz < 0.85 && !wall) return;
     let left = Math.ceil(skill.slices / 2), step = 2;
     for (let i = from; i < end && left > 0; i += step) {
       const t = (path.timeOf(i) - w.tick) / 120; if (t < 0.25) continue; if (t > 3.2) break;
@@ -320,12 +321,14 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
 }
 
 // ---- jumping into the ball ----
+// Flicks that send the ball off hard: ticks of holding jump, tick of the flip, its direction, nose down or up.
+const FLICKS = [[25, 35, 0, -0.5], [19, 24, Math.PI, -0.7], [10, 14, Math.PI, 0], [21, 41, 0, -0.4], [24, 35, Math.PI, -0.5], [15, 20, Math.PI, -0.4], [24, 51, Math.PI, 0.8], [14, 22, 1.2, 0], [14, 22, -1.2, 0]];
 interface Jump { at: number; hold: number; dbl: boolean; dodge: number; dir: number; nose: number; boost: boolean }
 export class JumpRun {
   shot = new Shot(); started = false; done = false; ready = false; score = -99; tries = 0;
   p: Jump = { at: 1e9, hold: 0, dbl: false, dodge: 0, dir: 0, nose: 0, boost: false };
   private q: Jump = { ...this.p };
-  flick = false; gx = 0; gy = 0;             // from carrying: the ball is on the roof
+  flick = false; pace = 1400; gx = 0; gy = 0;             // from carrying: the ball is on the roof
   private seeds = 0; errAt = 0; errDir = 0; private bestVer = -1;
   reset(S: Shot, rng: Rng, k: Skill) {
     this.flick = false; this.shot.copy(S); this.started = this.done = this.ready = false; this.score = -99; this.tries = 0; this.seeds = 0; this.p.at = 1e9;
@@ -336,7 +339,7 @@ export class JumpRun {
   act(c: Car, tick: number, w: World, out: Controls, p: Jump, slide: boolean) {
     const n = tick - p.at, S = this.shot;
     out.jump = out.boost = out.slide = false; out.pitch = out.yaw = out.roll = 0; out.steer = 0;
-    if (n < 0) { if (this.flick) { carry(c, w, this.gx, this.gy, 1250, out); return; } driveShot(c, S, tick, w, out, p.boost, slide); return; }
+    if (n < 0) { if (this.flick) { carry(c, w, this.gx, this.gy, this.pace, out); return; } driveShot(c, S, tick, w, out, p.boost, slide); return; }
     out.throttle = 1;
     if (p.dodge > 0 && n >= p.dodge) {
       if (n < p.dodge + 3) {
@@ -362,12 +365,13 @@ export class JumpRun {
     const h = Math.max(0, S.bz - 37.75 - 18), dbl = S.kind === 'double', low = S.kind === 'ground';
     const tj = low ? 0.13 : sh.jumps.time(h, dbl);
     for (let i = 0; i < n; i++) {
+      if (!box.free(now)) return;
       this.tries++;
-      if (!this.started && this.seeds < (low ? 5 : 6)) {
+      if (!this.started && this.seeds < (this.flick ? FLICKS.length : low ? 5 : 6)) {
         const e = this.seeds++;
         q.dbl = dbl; q.boost = S.speed > 1500 && c.boost > 5; q.nose = 0; q.dir = 0;
         if (this.flick) {
-          q.at = now + 2 + e; q.hold = [5, 10, 16, 22, 8, 14][e]; q.dodge = q.hold + 3 + (e & 1) * 5; q.dir = [0, 0, 0.8, -0.8, 1.6, -1.6][e]; q.boost = false; q.dbl = false;
+          const F = FLICKS[e]; q.at = now + 2; q.hold = F[0]; q.dodge = F[1]; q.dir = F[2]; q.nose = F[3]; q.boost = false; q.dbl = false;
         } else if (low) {
           if (e === 0 || !k.dodge || S.soft) { q.at = 1e9; q.hold = 0; q.dodge = 0; this.seeds = k.dodge && !S.soft ? this.seeds : 9; }
           else { q.hold = 3 + (e & 1) * 3; const lead = 12 + e * 3; q.at = S.tick - lead; q.dodge = q.hold + 2 + (e >> 1) * 3; }
@@ -400,8 +404,8 @@ export class JumpRun {
   }
   // The old score goes stale while the car moves, so check it again now and then.
   recheck(c: Car, w: World, sh: Shared, J: Judge, slide: boolean) {
-    if (this.score <= -98) return;
-    const box = sh.box; box.setBall(w.ball); box.load(c, w.tick);
+    const box = sh.box; if (this.score <= -98 || !box.free(w.tick, -200)) return;
+    box.setBall(w.ball); box.load(c, w.tick);
     const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, this.p, slide), this.flick ? this.p.at + this.p.dodge - w.tick + 26 : Math.min(150, Math.max(20, this.shot.tick - w.tick + 24)), this.flick ? Math.max(1, this.p.at + this.p.dodge - w.tick) : 0);
     this.ready = ok;
     this.score = ok ? J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - 0.02 : -2 - box.miss / 400;
@@ -444,6 +448,7 @@ export class AerialRun {
     box.setBall(w.ball); box.load(c, now);
     const start = this.started ? this.start : now;
     for (let i = 0; i < n; i++) {
+      if (!box.free(now, Math.min(140, (S.tick - now) * 0.4))) return;
       Object.assign(q, p);
       if (this.score > -98) {
         const L = Math.hypot(p.ox, p.oy, p.oz) || 1, g = this.ready ? 40 : 60;
@@ -463,7 +468,7 @@ export class AerialRun {
     }
   }
   recheck(c: Car, w: World, sh: Shared, J: Judge) {
-    const box = sh.box, start = this.started ? this.start : w.tick; box.setBall(w.ball); box.load(c, w.tick);
+    const box = sh.box, start = this.started ? this.start : w.tick; if (!box.free(w.tick, -200)) return; box.setBall(w.ball); box.load(c, w.tick);
     this.ready = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, this.p, start), Math.max(12, this.shot.tick + this.p.late - w.tick + 14));
     this.score = this.ready ? J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) : -2 - box.miss / 300;
   }

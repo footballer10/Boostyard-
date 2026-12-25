@@ -42,6 +42,12 @@ export class Sandbox {
     this.world.silent = true; this.world.goalsOn = false;
     this.car = this.world.addCar(0, 0);
   }
+  // Thinking time is shared: so many simulated ticks per real tick, the rest has to wait.
+  credit = 200; private creditTick = -1;
+  free(tick: number, need = 0) {
+    if (tick !== this.creditTick) { this.credit = Math.min(200, this.credit + 140); this.creditTick = tick; }
+    return this.credit > need;
+  }
   private from: Car | null = null; tick0 = 0;
   bx = 0; by = 0; bz = 0; bvx = 0; bvy = 0; bvz = 0; bwx = 0; bwy = 0; bwz = 0;
   setBall(b: { px: number; py: number; pz: number; vx: number; vy: number; vz: number; wx: number; wy: number; wz: number }, ex = 0, ey = 0, ez = 0) {
@@ -69,6 +75,7 @@ export class Sandbox {
         if (d < far) far = d; else if (after === 0 && d > far + 90000) break;      // already going away
       }
     }
+    this.credit -= w.tick - this.tick0;
     if (after > 0) this.hit = true;
     if (!this.hit) this.miss = Math.sqrt(far);
     this.vx = b.vx; this.vy = b.vy; this.vz = b.vz; this.x = b.px; this.y = b.py; this.z = b.pz;
