@@ -20,10 +20,10 @@ export const T = {
   passLove: 1.5, unselfish: 0.55, passMore: 0.8, layOff: 0.8,        // passers
   lift: 2,                          // dribblers: worth of a ball popped up to carry
   keepLove: 0.15, catchLove: 1.1, softGoal: 0.15,
-  scoop: 0.8, scoopRoom: 0.4, scoopFast: 450, scoopAcross: 330,         // lifting a rolling ball onto the roof: worth, and seconds needed before an opponent arrives
+  scoop: 0.5, scoopRoom: 0.4, scoopFast: 450, scoopAcross: 330,         // lifting a rolling ball onto the roof: worth, and seconds needed before an opponent arrives
   owns: 0.5,
   viaPad: 0, viaMin: 0.8,             // pads on the way to a shot
   kv: 700, ka: 0.1, kf: 0.14, kaim: 70, kaim9: 82,    // kickoff of the very best: speed at the fast flip, its angle, seconds left at the last flip; how far off centre (dead centre flies straight in)
-  catchTop: 0.4,                        // the very best like carrying the ball too
+  catchTop: 0,                        // the very best like carrying the ball too
   huntRest: 60, huntT: 3,             // demolishers: ticks between hunts, seconds to the prey
 };
