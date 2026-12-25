@@ -62,6 +62,7 @@
 .fd { background: rgba(12, 16, 48, .78); padding: .38em .75em; font-weight: 600; box-shadow: inset -.28em 0 0 var(--t, var(--dim)); padding-right: 1em; animation: in-right .25s var(--out); }
 .calls { position: absolute; left: 1.6em; bottom: 5.4em; display: grid; justify-items: start; gap: .35em; }
 .cl { display: flex; font-size: 1.08em; animation: in-left .25s var(--out); } .cl b { background: var(--t); color: var(--ti); padding: .38em .6em; } .cl span { background: var(--chalk); color: var(--ink-9); padding: .38em .8em .38em .6em; font-weight: 650; border-radius: 0 0 .8em 0; max-width: 24em; }
+.wheel:empty { display: none; }
 .wheel { position: absolute; left: 1.6em; bottom: 1.6em; display: flex; gap: 1em; font-weight: 650; opacity: 0; transition: opacity .4s; background: rgba(12, 16, 48, .74); padding: .5em .9em .5em .6em; border-radius: .2em .2em .9em .2em; } .wheel.on { opacity: 1; } .wheel span { display: flex; gap: .4em; align-items: center; } .wheel kbd { font-size: .92em; min-width: 1.6em; height: 1.6em; }
 
 .ban { position: absolute; left: 0; right: 0; top: 19%; display: grid; justify-items: center; }

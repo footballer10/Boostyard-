@@ -13,7 +13,7 @@ export interface ResultsArg {
 }
 export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
   const { request: r, outcome: o, report } = a, names = r.teamNames || ['Blue', 'Orange'], watching = !o.slots.some((s) => s.info.me);
-  const won = o.finished && o.winner === o.myTeam, head = !o.finished ? 'You left early' : watching ? (o.winner < 0 ? 'Draw' : `${names[o.winner as 0 | 1]} win`) : o.winner < 0 ? 'Draw' : won ? 'You win' : 'You lose';
+  const won = o.finished && o.winner === o.myTeam, head = !o.finished ? (watching ? 'Match stopped' : 'You left early') : watching ? (o.winner < 0 ? 'Draw' : `${names[o.winner as 0 | 1]} win`) : o.winner < 0 ? 'Draw' : won ? 'You win' : 'You lose';
   let alive = true;
   const drill = o.drill, medals = ['No medal yet', 'Bronze medal', 'Silver medal', 'Gold medal'];
   const stat = (i: number) => { const s = o.stats[i]; return [s.score, s.goals, s.assists, s.saves, s.shots, s.demos].map((v) => h('td', null, v)); };

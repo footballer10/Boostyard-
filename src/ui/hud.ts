@@ -61,7 +61,7 @@ export class Hud implements HudApi {
   settings() {
     put(this.el.skipk, keyName(this.game.settings.input.keys.jump[0] || 'Space'));
     const s = this.game.settings; this.t.camk.set(keyName(s.input.keys.ballCam[0] || '')); this.t.itemk.set(keyName(s.input.keys.item?.[0] || '?'));
-    put(this.el.wheel, INTRO_CALLS.map((a) => h('span', null, h('kbd', null, keyName(s.input.keys[a][0] || '?')), ACTION_NAMES[a].replace('Call: ', ''))));
+    this.calls();
     this.hintKey = ''; this.root.classList.toggle('no-names', !s.hud.names); this.resize();
   }
   resize() { this.w = this.root.clientWidth || innerWidth; this.hgt = this.root.clientHeight || innerHeight; }
@@ -152,7 +152,7 @@ export class Hud implements HudApi {
 
   event(e: HudEvent) {
     switch (e.type) {
-      case 'intro': this.req = e.request; this.teams(e.request); this.intro(e.request); break;
+      case 'intro': this.req = e.request; this.el.wheel.classList.remove('on'); this.teams(e.request); this.calls(); this.intro(e.request); break;
       case 'count': this.endIntro(); this.count(e.n); break;
       case 'goal': this.goal(e.goal, e.scorer, e.assist, e.mine); break;
       case 'award': this.award(e.text, e.points); break;
@@ -169,7 +169,7 @@ export class Hud implements HudApi {
   setRequest(r: MatchRequest) { this.req = r; this.teams(r); }
   private count(n: number) {
     const el = h('b', { class: n === 0 ? 'go' : '' }, n === 0 ? 'GO!' : n); this.el.count.replaceChildren(el); this.later(n === 0 ? 700 : 950, () => el.remove());
-    if (n === 3) { this.el.goal.className = 'goalb'; this.el.banner.replaceChildren(); if (this.callsSeen++ < 2) { this.el.wheel.classList.add('on'); this.later(9000, () => this.el.wheel.classList.remove('on')); } }
+    if (n === 3) { this.el.goal.className = 'goalb'; this.el.banner.replaceChildren(); if (this.req?.kind === 'watch') this.el.wheel.classList.add('on'); else if (this.el.wheel.childElementCount && this.callsSeen++ < 2) { this.el.wheel.classList.add('on'); this.later(9000, () => this.el.wheel.classList.remove('on')); } }
   }
   private goal(g: Goal, scorer: string, assist: string, mine: boolean) {
     const el = this.el.goal; el.className = 'goalb'; void el.offsetWidth;
@@ -191,6 +191,13 @@ export class Hud implements HudApi {
     if (winner < 0) this.banner('Draw', `${score[0]} - ${score[1]}`, 'info', 6000);
     else if (watching) this.banner(`${names[winner]} win`, `${score[0]} - ${score[1]}`, 'epic', 6000);
     else this.banner(winner === my ? 'You win!' : 'You lose', `${names[0]} ${score[0]} - ${score[1]} ${names[1]}`, winner === my ? 'epic' : 'bad', 6000);
+  }
+  // Bottom left: quick calls when there is a team mate to hear them, or how to change cars when watching.
+  private calls() {
+    const k = this.game.settings.input.keys, me = this.req?.slots.find((s) => s.info.me), item = (key: string, text: string) => h('span', null, h('kbd', null, keyName(key || '?')), text);
+    if (this.req?.kind === 'watch') put(this.el.wheel, item(k.ballCam[0], 'Next car'), item(k.pause[0], 'Menu'));
+    else if (me && !this.req!.slots.some((s) => s !== me && s.info.team === me.info.team)) this.el.wheel.replaceChildren();
+    else put(this.el.wheel, INTRO_CALLS.map((a) => item(k[a][0], ACTION_NAMES[a].replace('Call: ', ''))));
   }
   private intro(r: MatchRequest) {
     if (r.kind === 'free' || r.kind === 'drill' || r.kind === 'tutorial' || r.kind === 'online') return;
