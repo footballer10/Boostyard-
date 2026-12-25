@@ -192,7 +192,7 @@ export class Session {
       hud.event({ type: 'goal', goal: g, scorer: g.scorer >= 0 ? this.name(g.scorer) : '', assist: g.assist >= 0 ? this.name(g.assist) : '', mine });
       const my = this.myTeam(); this.worst = Math.max(this.worst, m.score[1 - my] - m.score[my]);
       this.taunt(g); if (!this.net) this.slowT = 0.45;
-      if (this.d.settings.hud.replays) { this.pendingGoal = g; this.replayAt = 2.1; m.hold = true; }
+      if (this.d.settings.hud.replays) { this.pendingGoal = g; this.replayAt = 1.3; m.hold = true; }
       view.stage.setScore(m.score[0], m.score[1], this.clockText());
     } else if (e.type === 'overtime') { hud.event({ type: 'overtime' }); audio.crowd('chant'); }
     else if (e.type === 'final') hud.event({ type: 'final' });
@@ -250,22 +250,22 @@ export class Session {
 
   private beginReplay() {
     const g = this.pendingGoal; this.replayAt = -1; if (!g || this.rec.length < 2) { this.match.hold = false; return; }
-    this.mode = 'replay'; this.modeT = 0; const from = Math.max(0, g.recTime - 4.6);
+    this.mode = 'replay'; this.modeT = 0; const from = Math.max(0, g.recTime - 2.4);
     let ev = 0; while (ev < this.rec.events.length && this.rec.events[ev].t < from) ev++;
-    this.replay = { goal: g, t: from, from, to: g.recTime + 1.3, ev, skip: 0, armed: false };
+    this.replay = { goal: g, t: from, from, to: g.recTime + 0.65, ev, skip: 0, armed: false };
     this.d.view.fx.clear(); this.cam.cut(); this.d.audio.music('replay', 0.4); this.cine.x = 1e9;
     this.d.hud.event({ type: 'replay', on: true, goal: g, scorer: g.scorer >= 0 ? this.name(g.scorer) : '' });
   }
   private playReplay(real: number) {
     const r = this.replay!, k = this.d.keys, left = r.goal.recTime - r.t;
-    if (!k.down('jump')) { r.armed = true; r.skip = Math.max(0, r.skip - real * 3); } else if (r.armed) r.skip += real / 0.45;
+    if (!k.down('jump')) { r.armed = true; r.skip = Math.max(0, r.skip - real * 3); } else if (r.armed) r.skip += real / 0.3;
     k.read(null, null, false);
     const N = this.net; if (N) { N.idle(this.match, real); if (r.skip >= 1) N.voteSkip(); r.skip = Math.min(r.skip, N.host && N.replaySkip ? 1 : 0.99); if (!N.host && N.hostPhase && N.hostPhase !== 'goal') r.skip = 1; else if (!N.host) r.t = Math.min(r.t, r.to - 0.05); }
-    const speed = left < 0.75 && left > -0.55 ? 0.32 : 1, dt = real * speed; r.t += dt;
+    const speed = left < 0.35 && left > -0.2 ? 0.35 : 1, dt = real * speed; r.t += dt;
     const f = this.frame; this.rec.at(r.t, f);
     const ev = this.rec.events; while (r.ev < ev.length && ev[r.ev].t <= r.t) { const e = ev[r.ev++].e; if (e.type === 'goal') this.d.view.goal(this.info(r.goal.scorer)?.look.explosion || 'classic', e.team, e.x, e.y, e.z); else this.d.view.event(e, f); this.d.audio.event(e, -1); if (e.type === 'goal') this.d.audio.goal(e.team, false, 'classic'); }
     const idx = this.req.slots.findIndex((s) => s.info.id === r.goal.scorer);
-    if (left > 1.05 && idx >= 0) { this.cam.ballCam = true; this.cam.lookBack = false; this.cam.follow(f.cars[idx], f.ball, real); }
+    if (left > 0.95 && idx >= 0) { this.cam.ballCam = true; this.cam.lookBack = false; this.cam.follow(f.cars[idx], f.ball, real); }
     else this.goalCam(f, r.goal.team, real);
     this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real, 'replay', Math.min(1, r.skip));
     if (r.t >= r.to || r.skip >= 1) {

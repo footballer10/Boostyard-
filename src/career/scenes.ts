@@ -5,6 +5,7 @@ import type { ArenaId, CarLook } from '../game/types';
 import { lookFor } from './catalog';
 import { bossOf, DIVISIONS, getTeam } from './divisions';
 import { ME, table } from './league';
+import { hash } from './rng';
 import type { Save } from './types';
 
 // What the characters know. Kept with each scene once it has played, so a replay says the same thing.
@@ -52,7 +53,17 @@ const RIVAL_TITLES = ['The notebook', 'Page twelve', 'Next door', 'The man in th
 // ---- the cast ----
 export const GRAN: CarLook = { body: 'comet', paint: 'racer', accent: 'gold', wheels: 'dish', trail: 'classic', explosion: 'classic' };
 const VANTAGE: CarLook = { body: 'nimbus', paint: 'ink', accent: 'gold', wheels: 'aero', trail: 'classic', explosion: 'classic' };
-const teamLook = (id: string, name: string, boss: boolean) => lookFor(id + name, boss ? 1 : 0);
+// In a match everybody wears team colours, so that sides are clear. In scenes the characters bring their own car.
+type Wear = Partial<CarLook>;
+const BOSS_LOOK: Wear[] = [
+  { body: 'brawler', paint: 'dawn', accent: 'copper', wheels: 'dish' }, { body: 'bulwark', paint: 'hotlick', accent: 'black', wheels: 'hex' }, { body: 'talon', paint: 'ink', accent: 'sky', wheels: 'halo' }, { body: 'nimbus', paint: 'opal', accent: 'violet', wheels: 'turbine' },
+  { body: 'lumen', paint: 'bubblegum', accent: 'white', wheels: 'mesh' }, { body: 'comet', paint: 'twotone', accent: 'copper', wheels: 'dish' }, { body: 'lumen', paint: 'nightcamo', accent: 'white', wheels: 'halo' }, { body: 'nimbus', paint: 'chrome', accent: 'gold', wheels: 'aero' }];
+const TWIN: Record<string, Wear> = { 'Little Dolores': { body: 'kicker' }, 'Medium Dolores': { body: 'kicker', paint: 'grape' }, 'Satin Delacroix': { paint: 'opal', accent: 'pink' }, Dent: { body: 'brawler', paint: 'sunny' }, 'Write-Off Wanda': { body: 'dunebug', paint: 'cherry' } };
+const OWN = ['grape', 'cherry', 'lime', 'sunny', 'bubblegum', 'emerald', 'toffee', 'twotone', 'dunecamo', 'checkmate', 'beetle', 'hive', 'thunder', 'silver'];
+const teamLook = (t: { id: string; division: number }, name: string, boss: boolean): CarLook => {
+  if (boss) return { ...lookFor(t.id + name, 1), ...BOSS_LOOK[t.division], ...TWIN[name] };
+  return { ...lookFor(t.id + name, 0), paint: OWN[hash('own', t.id) % OWN.length] };
+};
 
 // ---- small helpers, so that the scripts below read like scripts ----
 const go = (c: number, to: V2 | V2[], v = 1100, more: Partial<Act> = {}): Act => ({ c, go: (Array.isArray(to[0]) ? to : [to]) as V2[], v, ...more });
@@ -61,16 +72,16 @@ const say = (who: number, text: string, shot?: Shot, more: Partial<Beat> = {}): 
 // Close shot of one car, from its front corner. side: 1 = from its right, -1 = from its left.
 const close = (on: number, side = 1, more: Partial<Shot> = {}): Shot => ({ on, d: 410, az: 34 * side, h: 62, drift: -5 * side, fov: 58, ...more });
 const from = (at: Shot['at'], look: Shot['look'], to?: Shot['at'], fov = 62): Shot => ({ at, look, to, fov });
-const YOU: V2 = [-110, -420], G: V2 = [-420, -470];
+const YOU: V2 = [-110, -420], G: V2 = [-570, -430];
 
 // Boss arrivals. 0 = you, 1 = Gran, 2 = the boss, then the rest of the team.
 interface Enter { at: [number, number, number, number?][]; you?: [number, number, number]; gran?: [number, number, number]; beats: Beat[]; ball?: [number, number, number] }
 const ENTER: Enter[] = [
   { at: [[0, 4760, -90], [-560, 4500, -60], [560, 4500, -120]], you: [0, 2500, 90], gran: [-330, 2420, 90], beats: [{ dur: 2.6, shot: from([900, 1500, 420], [0, 4300, 80], [420, 3000, 210], 60), do: [go(0, [0, 3780], 1000), go(1, [-330, 3700], 900)] }] },
-  { at: [[300, 4600, -90], [-700, 4700, -90], [1200, 4700, -90]], ball: [150, 700, 93], beats: [{ dur: 1.9, shot: from([-420, -900, 110], 2, [-420, -820, 130], 66), do: [go(2, [170, 0], 2300, { boost: true }), go(3, [-420, 420], 1900, { boost: true, after: 0.2 }), go(4, [760, 420], 1900, { boost: true, after: 0.35 })] }, { dur: 0.9, shot: close(2, -1), do: [] }] },
-  { at: [[3400, 3000, -90]], beats: [{ dur: 2.8, shot: from([1500, -1500, 700], 2, [700, -1100, 330], 55), do: [go(2, [[3584, 300], [1700, -250], [240, -60]], 1900, { boost: true })] }] },
-  { at: [[120, 60, -90, 1650]], beats: [{ dur: 2.5, shot: from([-620, -760, 60], 2, [-560, -700, 80], 68), do: [] }] },
-  { at: [[2300, 2700, -120], [-2300, 2700, -60]], beats: [{ dur: 3, shot: from([0, -1500, 520], [0, 700, 60], [0, -1100, 260], 58), do: [go(2, [[500, 1200], [-90, 60]], 1450), go(3, [[-500, 1250], [330, 60]], 1420)] }] },
+  { at: [[300, 4600, -90], [-700, 4700, -90], [1200, 4700, -90]], ball: [150, 700, 93], beats: [{ dur: 1.9, shot: from([-420, -900, 110], 2, [-420, -820, 130], 66), do: [go(2, [170, 0], 2300, { boost: true }), go(3, [-420, 420], 1900, { boost: true, after: 0.2 }), go(4, [760, 420], 1900, { boost: true, after: 0.35 })] }, { dur: 0.9, shot: from([-560, -620, 170], 2, [-520, -580, 170], 50), do: [] }] },
+  { at: [[3400, 3000, -90]], beats: [{ dur: 2.8, shot: from([2650, -420, 170], 2, [1000, -900, 170], 56), do: [go(2, [[3584, 300], [1700, -250], [240, -60]], 1900, { boost: true })] }] },
+  { at: [[120, 60, -90, 1650]], beats: [{ dur: 2.5, shot: from([-520, -560, 60], 2, [-470, -500, 80], 46), do: [] }] },
+  { at: [[2300, 2700, -120], [-2300, 2700, -60]], beats: [{ dur: 3, shot: from([0, -1500, 520], [0, 700, 60], [0, -1100, 260], 58), do: [go(2, [[700, 1500], [260, 60]], 1450, { face: -120 }), go(3, [[-700, 1550], [-60, 90]], 1420, { face: -110 })] }] },
   { at: [[0, 3300, -90], [-420, 3600, -90], [420, 3600, -90]], beats: [{ dur: 2.7, shot: from([1000, -300, 200], 2, [700, -500, 150], 60), do: [go(2, [60, 60], 1500), go(3, [-300, 380], 1500), go(4, [420, 380], 1500)] }, { dur: 1, shot: from([60, -330, 260], [60, 250, 30]), do: [hop(3), hop(2, 0.33), hop(4, 0.66)] }] },
   { at: [[-3300, 2600, -30]], beats: [{ dur: 3.1, shot: from([-900, -1000, 230], 2, [-600, -900, 130], 56), do: [go(2, [[-900, 1500], [150, 40]], 1500), flip(2, 'f', 1.1)] }] },
   { at: [[0, 3000, -90], [-520, 3000, -90], [520, 3000, -90]], beats: [{ dur: 3.1, shot: from([0, -1300, 150], [0, 900, 60], [0, -950, 110], 52), do: [go(2, [60, 60], 1300), go(3, [-320, 60], 1300), go(4, [440, 60], 1300)] }] },
@@ -113,12 +124,12 @@ const RIVAL: ((f: SceneFacts) => [string, string, string?])[] = [
 // ---- putting a scene together ----
 export function buildScene(id: string, f: SceneFacts, me: { name: string; look: CarLook }): SceneDef {
   const d = +(id.match(/\d$/)?.[0] ?? 0), div = DIVISIONS[d], you = { name: me.name, look: me.look, team: 0 as const, at: [YOU[0], YOU[1], 80] as [number, number, number] }, gran = { name: 'Gran Torque', look: GRAN, team: 0 as const, at: [G[0], G[1], 65] as [number, number, number] };
-  const them = (teamId: string, i: number, at: [number, number, number, number?]) => { const t = getTeam(teamId), n = t.players[i]; return { name: n, sub: t.name, look: teamLook(t.id, n, !!t.boss), team: 1 as const, at }; };
+  const them = (teamId: string, i: number, at: [number, number, number, number?]) => { const t = getTeam(teamId), n = t.players[i]; return { name: n, sub: t.name, look: teamLook(t, n, !!t.boss), team: 1 as const, at }; };
   if (id === 'open') return { id, arena: 'sunset', kicker: 'Boostyard', title: 'The spare car', cast: [{ ...you, at: [-1900, -2500, 50] }, { ...gran, at: [150, 60, -120] }], kettle: { pieces: 0, at: [0, 700, 330] }, beats: [
     say(1, 'Forty years ago I won the Grand Kettle. Then I made tea in it.', close(1, 1)),
-    say(1, 'People got upset. They split it between the eight worst drivers I know.', from([-420, -260, 220], [0, 700, 330], [-250, -60, 260], 50)),
+    say(1, 'People got upset. They split it between the eight worst drivers I know.', from([-640, -420, 240], [0, 700, 330], [-470, -240, 280], 52)),
     { dur: 1.7, shot: from([-620, 60, 90], 0, [-520, 60, 110], 48), do: [go(0, [[-900, -1200], [-170, -190]], 1900, { boost: true })] },
-    say(1, 'I have a spare car. Shall we go and be a nuisance?', close(1, -1), { do: [hop(0, 1.6)] }),
+    say(1, 'I have a spare car. Shall we go and be a nuisance?', close(1, 1), { do: [hop(0, 1.6)] }),
     { dur: 1.1, shot: close(0, 1, { d: 380 }), do: [flip(0, 'b')] }] };
   if (id.startsWith('hello')) {
     const t = f.opp || DIV_FALLBACK(d), line = (f.first ? (f.firstWon ? BEATEN : WINNERS)[d % 3].replace('{s}', f.first) : 'New here? The good parking is mine. The bad parking is also mine.');
@@ -133,15 +144,15 @@ export function buildScene(id: string, f: SceneFacts, me: { name: string; look: 
   if (id.startsWith('win')) {
     const b = bossOf(d), [x, y] = TROPHY[d](f), end = d === 7, extra = end ? [{ name: 'Victor Vantage', look: VANTAGE, team: 1 as const, at: [330, -200, 130] as [number, number, number] }, ...(f.rival ? [them(f.rival, 0, [-700, -250, 50])] : [])] : [];
     return { id, arena: div.arena, kicker: end ? 'World champions' : `${d + 1} of 8 pieces`, title: end ? 'Tea is served' : div.piece[0].toUpperCase() + div.piece.slice(1), music: 'victory', cast: [{ ...you, at: [-60, -520, 90] }, { ...gran, at: [-380, -430, 65] }, them(b.id, 0, [300 + (end ? 330 : 0), 40, -150]), ...extra], kettle: { pieces: d + 1, fresh: d, at: [0, 330, 300] }, beats: [
-      { dur: 2.3, shot: from([-520, -330, 170], [0, 330, 300], [-250, -120, 260], 54), fx: 'confetti', do: [hop(0, 0.4), hop(0, 1)] }, say(end ? 3 : 2, x, close(end ? 3 : 2, 1)), say(1, y, close(1, -1), { do: [hop(0, 0.6)] }),
-      ...(end ? [...(f.rival ? [say(4, 'Last page: "Well played." Milk, no sugar.', close(4, 1))] : []), say(1, 'Now then. Who is washing up?', from([700, -1300, 330], [0, 0, 160], [900, -1800, 620], 62), { fx: 'goal', do: [flip(0, 'b', 0.2), hop(3, 0.4), hop(2, 0.7), hop(1, 1)] }), { dur: 1.8, fx: 'confetti' as const, do: [flip(0, 'l', 0.2), hop(3), hop(2, 0.4), hop(1, 0.8)] }] : [{ dur: 1.4, shot: from([260, -900, 90], [0, 100, 210], [360, -1100, 130], 62), fx: 'goal' as const, do: [flip(0, 'b')] }])] };
+      { dur: 2.3, shot: from([-700, -620, 190], [0, 330, 330], [-470, -380, 260], 54), fx: 'confetti', do: [hop(0, 0.4), hop(0, 1)] }, say(end ? 3 : 2, x, close(end ? 3 : 2, 1)), say(1, y, close(1, -1), { do: [hop(0, 0.6)] }),
+      ...(end ? [...(f.rival ? [say(4, 'Last page: "Well played." Milk, no sugar.', close(4, 1))] : []), say(1, 'Now then. Who is washing up?', from([700, -1400, 330], [0, -140, 110], [900, -1900, 620], 62), { fx: 'goal', do: [flip(0, 'b', 0.2), hop(3, 0.4), hop(2, 0.7), hop(1, 1)] }), { dur: 1.8, fx: 'confetti' as const, do: [flip(0, 'f', 0.2), hop(3), hop(2, 0.4), hop(1, 0.8)] }] : [{ dur: 1.4, shot: from([260, -900, 90], [0, 100, 210], [360, -1100, 130], 62), fx: 'goal' as const, do: [flip(0, 'b')] }])] };
   }
   const t = f.rival || 'chimney', name = getTeam(t).players[0];
   if (id === 'duel') return { id, arena: 'sunset', kicker: 'The rival showdown', title: 'The last page', music: 'victory', cast: [{ ...you, at: [-110, -260, 60] }, { ...gran, at: [-1200, -500, 20] }, them(t, 0, [190, 60, -120])], beats: [
     { dur: 1.9, shot: from([-1000, -1100, 420], [40, -100, 60], [-560, -760, 170], 56), do: [go(1, [-430, -330], 900)] },
     say(2, f.won ? 'You win. The notebook just says "better than me, and nice about it".' : 'I won. I finally won! ...So why do I want to play again?', close(2, 1)),
     say(1, f.won ? 'That is the best page in it, dear.' : 'Because that was the whole point, dear.', close(1, -1)),
-    say(2, 'Take it. The Constant fall asleep at kickoff. Go and win it for both of us.', from([-420, -560, 150], [60, -90, 50], [-300, -520, 120], 54), { do: [hop(0, 1.4)] }), { dur: 1.2, fx: 'confetti', do: [flip(0, 'f'), flip(2, 'f', 0.1)] }] };
+    say(2, 'Take it. The Constant fall asleep at kickoff. Go and win it for both of us.', from([520, -640, 170], [40, -90, 50], [430, -560, 140], 52), { do: [hop(0, 1.4)] }), { dur: 1.3, shot: from([700, -900, 170], [0, -80, 90], [760, -980, 200], 56), fx: 'confetti', do: [flip(0, 'b'), flip(2, 'b', 0.1)] }] };
   const [x, y, z] = RIVAL[Math.max(1, Math.min(6, d)) - 1](f), A = d === 6, R: { at: [number, number, number]; act: Act[] } = d % 3 === 1 ? { at: [2500, 1700, 180], act: [go(2, [[900, 500], [190, 40]], 1700, { boost: true })] } : d % 3 === 2 ? { at: [-2500, 2100, -40], act: [go(2, [[-600, 900], [190, 40]], 1500), flip(2, 'f', 0.7)] } : { at: [300, 2600, -90], act: [go(2, [200, 40], 1300)] };
   return { id, arena: A ? 'sunset' : div.arena, kicker: `Your rival, part ${d} of 6`, title: RIVAL_TITLES[Math.max(1, d) - 1], cast: [you, gran, them(t, 0, R.at)], beats: [
     { dur: 2.4, shot: from([-520, -900, 130], 2, [-420, -760, 110], 58), do: R.act }, say(2, x, close(2, 1)), say(1, y, close(1, -1)), ...(z ? [say(2, z, close(2, -1, { d: 360 }), { do: [hop(0, 0.5)] })] : []), { dur: 0.9, shot: from([-820, -260, 70], [40, -180, 45], [-760, -240, 70], 50), do: A ? [flip(2, 'l'), hop(0, 0.2)] : [hop(0)] }], note: name };

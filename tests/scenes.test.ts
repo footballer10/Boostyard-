@@ -33,7 +33,7 @@ describe('career scenes', () => {
     const { s } = climb(1, 0.75), note: string[] = [];
     for (const id of allScenes(s)) for (const f of [K.factsFor(s, id), { ...K.blankFacts(), rival: 'pigeons', w: 4, l: 3, lucky: true, tries: 4, won: true }]) {
       const d = K.buildScene(id, f, { name: 'Longname Sixteen', look: K.defaultLook() }), t = sceneTime(d); note.push(`${id} ${t.toFixed(1)}`);
-      expect(t, id).toBeGreaterThan(5); expect(t, id).toBeLessThan(id === 'win7' ? 17.5 : 15.6); expect(JSON.stringify(d)).not.toMatch(/\u2014|\u2013|undefined|NaN|\{\w\}/);
+      expect(t, id).toBeGreaterThan(5); expect(t, id).toBeLessThan(id === 'win7' ? 26 : 22.5); expect(JSON.stringify(d)).not.toMatch(/\u2014|\u2013|undefined|NaN|\{\w\}/);
       for (const b of d.beats) { if (b.say) { expect(d.cast[b.say[0]], id).toBeTruthy(); expect(b.say[1].length, b.say[1]).toBeLessThan(150); } for (const a of b.do || []) expect(d.cast[a.c], id).toBeTruthy(); }
       const p = new ScenePlayer(d), { cars } = p.rehearse(); cars.forEach((c, i) => { expect(Math.abs(c.px) < 4000 && Math.abs(c.py) < 5000 && c.pz < 400, `${id} car ${i} at ${c.px | 0} ${c.py | 0} ${c.pz | 0}`).toBe(true); expect(p.actors[i].path.length, `${id} car ${i} still driving, at ${c.px | 0} ${c.py | 0}`).toBe(0); for (let j = 0; j < i; j++) expect(Math.hypot(c.px - cars[j].px, c.py - cars[j].py), `${id} cars ${i} and ${j}`).toBeGreaterThan(110); });
     }

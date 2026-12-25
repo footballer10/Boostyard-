@@ -16,8 +16,8 @@ export async function playScene(ui: UI, id: string, replay = false): Promise<voi
   const p = new ScenePlayer(def), born = performance.now(); let ready = false, type = 0;
   const line = (l: SceneLine | null) => {
     clearInterval(type); if (!l) { box.classList.remove('on'); return; }
-    const words = l.text.split(' ').map((w) => h('span', null, `${w} `)); put(box, h('div.sc-f', { class: `t${l.team}` }, h('img', { src: l.face, alt: '' })), h('div.sc-t', null, h('div.sc-n', null, h('b', null, l.who), l.sub && l.sub !== l.who && h('small', null, l.sub)), h('p', null, words)));
-    box.classList.remove('on'); void box.offsetWidth; box.classList.add('on'); let i = 0; type = window.setInterval(() => { for (let k = 0; k < 1 && i < words.length; k++) words[i++].classList.add('in'); if (i >= words.length) clearInterval(type); }, Math.min(110, ((l.secs - 0.9) * 1000) / words.length));
+    const words = l.text.split(' ').map((w) => h('span', null, `${w} `)); box.classList.toggle('solo', !l.face); put(box, l.face ? h('div.sc-f', { class: `t${l.team}` }, h('img', { src: l.face, alt: '' })) : null, h('div.sc-t', null, h('div.sc-n', null, h('b', null, l.who), l.sub && l.sub !== l.who && h('small', null, l.sub)), h('p', null, words)));
+    box.classList.remove('on'); void box.offsetWidth; box.classList.add('on'); let i = 0; type = window.setInterval(() => { for (let k = 0; k < 1 && i < words.length; k++) words[i++].classList.add('in'); if (i >= words.length) clearInterval(type); }, Math.min(65, ((l.secs - 1.5) * 1000) / words.length));
   };
   const skip = (e: Event) => { if (e instanceof KeyboardEvent) { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; } if (performance.now() - born < 350) return; if (!ready) el.classList.add('bye'); p.skip(); };
   addEventListener('keydown', skip, true); el.addEventListener('pointerdown', skip);

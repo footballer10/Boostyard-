@@ -23,7 +23,8 @@ export interface SceneDef { id: string; arena: ArenaId; kicker: string; title: s
 export interface SceneLine { who: string; sub?: string; text: string; team: Team; face: string; secs: number }
 export interface SceneUi { ready(): void; line(l: SceneLine | null): void; end(): void }
 
-export const lineTime = (t: string) => Math.max(1.5, 0.9 + t.split(/\s+/).length * 0.235);
+// Time to read a line without hurry: a second to look up, then 15 letters a second.
+export const lineTime = (t: string) => Math.max(1.8, 1 + t.length / 15);
 export const beatTime = (b: Beat) => b.dur ?? (b.say ? lineTime(b.say[1]) : 1);
 export const sceneTime = (d: SceneDef) => d.beats.reduce((a, b) => a + beatTime(b), 0);
 const wrap = (a: number) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }, RAD = Math.PI / 180;
@@ -75,7 +76,7 @@ export class ScenePlayer {
     await view.setup(def.arena, infos, w.arena.shape, w.pads); if (this.ending) return;
     const cam = new ChaseCam(view.camera, { ...defaultCamera(), shake: 0.3 }, w.arena), f = newFrame(n, P); let A = new Float32Array(snapSize(n, P)), B = new Float32Array(A.length); capture(w, 0, A); capture(w, 0, B); blend(A, B, 1, f);
     // One portrait of everybody who speaks, taken with the real camera before the curtain opens.
-    const faces = def.cast.map((_, i) => (def.beats.some((b) => b.say?.[0] === i) ? this.portrait(view, cam, f, i) : ''));
+    const faces = def.cast.map((_, i) => (def.beats.some((b, k) => b.say?.[0] === i && def.beats.slice(0, k + 1).reverse().find((q) => q.shot)?.shot?.on !== i) ? this.portrait(view, cam, f, i) : ''));
     if (def.kettle) { this.kettle = new Kettle(def.kettle.pieces, def.kettle.fresh, def.kettle.at, view.stage.env); view.scene.add(this.kettle.group); }
     view.fx.clear(); audio.startMatch(infos, def.arena); audio.music(def.music || 'replay', 0.8); ui.ready();
     let bi = -1, bt = 0, len = 0, shot: Shot = def.beats[0]?.shot || {}, st = 0, sl = 1, yaw0 = 0, todo: Act[] = [], nod = 0, last = performance.now(), acc = 0, T = 0, out = 0, low = false;
@@ -83,8 +84,9 @@ export class ScenePlayer {
       bi++; bt = 0; const b = def.beats[bi]; if (!b) { this.ending = true; ui.line(null); return; }
       len = beatTime(b); todo = [...(b.do || [])];
       if (b.shot) { shot = b.shot; st = 0; low = !!b.say; sl = len; for (let k = bi + 1; k < def.beats.length && !def.beats[k].shot; k++) sl += beatTime(def.beats[k]); if (shot.on !== undefined) yaw0 = yawOf(f.cars[shot.on]); cam.cut(); }
-      if (b.say) { const c = def.cast[b.say[0]]; ui.line({ who: c.name, sub: c.sub, text: b.say[1], team: c.team, face: faces[b.say[0]], secs: len }); audio.ui('chat'); this.start({ c: b.say[0], hop: 0.7 }); nod = 0.5; } else ui.line(null);
-      if (b.fx === 'confetti') { view.fx.confetti(0); audio.crowd('cheer'); } else if (b.fx === 'goal') { const at = def.kettle?.at || [0, 0, 300]; view.goal(def.cast[0].look.explosion, 0, at[0], at[1] + 500, at[2] + 100); audio.crowd('cheer'); audio.excite(1); }
+      if (b.say) { const c = def.cast[b.say[0]]; ui.line({ who: c.name, sub: c.sub, text: b.say[1], team: c.team, face: shot.on === b.say[0] ? '' : faces[b.say[0]], secs: len }); audio.ui('chat'); this.start({ c: b.say[0], hop: 0.7 }); nod = 0.5; } else ui.line(null);
+      if (b.fx === 'confetti') { view.fx.confetti(0); audio.crowd('cheer'); } else if (b.fx === 'goal') { view.goal(def.cast[0].look.explosion, 0, 0, 4900, 500);     // over the far goal: any nearer and the cloud hides the picture
+        audio.crowd('cheer'); audio.excite(1); }
     };
     next();
     const loop = (now: number) => {
