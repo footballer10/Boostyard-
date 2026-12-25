@@ -21,7 +21,7 @@ export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
     h('tbody', null, o.slots.map((s, i) => ({ s, i })).filter((x) => x.s.info.team === t).sort((x, y) => o.stats[y.i].score - o.stats[x.i].score).map(({ s, i }) => h('tr', { class: s.info.me ? 'on' : '' }, h('td.l', null, s.info.name, i === o.mvp && h('span.mvp', null, icon('crown'), 'MVP')), stat(i)))));
   const teamGoals = o.goals.map((g) => { const s = o.slots[g.scorer]; return h(`span.rs-g.t${g.team}`, null, h('b', null, mmss(g.time)), s ? s.info.name : 'Goal', g.own ? ' (own goal)' : '', h('small', null, `${kmh(g.speed)} km/h${g.tags[0] ? `, ${tagName(g.tags[0]).toLowerCase()}` : ''}`)); });
   const lv = h('div.me-lv.big'), lbar = h('i'), xp = h('b'), money = h('span'), extra = h('div.rs-n'), objs = h('div.rs-o');
-  const goals = report ? report.goals.map((g) => ({ text: g.offer.text, done: g.done, pay: g.offer.coins, note: g.done ? '' : `${g.value} of ${g.target}` })) : (r.objectives || []).map((x) => ({ text: x.text, done: !!o.objectives.find((d) => d.id === x.id)?.done, pay: 0, note: '' }));
+  const goals = report ? report.goals.map((g) => ({ text: g.offer.text, done: g.done, pay: g.offer.coins, note: g.done ? '' : `${Math.floor(g.value)} of ${g.target}` })) : (r.objectives || []).map((x) => ({ text: x.text, done: !!o.objectives.find((d) => d.id === x.id)?.done, pay: 0, note: '' }));
   put(objs, goals.map((g) => h('div.obj', { class: g.done ? 'done' : 'failed' }, h('span.box', null, icon(g.done ? 'check' : 'cross')), h('span', null, g.text), g.pay ? (g.done ? coins(g.pay, true) : h('small', null, g.note)) : null)));
   const clips = ui.game.highlights(), full = ui.game.lastRecording();
   const watch = async () => { ui.go('replays', { clips, from: 'results' }); };

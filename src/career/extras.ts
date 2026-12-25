@@ -169,7 +169,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   A('pacifist', 'Perfect Manners', 'Win without bumping anyone', ft('pacifist'), 1), A('oops', 'Wrong Way', 'Score an own goal. It happens', ft('oops'), 1), A('grounded', 'Down to Earth', 'Score and win with less than 10 seconds in the air', ft('groundhog'), 1), A('thriller', 'Value for Money', 'Play a match with 10 goals or more', ft('thriller'), 1), A('unlucky', 'Not My Fault', 'Lose as the best player on the pitch', ft('unlucky'), 1), A('playmaker', 'Generous', 'Set up 3 goals in one match', ft('playmaker'), 1), A('kettle', 'Tea Time', 'Put the Grand Kettle back together', (s) => +s.career.finished, 1),
 ];
 export const TIER_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum'];
-const TIER_COINS = [30, 80, 200, 400], big = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+const TIER_COINS = [30, 80, 200, 400], big = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 export interface AchievementView { id: string; name: string; text: string; tier: number; tiers: number; value: number; target: number; done: boolean; coins: number }   // tier: how many are won; text and target: the next one
 export const achievements = (s: Save): AchievementView[] => ACHIEVEMENTS.map((a) => { const tier = s.achievements[a.id] || 0, i = Math.min(tier, a.tiers.length - 1), v = a.value(s); return { id: a.id, name: a.name, text: count(a.text, a.tiers[i], big(a.tiers[i])), tier, tiers: a.tiers.length, value: Math.min(Math.floor(v), a.tiers[i]), target: a.tiers[i], done: tier >= a.tiers.length, coins: TIER_COINS[i] }; });
 export function checkAchievements(s: Save, news: News[]) {

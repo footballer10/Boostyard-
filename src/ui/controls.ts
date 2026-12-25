@@ -64,5 +64,7 @@ export const bar = (k: number, cls = '') => h('span.bar', { class: cls }, h('i',
 export const stars = (n: number, of = 5) => h('span.stars', { 'aria-label': `${n} of ${of} stars` }, Array.from({ length: of }, (_, i) => icon('star', i < Math.round(n) ? 'on' : '')));
 export const coins = (n: number | string, plus = false) => h('span.coins', null, icon('coin'), `${plus && Number(n) > 0 ? '+' : ''}${typeof n === 'number' ? n.toLocaleString('en-GB') : n}`);
 export const chip = (t: Kid, cls = '', ic?: string) => h('span.chip', { class: cls }, ic && icon(ic), t);
-export const crest = (short: string, c: [string, string] | string[], big = false) => h('span.crest', { class: big ? 'big' : '', style: { '--a': c[0], '--b': c[1] || c[0] } }, h('b', null, short.slice(0, 3)));
+// dark letters on light crests, light letters on dark ones
+const light = (c: string) => { const m = /^#(..)(..)(..)/.exec(c); return !!m && parseInt(m[1], 16) * 0.3 + parseInt(m[2], 16) * 0.59 + parseInt(m[3], 16) * 0.11 > 150; };
+export const crest = (short: string, c: [string, string] | string[], big = false) => h('span.crest', { class: `${big ? 'big' : ''}${light(c[0]) ? ' lt' : ''}`, style: { '--a': c[0], '--b': c[1] || c[0] } }, h('b', null, short.slice(0, 3)));
 export function empty(ic: string, title: string, text: string, ...kids: Kid[]) { return h('div.empty', null, icon(ic), h('h3', null, title), h('p', null, text), kids); }

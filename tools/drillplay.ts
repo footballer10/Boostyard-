@@ -45,10 +45,18 @@ function run(id: string, f: Drive, seed = 1) {
 }
 const best = (id: string, list: Drive[]) => { let b = { score: -1, medal: 0, per: '', left: 9 }; for (const f of list) { const r = run(id, f); if (process.env.ALL) console.log(r.score, r.per, r.left); if (r.score > b.score || (r.score === b.score && r.left < b.left)) b = r; if (b.medal === 3) break; } return `${id} ${b.score}, medal ${b.medal}, ${b.per} left ${b.left}`; };
 const cross = <T,>(...a: T[][]) => a.reduce<T[][]>((p, q) => p.flatMap((x) => q.map((y) => [...x, y])), [[]]);
+// fly to where the ball will be T seconds after the start
+const meet = (T: number, second: boolean): Drive => (c, w, t, _s, o) => {
+  const b = w.ball, d = Math.max(0.12, T - t), x = b.px + b.vx * d, y = b.py + b.vy * d, z = b.pz + b.vz * d - 325 * d * d - 40;
+  if (t < 0.1) { o.throttle = 1; o.boost = true; steer(c, x, y, 17, o); return; } o.jump = t < 0.32 || (second && t > 0.36 && t < 0.42);
+  const ax = (2 * (x - c.px - c.vx * d)) / d / d, ay = (2 * (y - c.py - c.vy * d)) / d / d, az = (2 * (z - c.pz - c.vz * d)) / d / d + 650, L = Math.hypot(ax, ay, az) || 1;
+  if (!(t > 0.33 && t < 0.44)) point(c, ax / L, ay / L, az / L, o); o.boost = L > 350 && (ax * c.fx + ay * c.fy + az * c.fz) / L > 0.8;
+};
 const half = (): Drive[] => [0.05, 0.3, 0.6].map((back) => { let h: HalfFlip; return (c, w, t, _s, o) => { if (t < 0.01) h = new HalfFlip(0, -3500); if (t < back) { o.throttle = -1; return; } if (t > 2 || (t > back + 0.3 && c.onGround) || h.step(c, w, o)) { const a = steer(c, 0, -3500, 17, o); o.throttle = 1; o.boost = Math.abs(a) < 0.4; } }; });
 const plans: Record<string, () => Drive[]> = {
   'carry-1': () => [(c, w, _t, _s, o) => carry(c, w, 0, 5000, 1000, o)], 'carry-2': () => [(c, w, _t, _s, o) => carry(c, w, 0, 5000, 900, o)], pickup: () => [900, 1100].map((v) => (c, w, _t, _s, o) => carry(c, w, 0, 5000, v, o)),
   flick: () => cross([0.15, 0.4, 0.8, 1.2], [0.06, 0.18], [0.1, 0.2, 0.32], [0, 200]).map((q) => flick(q[0], q[1], q[2], q[3])),
+  'fast-aerial': () => [1.3, 1.5, 1.7, 1.9, 2.1].flatMap((T) => [meet(T, true), meet(T, false)]),
   bank: () => cross([0.05, 0.2, 0.35, 0.5, 0.65, 0.8], [1200, 1600, 2200], [0, 200]).map((q) => bank(q[0], q[1], q[2])),
   slalom: () => [1700, 2000, 2300, 1400].map((v) => rings({ max: v, slideAt: 1100 })), speedway: () => [1600, 1900, 2200].map((v) => rings({ max: v, slideAt: 1300 })), handbrake: () => cross([1300, 1700, 2200], [500, 700, 900]).map((q) => rings({ max: q[0], slideAt: q[1] })),
   'wall-ride': () => [1400, 1800, 2200].map((v) => rings({ max: v })), 'air-rings': () => [rings({ air: true })], 'air-slalom': () => cross([700, 1000, 1300, 1600], [300, 500, 700, 900], [0.6, 0.4, 0.2]).map((q) => rings({ air: true, vel: q[0], need: q[1], cut: q[2] })), turnaround: () => [...(process.env.REV ? [((_c, _w, _t, _s, o) => { o.throttle = -1; }) as Drive] : []), ...half(), ...[500, 900, 1300, 1700].map((v) => rings({ slideAt: v, boost: false }))],

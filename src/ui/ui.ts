@@ -107,7 +107,7 @@ export class UI {
     this.quiet = true;
     const all = focusables(this.host); let f: HTMLElement | undefined;
     if (e.focusAt && back) f = e.focusAt[0] === '#' ? all[+e.focusAt.slice(1)] : all.find((x) => x.dataset.k === e.focusAt);
-    focus(f || all.find((x) => x.hasAttribute('data-first')) || all.find((x) => !x.closest('.tabs, .foot, .top')) || all[0]);
+    focus(f || all.find((x) => x.hasAttribute('data-first')) || all.find((x) => !x.closest('.tabs, .foot, .top')) || all.find((x) => x.getAttribute('aria-selected') === 'true') || all[0]);
     this.quiet = false; s.shown?.();
   }
 
@@ -140,7 +140,7 @@ export class UI {
   keepFocus(sel?: string) {
     this.quiet = true; const a = document.activeElement as HTMLElement | null, root = this.top();
     if (sel) { const el = root.querySelector<HTMLElement>(sel); if (el) { focus(el); this.quiet = false; return; } }
-    if (!a || !root.contains(a) || a === document.body) { const all = focusables(root); focus(all.find((x) => x.hasAttribute('data-first')) || all.find((x) => !x.closest('.tabs, .foot, .top')) || all[0]); }
+    if (!a || !root.contains(a) || a === document.body) { const all = focusables(root); focus(all.find((x) => x.hasAttribute('data-first')) || all.find((x) => !x.closest('.tabs, .foot, .top')) || all.find((x) => x.getAttribute('aria-selected') === 'true') || all[0]); }
     this.quiet = false;
   }
   doBack() {
