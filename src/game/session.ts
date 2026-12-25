@@ -137,7 +137,7 @@ export class Session {
     this.d.view.draw(this.frame, real * scale, real);
     this.sound(real, scale); this.hudFrame(real);
     if (this.replayAt >= 0) { this.replayAt -= real; if (this.replayAt < 0) this.beginReplay(); }
-    if (this.overT >= 0) { this.overT += real; if (this.overT > 5.5) this.finish(); }
+    if (this.overT >= 0) { this.overT += real; if (this.overT > 1.2 && !this.podiumOn && (!this.net || this.net.host)) this.podium(); if (this.podiumOn) this.cheer(real); if (this.overT > 7) this.finish(); }
   }
 
   private tick() {
@@ -208,6 +208,18 @@ export class Session {
       hud.event({ type: 'over', outcome: this.outcome });
     }
   }
+  // The winners line up in the centre circle, best player in front. After a draw everyone does.
+  private podiumOn = false; private hopT = 0.6;
+  private podium() {
+    this.podiumOn = true; const m = this.match, w = m.world, mvp = this.outcome?.mvp ?? 0, up = w.cars.map((c, i) => ({ c, i })).filter((q) => m.winner === -1 || q.c.team === m.winner), side = up.filter((q) => q.i !== mvp);
+    w.ballGone = true; for (const c of w.cars) if (m.winner !== -1 && c.team !== m.winner) { c.demoed = true; c.respawnT = 99; c.boosting = false; }
+    for (const { c, i } of up) { const k = side.findIndex((q) => q.i === i), x = i === mvp ? 0 : (k % 2 ? -1 : 1) * (190 + Math.floor(k / 2) * 190), y = i === mvp ? -130 : 40 + Math.floor(k / 2) * 60; c.demoed = false; c.place(x, y, 17, -Math.PI / 2 + x * 0.0009, 100); }
+    this.d.view.fx.clear(); this.cam.cut(); this.snap(); this.snap(); if (m.winner !== -1) this.d.view.fx.confetti(m.winner);
+  }
+  private cheer(dt: number) {
+    this.hopT -= dt; if (this.hopT > 0) return; this.hopT = 0.45;
+    const on = this.match.world.cars.filter((c) => !c.demoed && c.onGround), c = on[Math.floor(Math.random() * on.length)]; if (c) { c.vz += 330; c.wz += (Math.random() - 0.5) * 3; c.wy += (Math.random() - 0.5) * 1.5; }
+  }
   private taunt(g: Goal) {
     const s = this.req.slots.find((q) => q.info.id === g.scorer), t = s?.taunts?.onGoal;
     if (t?.length && !g.own && Math.random() < 0.6) this.d.hud.event({ type: 'call', from: s!.info.name, team: s!.info.team, text: t[Math.floor(Math.random() * t.length)] });
@@ -215,9 +227,8 @@ export class Session {
 
   private liveCamera(dt: number) {
     const f = this.frame, m = this.match;
-    if (this.overT >= 0) { // winners' shot
-      const a = this.overT * 0.3;
-      const i = this.outcome ? this.outcome.mvp : 0, c = f.cars[i]; const h = Math.atan2(c.y, c.x) + 0.5 + a, A = m.world.arena; let x = c.x + Math.cos(h) * 420, y = c.y + Math.sin(h) * 420, z = c.z + 120; for (let k = 0; k < 3; k++) { const d = A.dist(x, y, z); if (d < 60) { x += A.nx * (60 - d); y += A.ny * (60 - d); z += A.nz * (60 - d); } } this.cam.look(x, y, z, c.x, c.y, c.z + 45, 70, dt); return;
+    if (this.overT >= 0 && (this.podiumOn || (this.net && !this.net.host && this.overT > 1.2))) {
+      const a = -1.95 + this.overT * 0.13, r = 840 - this.overT * 45; this.cam.look(Math.cos(a) * r, Math.sin(a) * r, 190, 0, 0, 95, 62, dt); return;
     }
     let i = this.me; if (i < 0) i = this.watchIdx % f.cars.length;
     this.cam.lookBack = this.me >= 0 && this.d.keys.down('lookBack');
