@@ -3,6 +3,7 @@ import type { Clip } from '../../game/recorder';
 import { btn, empty } from '../controls';
 import { h, mmss, put } from '../dom';
 import { icon } from '../icons';
+import { pad } from '../../input/pad';
 import { onNudge } from '../nav';
 import { clipSeconds, listClips, removeClip, renameClip, saveClip } from '../clips';
 import type { Saved } from '../clips';
@@ -34,19 +35,20 @@ export const replays: ScreenFactory = (ui, a?: { clips?: Clip[]; full?: Clip | n
   };
   void draw(); return { el: ui.frame('Replays', h('div.scroll.rp-s', null, body), { badge: false }), leave: () => { live = false; } };
 };
+const PADS: Record<string, string> = { Space: 'A', C: 'X', P: 'Y', X: 'LB', V: 'RB', Esc: 'B' };
 export const viewer: ScreenFactory = (ui, { v, c }: { v: ViewerControl; c: Clip }): Screen => {
   const fill = h('i'), time = h('b'), state = h('div.vw-s'), help = h('p.vw-h'), line = h('div.vw-t', null, fill, v.marks.map((m) => h(`span.t${m.team}`, { style: { left: `${(m.t / v.length) * 100}%` }, title: 'Goal' }, icon('ball')))), SP = [0.25, 0.5, 1, 2];
-  const CAM = { player: 'Player', ball: 'Ball', free: 'Free' }, order = ['player', 'ball', 'free'] as const, it = (k: string, t: string, f: () => void) => h('button.hint', { tabIndex: -1, onclick: () => { f(); draw(); } }, h('kbd', null, k), t);
+  const CAM = { player: 'Player', ball: 'Ball', free: 'Free' }, order = ['player', 'ball', 'free'] as const, it = (k: string, t: string, f: () => void) => h('button.hint', { tabIndex: -1, onclick: () => { f(); draw(); } }, h('kbd', { 'data-pad': PADS[k] }, k), t);
   const toggle = () => { if (!v.playing && v.t >= v.length - 0.05) v.seek(0); v.playing = !v.playing; }, cam = () => { v.camera = order[(order.indexOf(v.camera) + 1) % 3]; }, who = (d: number) => { v.player = (v.player + d + c.cars.length) % c.cars.length; v.camera = 'player'; }, speed = (d: number) => { v.speed = SP[Math.max(0, Math.min(3, SP.indexOf(v.speed) + d))] ?? 1; };
   let key = '', was = -1;
   const draw = () => { const k = `${v.playing}${v.speed}${v.camera}${v.player}`; if (k === key) return; key = k;
-    put(state, it('Space', v.playing ? 'Pause' : 'Play', toggle), it('C', `Camera: ${CAM[v.camera]}`, cam), c.cars.length > 1 && it('V', c.cars[v.player]?.name || 'Next player', () => who(1)), it('X', `Speed: ${v.speed === 1 ? 'normal' : v.speed === 2 ? 'double' : v.speed === 0.5 ? 'half' : 'quarter'}`, () => { const n = SP.indexOf(v.speed); v.speed = SP[(n + 3) % 4]; }), it('Esc', 'Close', () => v.stop()));
+    put(state, it('Space', v.playing ? 'Pause' : 'Play', toggle), it('C', `Camera: ${CAM[v.camera]}`, cam), c.cars.length > 1 && it('V', c.cars[v.player]?.name || 'Next player', () => who(1)), it('X', `Speed: ${v.speed === 1 ? 'normal' : v.speed === 2 ? 'double' : v.speed === 0.5 ? 'half' : 'quarter'}`, () => { const n = SP.indexOf(v.speed); v.speed = SP[(n + 3) % 4]; }), it('P', 'Take a photo', () => ui.go('photo')), it('Esc', 'Close', () => v.stop()));
     help.textContent = v.camera === 'free' ? 'W A S D fly, Q and E go down and up, arrows look around. J and L jump back and forward.' : 'Arrows left and right (or J and L) jump two seconds back and forward.'; };
   const tick = () => { fill.style.transform = `scaleX(${v.t / v.length})`; const s = Math.floor(v.t); if (s !== was) { was = s; time.textContent = `${mmss(s)} / ${mmss(v.length)}`; } draw(); };
-  v.onTick = tick; tick(); line.onpointerdown = (e) => { line.setPointerCapture(e.pointerId); const f = (m: PointerEvent) => { const r = line.getBoundingClientRect(); v.seek(Math.max(0, Math.min(1, (m.clientX - r.left) / r.width)) * v.length); }; f(e); line.onpointermove = f; }; line.onpointerup = () => { line.onpointermove = null; };
-  return { el: h('div.vw', null, h('div.vw-n', null, h('b', null, 'REPLAY'), h('span', null, c.name)), h('div.vw-b', null, h('div.vw-l', null, line, time), state, help)), scrim: 'none', music: null, onBack: () => { v.stop(); return true; }, leave: () => { v.onTick = null; }, onKey: (e) => {
+  pad.menuKeys = { 0: 'Space', 2: 'KeyC', 3: 'KeyP', 4: 'KeyX', 5: 'KeyV' }; v.onTick = tick; tick(); line.onpointerdown = (e) => { line.setPointerCapture(e.pointerId); const f = (m: PointerEvent) => { const r = line.getBoundingClientRect(); v.seek(Math.max(0, Math.min(1, (m.clientX - r.left) / r.width)) * v.length); }; f(e); line.onpointermove = f; }; line.onpointerup = () => { line.onpointermove = null; };
+  return { el: h('div.vw', null, h('div.vw-n', null, h('b', null, 'REPLAY'), h('span', null, c.name)), h('div.vw-b', null, h('div.vw-l', null, line, time), state, help)), scrim: 'none', music: null, onBack: () => { v.stop(); return true; }, leave: () => { v.onTick = null; pad.menuKeys = null; }, onKey: (e) => {
     const free = v.camera === 'free'; if (e.code === 'Escape' || e.code === 'Backspace') return false;
-    if (e.code === 'Space' || e.code === 'KeyK') { if (!e.repeat) toggle(); } else if (e.code === 'KeyJ' || (!free && e.code === 'ArrowLeft')) v.seek(v.t - 2); else if (e.code === 'KeyL' || (!free && e.code === 'ArrowRight')) v.seek(v.t + 2); else if (e.code === 'KeyC') cam(); else if (e.code === 'KeyV') who(1); else if (e.code === 'KeyX') { const n = SP.indexOf(v.speed); v.speed = SP[(n + 3) % 4]; } else if (e.code === 'Comma') speed(-1); else if (e.code === 'Period') speed(1);
+    if (e.code === 'Space' || e.code === 'KeyK') { if (!e.repeat) toggle(); } else if (e.code === 'KeyJ' || (!free && e.code === 'ArrowLeft')) v.seek(v.t - 2); else if (e.code === 'KeyL' || (!free && e.code === 'ArrowRight')) v.seek(v.t + 2); else if (e.code === 'KeyP') { if (!e.repeat) ui.go('photo'); return true; } else if (e.code === 'KeyC') cam(); else if (e.code === 'KeyV') who(1); else if (e.code === 'KeyX') { const n = SP.indexOf(v.speed); v.speed = SP[(n + 3) % 4]; } else if (e.code === 'Comma') speed(-1); else if (e.code === 'Period') speed(1);
     draw(); tick(); return true;
   } };
 };

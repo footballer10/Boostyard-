@@ -2,6 +2,7 @@ import type { Car, Controls } from '../sim/car';
 import { noControls } from '../sim/car';
 import { DT } from '../sim/constants';
 import { assist } from './assist';
+import { pad, PAD_NAMES } from './pad';
 
 export const ACTIONS = ['throttle', 'reverse', 'left', 'right', 'jump', 'boost', 'slide', 'rollLeft', 'rollRight', 'ballCam', 'item', 'lookBack', 'call1', 'call2', 'call3', 'call4', 'scores', 'reset', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -25,11 +26,13 @@ export function keyName(code: string): string {
   const m: Record<string, string> = { Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', CapsLock: 'Caps Lock' };
   return m[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 }
+// The key for an action as the player should see it: a pad button while a pad is in use.
+export const hintFor = (a: Action, keys: Bindings) => (pad.active ? PAD_NAMES[a] : keyName(keys[a]?.[0] || '?'));
 // Keys that would open menus, scroll, or trigger Windows accessibility pop-ups.
 export const BAD_KEYS = new Set(['ShiftLeft', 'ShiftRight', 'MetaLeft', 'MetaRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'CapsLock', 'F1', 'F3', 'F5', 'F6', 'F7', 'F11', 'F12', 'Tab', 'ContextMenu']);
 
-export interface InputSettings { keys: Bindings; smooth: number /* 0 = off, 1 = softest */; airSmooth: number; aerialAssist: boolean; landingAssist: boolean; toggleBallCam: boolean }
-export const defaultInput = (): InputSettings => ({ keys: structuredClone(LAYOUTS.wasd.keys), smooth: 0.35, airSmooth: 0.3, aerialAssist: false, landingAssist: false, toggleBallCam: true });
+export interface InputSettings { keys: Bindings; smooth: number /* 0 = off, 1 = softest */; airSmooth: number; aerialAssist: boolean; landingAssist: boolean; toggleBallCam: boolean; deadZone: number /* gamepad stick */ }
+export const defaultInput = (): InputSettings => ({ keys: structuredClone(LAYOUTS.wasd.keys), smooth: 0.35, airSmooth: 0.3, aerialAssist: false, landingAssist: false, toggleBallCam: true, deadZone: 0.15 });
 
 export class Keyboard {
   held = new Set<string>();
@@ -56,9 +59,9 @@ export class Keyboard {
     target.addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
   }
-  clear() { this.held.clear(); this.pressed.clear(); }
+  clear() { this.held.clear(); this.pressed.clear(); pad.quiet(); }
   rebuild() { this.map.clear(); for (const a of ACTIONS) for (const k of this.settings.keys[a] || []) { const l = this.map.get(k) || []; l.push(a); this.map.set(k, l); } }
-  down(a: Action): boolean { for (const k of this.settings.keys[a]) if (this.held.has(k) || this.pressed.has(k)) return true; return false; }
+  down(a: Action): boolean { for (const k of this.settings.keys[a]) if (this.held.has(k) || this.pressed.has(k)) return true; return pad.down(a); }
   // With both directions held the newest one wins, which makes quick corrections instant.
   private axis(neg: Action, pos: Action): number {
     const n = this.down(neg), p = this.down(pos);
@@ -74,21 +77,23 @@ export class Keyboard {
     const step = to === 0 ? DT / release : DT / attack;
     return v < to ? Math.min(to, v + step) : Math.max(to, v - step);
   }
+  // A stick is already smooth, so it goes straight through. Keys win when both are used.
+  private ease(v: number, key: number, analog: number, soft: number) { return key === 0 && analog !== 0 ? analog : this.ramp(v, key, soft); }
   // Called once per physics step.
   read(car: Car | null, ball: { px: number; py: number; pz: number } | null, ballCam: boolean, out: Controls = noControls()): Controls {
-    const s = this.settings;
+    const s = this.settings; pad.dead = s.deadZone; pad.sample(); const gx = pad.lx, gy = pad.ly;
     const x = this.axis('left', 'right'), y = this.axis('reverse', 'throttle');
     const slide = this.down('slide'), jump = this.down('jump'), air = car ? !car.onGround : false;
     const rollKey = this.axis('rollLeft', 'rollRight');
-    out.throttle = y; out.jump = jump; out.boost = this.down('boost'); out.slide = slide; out.item = this.down('item');
-    this.steer = this.ramp(this.steer, x, s.smooth); out.steer = this.steer;
-    const yaw = air && slide ? 0 : x, roll = rollKey || (air && slide ? x : 0);
-    this.pitch = this.ramp(this.pitch, -y, s.airSmooth); this.yaw = this.ramp(this.yaw, yaw, s.airSmooth); this.roll = this.ramp(this.roll, roll, s.airSmooth);
+    out.throttle = y || pad.rt - pad.lt; out.jump = jump; out.boost = this.down('boost'); out.slide = slide; out.item = this.down('item');
+    this.steer = this.ease(this.steer, x, gx, s.smooth); out.steer = this.steer;
+    const tilt = air && slide, yaw = tilt ? 0 : x, roll = rollKey || (tilt ? x : 0), gyaw = tilt ? 0 : gx, groll = tilt ? gx : 0;
+    this.pitch = this.ease(this.pitch, -y, gy, s.airSmooth); this.yaw = this.ease(this.yaw, yaw, gyaw, s.airSmooth); this.roll = this.ease(this.roll, roll, groll, s.airSmooth);
     out.pitch = this.pitch; out.yaw = this.yaw; out.roll = this.roll;
     // a flip always gets the full, exact direction
-    if (car && jump && !car.jumpHeld && air) { out.pitch = -y; out.yaw = yaw; out.roll = yaw ? 0 : roll; }
+    if (car && jump && !car.jumpHeld && air) { out.pitch = -y || gy; out.yaw = yaw || gyaw; out.roll = out.yaw ? 0 : roll || groll; }
     this.pressed.clear();
-    if (car && air && (s.aerialAssist || s.landingAssist)) assist(car, ball, ballCam, x, y, roll, s, out);
+    if (car && air && (s.aerialAssist || s.landingAssist)) assist(car, ball, ballCam, x || gx, y || -gy, roll || groll, s, out);
     return out;
   }
 }

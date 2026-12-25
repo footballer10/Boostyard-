@@ -1,6 +1,7 @@
 import { Bot } from '../bots/bot';
 import { GameAudio } from '../audio/audio';
 import { Keyboard } from '../input/keys';
+import { pad } from '../input/pad';
 import { ChaseCam } from '../render/camera';
 import { View } from '../render/view';
 import { Arena } from '../sim/arena';
@@ -9,6 +10,7 @@ import { DEFAULT_LOOKS } from '../content/cosmetics';
 import type { GameApi, HudApi, MatchOutcome, MatchRequest } from './api';
 import { modeConfig, modeBall } from './modes';
 import type { Clip } from './recorder';
+import { PhotoCam } from './photo';
 import { Session } from './session';
 import type { NetLink } from './session';
 import { makeScript } from '../training/runner';
@@ -28,6 +30,7 @@ export class Game implements GameApi {
     this.view = new View(canvas, this.settings.graphics.quality);
     this.keyboard = new Keyboard(this.settings.input);
     this.keyboard.enabled = false;
+    pad.inMenu = () => !this.keyboard.enabled; pad.onPress = (a) => this.keyboard.onPress?.(a); pad.onPause = () => { if (this.session && !this.session.paused) this.onPause?.(); };
     const wake = () => this.audio.unlock(); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
     this.audio.setVolumes(this.settings.volume);
     addEventListener('keydown', (e) => { if (this.session && !this.session.paused && this.settings.input.keys.pause.includes(e.code) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); this.onPause?.(); } }, true);
@@ -39,7 +42,7 @@ export class Game implements GameApi {
   }
   async play(r: MatchRequest, net: NetLink | null = null): Promise<MatchOutcome> {
     this.backdrop(false); this.viewer?.stop();
-    const s = (this.session = new Session(r, { view: this.view, audio: this.audio, keys: this.keyboard, hud: this.hud, settings: this.settings, makeBot: (id, slot) => new Bot(id, slot.profile ?? { level: 5, style: 'balanced' }), config: modeConfig, ballKind: modeBall }, makeScript(r, this.settings.input.keys, () => this.session?.cam.ballCam ?? true), net || this.net));
+    const s = (this.session = new Session(r, { view: this.view, audio: this.audio, keys: this.keyboard, hud: this.hud, settings: this.settings, makeBot: (id, slot) => new Bot(id, slot.profile ?? { level: 5, style: 'balanced' }), config: modeConfig, ballKind: modeBall }, makeScript(r, () => this.session?.cam.ballCam ?? true), net || this.net));
     if (s.net) s.net.onCall = (car, c) => s.gotCall(car, c);
     await s.start();
     const o = await s.done;
@@ -52,6 +55,12 @@ export class Game implements GameApi {
   restart() { this.session?.restart(); }
   leave() { this.session?.leave(); }
   async watchClip(c: Clip) { this.backdrop(false); this.viewer = new ClipViewer(c, this.view, this.audio, this.settings); await this.viewer.run(); this.viewer = null; }
+  // Photo mode: only while a match is paused or a replay is open, never online (the match would go on).
+  photo(): PhotoCam | null {
+    this.endPhoto(); const s = this.session, v = this.viewer; if (s ? s.net || !s.paused : !v?.frame) return null;
+    if (v && !s) v.playing = false; const p = s ? new PhotoCam(this.view, this.settings, s.match.world.arena, s.frame) : new PhotoCam(this.view, this.settings, v!.arena, v!.frame); (s || v)!.photo = p; return p;
+  }
+  endPhoto() { for (const o of [this.session, this.viewer]) if (o?.photo) { o.photo.close(); o.photo = null; } }
   get clipViewer() { return this.viewer; }
   lastRecording() { return this.lastClip; }
   highlights() { return this.best; }

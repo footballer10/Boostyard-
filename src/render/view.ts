@@ -80,6 +80,14 @@ export class View {
     this.renderer.info.reset(); const t = performance.now(); this.post.render(dt); this.drawMs = performance.now() - t;
     this.watch(realDt);
   }
+  // One picture at an exact size for photo mode. tall = how much of the window's height it shows. grab() copies it before the screen goes back to normal.
+  still(f: Frame, w: number, h: number, tall: number, grab: () => void) {
+    const c = this.camera, fov = c.fov;
+    try {
+      this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.post.setSize(w, h, 1);
+      c.aspect = w / h; c.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * tall) * 360) / Math.PI; c.updateProjectionMatrix(); this.draw(f, 0, 0); grab();
+    } finally { c.fov = fov; this.resize(); this.draw(f, 0, 0); }
+  }
   event(e: SimEvent, f: Frame) {
     this.fx.event(e, f);
     if (e.type === 'touch') { const i = this.infos.findIndex((c) => c.id === e.car); if (i >= 0) this.ball.setTeamGlow(this.infos[i].team, Math.min(1, 0.4 + e.speed / 2000)); }

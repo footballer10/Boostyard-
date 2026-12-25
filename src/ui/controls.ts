@@ -52,7 +52,7 @@ export interface Tab { id: string; name: string; icon?: string; badge?: number |
 export interface Tabs { el: HTMLElement; go(id: string): void; step(d: number): void; id: string; badge(id: string, n: number | string | null): void }
 export function tabs(list: Tab[], id: string, on: (id: string) => void): Tabs {
   const bs = list.map((t) => h('button.tab', { role: 'tab', onclick: () => api.go(t.id), 'data-id': t.id }, t.icon && icon(t.icon), h('span', null, t.name), h('em.badge', { hidden: !t.badge }, t.badge)));
-  const el = h('div.tabs', { role: 'tablist', 'data-group': '' }, h('kbd.tab-k', null, 'Q'), bs, h('kbd.tab-k', null, 'E'));
+  const el = h('div.tabs', { role: 'tablist', 'data-group': '' }, h('kbd.tab-k', { 'data-pad': 'LB' }, 'Q'), bs, h('kbd.tab-k', { 'data-pad': 'RB' }, 'E'));
   const mark = () => bs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === api.id)));
   const api: Tabs = {
     el, id, go(n) { if (n === api.id) return; api.id = n; mark(); on(n); }, step(d) { const i = list.findIndex((t) => t.id === api.id); api.go(list[(i + d + list.length) % list.length].id); },

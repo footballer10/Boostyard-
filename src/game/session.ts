@@ -12,6 +12,7 @@ import { Match } from './match';
 import type { Goal, MatchConfig, MatchEvent } from './match';
 import { Recorder } from './recorder';
 import type { Clip } from './recorder';
+import type { PhotoCam } from './photo';
 import type { Settings } from './settings';
 import { blend, capture, newFrame, snapSize } from './snapshot';
 import type { CarInfo, Frame, Team } from './types';
@@ -82,6 +83,7 @@ export class Session {
       try { this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); this.clock.onmessage = () => { if (document.hidden && this.alive) this.step(performance.now()); }; } catch { /* only matters for hidden tabs */ }
     }
   }
+  photo: PhotoCam | null = null;               // photo mode moves the camera while the match is stopped
   private clock: Worker | null = null;
   stop() { this.clock?.terminate(); this.alive = false; cancelAnimationFrame(this.raf); this.d.keys.onPress = null; this.d.audio.stopMatch(); this.d.hud.show(false); }
   leave() { if (!this.outcome) { this.outcome = this.makeOutcome(false); } const o = this.outcome; this.stop(); this.resolve(o); }
@@ -122,7 +124,7 @@ export class Session {
   private step(t: number) {
     let real = (t - this.last) / 1000; this.last = t;
     if (real > 0.25) real = 0.25; if (real < 0) real = 0;
-    if (this.paused) { this.d.view.draw(this.frame, 0, 0); return; }
+    if (this.paused) { this.photo?.step(real); this.d.view.draw(this.frame, 0, 0); return; }
     if (this.callCd > 0) this.callCd -= real;
     this.modeT += real;
     if (this.mode === 'intro') { this.intro(real); return; }

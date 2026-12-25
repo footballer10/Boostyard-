@@ -1,7 +1,7 @@
 import type { GameApi, HudApi, HudEvent, HudState, MatchRequest, PlayerSlot } from '../game/api';
 import type { CarStats, Goal } from '../game/match';
 import { LEVEL_NAMES, STYLE_NAMES } from '../bots/types';
-import { ACTION_NAMES, keyName } from '../input/keys';
+import { ACTION_NAMES, hintFor } from '../input/keys';
 import type { Action } from '../input/keys';
 import { h, inkOn, put } from './dom';
 import { icon, svg } from './icons';
@@ -60,8 +60,8 @@ export class Hud implements HudApi {
   private later(ms: number, f: () => void) { const t = window.setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); return t; }
 
   settings() {
-    put(this.el.skipk, keyName(this.game.settings.input.keys.jump[0] || 'Space'));
-    const s = this.game.settings; this.t.camk.set(keyName(s.input.keys.ballCam[0] || '')); this.t.itemk.set(keyName(s.input.keys.item?.[0] || '?'));
+    put(this.el.skipk, hintFor('jump', this.game.settings.input.keys));
+    const s = this.game.settings; this.t.camk.set(hintFor('ballCam', s.input.keys)); this.t.itemk.set(hintFor('item', s.input.keys));
     this.calls();
     this.hintKey = ''; this.root.classList.toggle('no-names', !s.hud.names); this.resize();
   }
@@ -133,7 +133,7 @@ export class Hud implements HudApi {
   }
   // Text like "Press {jump} then {boost}" shows the player's own keys.
   keys(text: string): Node[] {
-    return text.split(/(\{\w+\})/).filter(Boolean).map((p) => { const m = /^\{(\w+)\}$/.exec(p), k = m && this.game.settings.input.keys[m[1] as Action]; return k ? h('kbd', null, keyName(k[0] || '?')) : document.createTextNode(p); });
+    return text.split(/(\{\w+\})/).filter(Boolean).map((p) => { const m = /^\{(\w+)\}$/.exec(p), k = m && this.game.settings.input.keys[m[1] as Action]; return k ? h('kbd', null, hintFor(m![1] as Action, this.game.settings.input.keys)) : document.createTextNode(p); });
   }
   private drawObjs(s: HudState) {
     this.el.objs.hidden = !s.objectives.length;
@@ -195,10 +195,10 @@ export class Hud implements HudApi {
   }
   // Bottom left: quick calls when there is a team mate to hear them, or how to change cars when watching.
   private calls() {
-    const k = this.game.settings.input.keys, me = this.req?.slots.find((s) => s.info.me), item = (key: string, text: string) => h('span', null, h('kbd', null, keyName(key || '?')), text);
-    if (this.req?.kind === 'watch') put(this.el.wheel, item(k.ballCam[0], 'Next car'), item(k.pause[0], 'Menu'));
+    const k = this.game.settings.input.keys, me = this.req?.slots.find((s) => s.info.me), item = (a: Action, text: string) => h('span', null, h('kbd', null, hintFor(a, k)), text);
+    if (this.req?.kind === 'watch') put(this.el.wheel, item('ballCam', 'Next car'), item('pause', 'Menu'));
     else if (me && !this.req!.slots.some((s) => s !== me && s.info.team === me.info.team)) this.el.wheel.replaceChildren();
-    else put(this.el.wheel, INTRO_CALLS.map((a) => item(k[a][0], ACTION_NAMES[a].replace('Call: ', ''))));
+    else put(this.el.wheel, INTRO_CALLS.map((a) => item(a, ACTION_NAMES[a].replace('Call: ', ''))));
   }
   private intro(r: MatchRequest) {
     if (r.kind === 'free' || r.kind === 'drill' || r.kind === 'tutorial' || r.kind === 'online') return;

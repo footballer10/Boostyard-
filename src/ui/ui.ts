@@ -11,6 +11,7 @@ import { h, wait } from './dom';
 import type { Kid } from './dom';
 import { Hud } from './hud';
 import { icon } from './icons';
+import { pad } from '../input/pad';
 import { act, DIRS, focus, focusables, move } from './nav';
 import { profile } from './profile';
 import { SCREENS } from './screens/index';
@@ -46,6 +47,8 @@ export class UI {
     this.menus = h('div.layer', { hidden: true }, this.scrim, this.host, this.over);
     this.box.append(hudBox, this.menus, this.toasts); root.append(this.box);
     game.onPause = () => this.openPause();
+    pad.onActive = (on) => { this.box.classList.toggle('pad', on); (this.hud as Hud).settings(); };
+    addEventListener('gamepadconnected', () => this.toast('Gamepad connected', { icon: 'check', kind: 'good', sub: 'The keyboard keeps working too.' }));
     addEventListener('keydown', (e) => this.key(e));
     addEventListener('keyup', (e) => { if (this.open && e.code === 'Space' && !this.typing()) e.preventDefault(); });
     this.menus.addEventListener('pointermove', (e) => {
@@ -158,7 +161,7 @@ export class UI {
     return h('div.page', { class: o.cls }, h('header.top', null, h('div', null, o.kick && h('span.kick', null, o.kick), h('h1', null, title)), h('div.sp'), o.right, o.badge !== false && this.badge()), h('div.main', null, o.tabs?.el, body), this.foot(o.hints));
   }
   foot(extra?: Kid, back = 'Back') {
-    return h('footer.foot', null, h('span.hint', null, h('span.mv', null, icon('up'), icon('down'), icon('left'), icon('right')), 'Move'), h('span.hint', null, h('kbd', null, 'Enter'), 'Choose'), back && h('button.hint', { tabIndex: -1, onclick: () => this.doBack() }, h('kbd', null, 'Esc'), back), extra, h('span.help'));
+    return h('footer.foot', null, h('span.hint', null, h('span.mv', null, icon('up'), icon('down'), icon('left'), icon('right')), 'Move'), h('span.hint', null, h('kbd', { 'data-pad': 'A' }, 'Enter'), 'Choose'), back && h('button.hint', { tabIndex: -1, onclick: () => this.doBack() }, h('kbd', { 'data-pad': 'B' }, 'Esc'), back), extra, h('span.help'));
   }
   badge() {
     const p = profile.level();

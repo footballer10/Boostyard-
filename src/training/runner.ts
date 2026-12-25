@@ -1,8 +1,6 @@
 import type { MatchOutcome, MatchRequest } from '../game/api';
 import type { Match } from '../game/match';
 import type { Script } from '../game/session';
-import type { Bindings } from '../input/keys';
-import { keyName } from '../input/keys';
 import type { SimEvent } from '../sim/world';
 import { DRILLS, TUTORIALS } from './catalog';
 import type { Drill, Setup, Step, Tutorial } from './catalog';
@@ -55,8 +53,8 @@ export class DrillScript implements Script {
 export class TutorialScript implements Script {
   hint = ''; done = false; hud = undefined; result: MatchOutcome['drill']; markers: Marker[] = [];
   private i = -1; private wait = 0; private v = 0; private setup: Setup | null = null; private cool = 0; private lastYaw = 0; private flipDir = 0; private flipT = -1; private startY = 0; private touched = -1; private wasAir = 0; private hopT = 0;
-  constructor(private q: Tutorial, private keys: Bindings, private ballCam: () => boolean) {}
-  private text(s: string) { return s.replace(/\{(\w+)\}/g, (_, a: keyof Bindings) => this.keys[a]?.map(keyName).slice(0, 1).join('') || a); }
+  constructor(private q: Tutorial, private ballCam: () => boolean) {}
+  private text(s: string) { return s; }      // {jump} and friends become the player's own keys, or pad buttons, on screen
   start(m: Match) { this.next(m); }
   reset(m: Match) { if (this.setup) place(m, this.setup, 0, Math.random); this.v = 0; this.touched = -1; }
   private next(m: Match) { this.i++; const s = this.q.steps[this.i]; if (!s) { this.result = { medal: 3, score: 1, best: true }; this.done = true; return; } if (s.setup) this.setup = s.setup; if (s.setup || this.i === 0) this.reset(m); this.v = 0; this.cam = this.ballCam(); this.hint = this.text(`${this.i + 1}/${this.q.steps.length}  ${s.text}`); this.lastYaw = Math.atan2(m.world.cars[0].fy, m.world.cars[0].fx); }
@@ -93,9 +91,9 @@ export class TutorialScript implements Script {
   }
   private idle = 0;
 }
-export function makeScript(r: MatchRequest, keys: Bindings, ballCam: () => boolean): Script | null {
+export function makeScript(r: MatchRequest, ballCam: () => boolean): Script | null {
   if (r.kind === 'drill' && r.drill?.startsWith('shot:')) return shotScript(r.drill);
   if (r.kind === 'drill') { const d = DRILLS.find((q) => q.id === r.drill); return d ? new DrillScript(d) : null; }
-  if (r.kind === 'tutorial') { const t = TUTORIALS.find((q) => q.id === r.tutorial); return t ? new TutorialScript(t, keys, ballCam) : null; }
+  if (r.kind === 'tutorial') { const t = TUTORIALS.find((q) => q.id === r.tutorial); return t ? new TutorialScript(t, ballCam) : null; }
   return null;
 }

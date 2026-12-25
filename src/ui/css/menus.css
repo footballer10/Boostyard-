@@ -67,6 +67,15 @@
 .sd-s { display: flex; align-items: center; gap: 1.1rem; background: var(--ink-7); padding: 1rem 1.4rem; margin: 1.2rem 0; border-radius: .3rem .3rem var(--ramp) .3rem; } .sd-s > b { font-size: 3.4rem; line-height: 1; } .sd-s .md .i { width: 2.6rem; height: 2.6rem; } .sd-s span b, .sd-s small { display: block; } .sd-s small { color: var(--mist); font-size: 1rem; }
 .dm-c { display: flex; flex-direction: column; gap: .8rem; height: 100%; } .dm-c > * { flex: none; align-self: stretch; } .sd-b b { display: flex; align-items: center; gap: .6rem; }
 
+/* photo mode */
+.ph { position: absolute; inset: 0; } .ph-g { position: absolute; inset: 0; width: 100%; height: 100%; } .ph-x { position: absolute; width: 0; height: 0; } .ph-f { position: absolute; inset: 0; background: #fff; opacity: 0; } .ph-f.go { animation: ph-f .45s ease-out; } @keyframes ph-f { from { opacity: .85; } to { opacity: 0; } }
+.ph-b { position: absolute; left: 50%; top: 1.6rem; transform: translateX(-50%); background: rgba(12, 16, 48, .88); padding: .9rem 1.4rem; border-radius: .3rem .3rem var(--ramp) .3rem; display: grid; gap: .6rem; justify-items: center; } .ph-b > div { display: flex; gap: 1.5rem; } .ph-k { display: flex; align-items: center; gap: .25rem; white-space: nowrap; font-weight: 650; } .ph-k > span { margin-left: .35rem; } .ph-k.on { color: var(--sun); }
+@media (prefers-reduced-motion: reduce) { .ph-f.go { animation: none; } }
+
+/* gamepad: hints change to pad buttons while a pad was used last */
+.pad kbd[data-pad] { font-size: 0; border-radius: 1rem; } .pad kbd[data-pad]::after { content: attr(data-pad); font-size: .9rem; line-height: 1; } .pad kbd[data-pad='-'] { display: none; }
+.padh { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem 1.6rem; font-weight: 600; margin-top: .4rem; } .padh > div { display: flex; align-items: center; gap: .8rem; } .padh kbd { border-radius: 1rem; min-width: 4.6rem; }
+
 /* settings */
 .settings, .main > .st { height: calc(100% - 3.9rem); } .st { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; } .st > .scroll { padding: .2rem 1rem 2rem .5rem; } .st section { margin-top: 1.5rem; } .st .row { grid-template-columns: 1fr 17rem; } .st-r .btns { margin: 1.3rem 0 0; }
 .kr { display: grid; grid-template-columns: 1fr 6.5rem 6.5rem; gap: .4rem; align-items: center; padding: .16rem 0 .16rem 1.1rem; font-weight: 600; } .kb { background: var(--ink-6); min-height: 2.45rem; text-align: center; font-weight: 750; cursor: pointer; border-radius: .25rem; } .kb.none { background: transparent; color: var(--dim); font-weight: 600; } .kb:focus { background: var(--chalk); color: var(--ink-9); box-shadow: -.35rem 0 0 var(--sun); }

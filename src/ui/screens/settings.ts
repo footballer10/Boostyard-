@@ -12,6 +12,7 @@ import { profile } from '../profile';
 import type { Screen, ScreenFactory } from '../ui';
 import { setDifficulty } from '../../career/index';
 import { LEVEL_TEXT, levelName } from './common';
+import { padHelp } from '../padhelp';
 import { legend } from './title';
 
 const PARTS: [string, Action[]][] = [['Driving', ['throttle', 'reverse', 'left', 'right', 'jump', 'boost', 'slide']], ['In the air', ['rollLeft', 'rollRight']], ['Camera', ['ballCam', 'lookBack']], ['Quick calls', ['call1', 'call2', 'call3', 'call4']], ['Other', ['item', 'scores', 'reset', 'pause']]];
@@ -58,7 +59,8 @@ export const settings: ScreenFactory = (ui, arg?: { tab?: string }): Screen => {
             slider('Soft steering', 0, 1, 0.05, s.input.smooth, (v) => { s.input.smooth = v; apply(); }, (v) => (v === 0 ? 'Off' : pct(v)), 'A key is on or off. This eases the wheels in, so a tap turns a little and a hold turns fully.'),
             slider('Soft air control', 0, 1, 0.05, s.input.airSmooth, (v) => { s.input.airSmooth = v; apply(); }, (v) => (v === 0 ? 'Off' : pct(v)), 'The same easing while the car is in the air.'),
             toggle('Help me land', s.input.landingAssist, (v) => { s.input.landingAssist = v; apply(); }, 'Turns the car onto its wheels before it lands, unless you are steering.'),
-            toggle('Help me fly', s.input.aerialAssist, (v) => { s.input.aerialAssist = v; apply(); }, 'Points the nose towards the ball when you boost in the air. Best for beginners.'))));
+            toggle('Help me fly', s.input.aerialAssist, (v) => { s.input.aerialAssist = v; apply(); }, 'Points the nose towards the ball when you boost in the air. Best for beginners.')),
+          h('section', { 'data-group': '' }, h('h3.h3', null, 'Gamepad, if you have one'), slider('Stick dead zone', 0.05, 0.4, 0.01, s.input.deadZone, (v) => { s.input.deadZone = v; apply(); }, pct, 'How far the stick has to move before it counts. Raise it if the car drifts to one side on its own.'), padHelp())));
     } else if (id === 'camera') {
       const pic = h('div.cm-p'), why = h('p'), c = s.camera; const look = () => put(pic, camPic(c));
       const L = CAMERA_LIMITS; type N = Exclude<keyof CameraSettings, 'ballCam'>;

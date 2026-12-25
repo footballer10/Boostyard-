@@ -41,7 +41,7 @@ export const training: ScreenFactory = (ui, a?: { tab?: string; at?: string }): 
     const m = profile.ui.medals[e.id], done = profile.ui.lessons.includes(e.id);
     put(side, h('small', null, e.group), h('h2', null, e.name), dots(e.level), h('p', null, e.blurb),
       drill ? [h('div.tr-m', null, [1, 2, 3].map((k) => h('div', { class: (m?.medal || 0) >= k ? 'got' : '' }, medalIcon(k), h('b', null, e.medals?.[k - 1] ?? ''), h('small', null, MEDAL[k])))), h('p.note', null, `Successful tries out of ${e.attempts || 10}. ${m ? `Your best is ${m.best}.` : 'You have not tried this one yet.'}`)] : done && h('p.good', null, 'You have finished this lesson.'),
-      h('span.hint', null, h('kbd', null, 'Enter'), 'Start'));
+      h('span.hint', null, h('kbd', { 'data-pad': 'A' }, 'Enter'), 'Start'));
   };
   const tile = (e: Entry, drill: boolean, first: boolean) => {
     const m = profile.ui.medals[e.id]?.medal || 0, done = profile.ui.lessons.includes(e.id);
@@ -52,7 +52,7 @@ export const training: ScreenFactory = (ui, a?: { tab?: string; at?: string }): 
       put(body, h('div.fr', null, h('h2', null, 'The pitch is yours'), h('p', null, 'No clock and no opponents. Your reset key puts the ball back.'), stepper('Arena', ARENAS.map((x) => ({ v: x.id, t: x.name, note: x.blurb })), free, (v) => { free = v; profile.ui.tab.freeArena = v; profile.commit(); }), stepper('Boost', [{ v: true, t: 'Never runs out' }, { v: false, t: 'Collect it' }], boost, (v) => { boost = v; profile.ui.tab.freeBoost = v ? 'yes' : 'no'; profile.commit(); }), h('div.btns', null, btn('Drive', goFree, { kind: 'primary', icon: 'play', first: true })))); return;
     }
     const drill = T.id === 'drills', list = drill ? DRILLS : TUTORIALS, groups = [...new Set(list.map((x) => x.group))], at = list.find((x) => x.id === a?.at) || list.find((x) => (drill ? !profile.ui.medals[x.id]?.medal : !profile.ui.lessons.includes(x.id))) || list[0];
-    const today = drill && h('section', { 'data-group': '' }, h('h3.h3', null, 'Today'), h('div.tiles', null, h('button.tile', { 'data-k': 'shot', onclick: () => ui.go('shot'), onfocus: () => put(side, h('small', null, 'Changes every day'), h('h2', null, 'Shot of the day'), h('p', null, `${dailyShot().name}. ${dailyShot().text}`), h('p.note', null, shotLine()), h('span.hint', null, h('kbd', null, 'Enter'), 'Open')) }, h('b', null, 'Shot of the day'), icon('calendar'))));
+    const today = drill && h('section', { 'data-group': '' }, h('h3.h3', null, 'Today'), h('div.tiles', null, h('button.tile', { 'data-k': 'shot', onclick: () => ui.go('shot'), onfocus: () => put(side, h('small', null, 'Changes every day'), h('h2', null, 'Shot of the day'), h('p', null, `${dailyShot().name}. ${dailyShot().text}`), h('p.note', null, shotLine()), h('span.hint', null, h('kbd', { 'data-pad': 'A' }, 'Enter'), 'Open')) }, h('b', null, 'Shot of the day'), icon('calendar'))));
     put(body, h('div.tr-l.scroll', null, today, groups.map((g) => { const l = list.filter((x) => x.group === g); return h('section', { 'data-group': '' }, h('h3.h3', null, g, drill && h('small', null, `${l.filter((x) => profile.ui.medals[x.id]?.medal).length} of ${l.length}`)), h('div.tiles', null, l.map((e) => tile(e, drill, e === at)))); })), side);
     if (at) show(at, drill);
   };
