@@ -22,7 +22,7 @@ All parts exist and are on main. Remaining, in order:
 2. Play a full 5-minute match at every level in the browser and judge the feel; tune steering and camera with the owner's feedback.
 3. Test online over the real internet (owner, two laptops) and Safari. Performance on a real M1.
 4. Winners camera; three cars are above the triangle budget (see `bake.ts` HALF).
-5. Play through: cup, endless, shop purchase, saving a replay clip, settings export/import, keyboard check swaps, all 13 tutorials, all 45 drills (are they winnable, are medals fair?).
+5. Play-through done 2026-12-25 (menus, career to the title and encore, all cups, endless, daily, shop, clips, settings, keyboard check, tutorials, drills, lobby in two and three tabs). `npx tsx tools/drillplay.ts` and `tools/drillcheck.ts` prove the drills can be won.
 6. Hosting and the leaderboard database are set up (see PROGRESS.md). Replay links: `functions/api/clip.ts`, `src/net/clipshare.ts` (tested live).
 7. Landing page card links to https://playboostyard.pages.dev (done).
 

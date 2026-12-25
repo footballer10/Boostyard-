@@ -39,11 +39,12 @@ export function liveGoal(id: string, l: LiveStats): { done: boolean; progress?: 
 // Everything the engine needs to play a career, cup, endless or daily match.
 export function toMatchRequest(setup: MatchSetup, me: { name: string; look: CarLook; title?: string }): MatchRequest {
   const slots: PlayerSlot[] = [{ info: { id: 0, team: 0, name: me.name, look: me.look, bot: false, me: true, title: me.title } }];
-  const add = (l: MatchSetup['opponents'], team: 0 | 1) => l.forEach((b, i) => slots.push({ info: { id: slots.length, team, name: b.name, look: b.look, bot: true, me: false }, profile: { level: b.level, style: b.style, weakness: b.weakness, seed: (setup.seed + i * 7919 + team * 31) >>> 0 } }));
+  const say = setup.briefing.quote;      // the captain says it again on the intro card
+  const add = (l: MatchSetup['opponents'], team: 0 | 1) => l.forEach((b, i) => slots.push({ ...(say?.who === b.name ? { taunts: { greeting: [say.text] } } : {}), info: { id: slots.length, team, name: b.name, look: b.look, bot: true, me: false }, profile: { level: b.level, style: b.style, weakness: b.weakness, seed: (setup.seed + i * 7919 + team * 31) >>> 0 } }));
   add(setup.teammates, 0); add(setup.opponents, 1);
   const src = setup.fixture.source;
   return {
     arena: setup.arena, mode: setup.mode, minutes: setup.minutes, slots, rules: setup.rules, startScore: setup.startScore, goalLimit: setup.goalLimit || undefined, teamNames: ['Boostyard', setup.team.name], teamColors: [setup.colors.us[0], setup.colors.them[0]],
-    title: setup.briefing.title, objectives: setup.goals.map((g) => ({ id: g.id, text: g.text, check: (l: LiveStats) => liveGoal(g.id, l) })), kind: src === 'cup' || src === 'endless' || src === 'daily' ? src : 'career',
+    title: setup.briefing.kicker, objectives: setup.goals.map((g) => ({ id: g.id, text: g.text, check: (l: LiveStats) => liveGoal(g.id, l) })), kind: src === 'cup' || src === 'endless' || src === 'daily' ? src : 'career',
   };
 }

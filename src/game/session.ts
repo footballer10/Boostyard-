@@ -72,9 +72,9 @@ export class Session {
     if (!this.alive) return;
     audio.startMatch(req.slots.map((s) => s.info), req.arena); audio.music(req.kind === 'free' ? null : 'match', 1);
     this.script?.start(this.match); this.snap(); this.snap();
-    this.mode = this.match.cfg.freeplay || this.net ? 'live' : 'intro'; hud.event({ type: 'intro', request: req });
+    this.mode = this.match.cfg.freeplay || this.net ? 'live' : 'intro'; hud.show(true); hud.event({ type: 'intro', request: req });   // show() clears the screen, so it comes first
     this.d.keys.enabled = true; this.d.keys.clear(); this.d.keys.onPress = (a) => this.press(a);
-    hud.show(true); this.last = performance.now();
+    this.last = performance.now();
     const loop = (t: number) => { if (!this.alive) return; this.raf = requestAnimationFrame(loop); const cap = this.d.settings.graphics.maxFps; if (cap && t - this.slowDraw < 1000 / cap - 2) return; this.slowDraw = t; this.step(t); };
     this.raf = requestAnimationFrame(loop);
     if (this.net) {
@@ -229,7 +229,7 @@ export class Session {
     const len = 4.6, t = this.modeT, f = this.frame; blend(this.A, this.B, 1, f);
     const k = Math.min(1, t / len), a = -2.4 + k * 1.5, r = 5200 - k * 1900;
     this.cam.look(Math.cos(a) * r * 0.68, Math.sin(a) * r, 1250 - k * 800, 0, 0, 300 - k * 150, 75, dt);
-    this.d.view.draw(f, dt, dt); this.sound(dt, 1); this.hudFrame(dt); this.hud.phase = 'intro';
+    this.d.view.draw(f, dt, dt); this.sound(dt, 1); this.hudFrame(dt, 'intro');
     if (t >= len) { this.mode = 'live'; this.modeT = 0; this.acc = 0; this.cam.cut(); }
   }
 
@@ -252,7 +252,7 @@ export class Session {
     const idx = this.req.slots.findIndex((s) => s.info.id === r.goal.scorer);
     if (left > 1.05 && idx >= 0) { this.cam.ballCam = true; this.cam.lookBack = false; this.cam.follow(f.cars[idx], f.ball, real); }
     else this.goalCam(f, r.goal.team, real);
-    this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real); this.hud.phase = 'replay'; this.hud.skipHold = Math.min(1, r.skip);
+    this.d.view.draw(f, dt, real); this.sound(real, speed); this.hudFrame(real, 'replay', Math.min(1, r.skip));
     if (r.t >= r.to || r.skip >= 1) {
       this.mode = 'live'; this.modeT = 0; this.replay = null; this.net?.endReplay(); this.match.hold = false; this.match.phaseT = 99; this.acc = 0; this.last = performance.now(); k.clear();
       this.d.view.fx.clear(); this.cam.cut(); this.cam.ballCam = this.d.settings.camera.ballCam; this.d.audio.music('match', 0.6); this.d.hud.event({ type: 'replay', on: false });
@@ -276,9 +276,9 @@ export class Session {
   private clockText() { const m = this.match; if (!m.timed) return ''; const s = m.overtime ? Math.floor(m.clock) : Math.ceil(m.clock); return (m.overtime ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   live(): LiveStats { const m = this.match, t = this.myTeam(); return { me: m.stats[Math.max(0, this.me)], mine: m.score[t], theirs: m.score[1 - t], clock: m.clock, overtime: m.overtime, all: m.stats, time: m.time }; }
 
-  private hudFrame(dt: number) {
+  private hudFrame(dt: number, show?: HudState['phase'], skip = 0) {
     const h = this.hud, m = this.match, f = this.frame, v = this.d.view, w = m.world, me = this.me >= 0 ? w.cars[this.me] : null;
-    h.phase = this.script ? 'drill' : m.cfg.freeplay ? 'free' : m.phase; h.score[0] = m.score[0]; h.score[1] = m.score[1]; h.clock = this.clockText(); h.overtime = m.overtime; h.lastTen = m.timed && !m.overtime && m.clock <= 10;
+    h.phase = show || (this.script ? 'drill' : m.cfg.freeplay ? 'free' : m.phase); h.score[0] = m.score[0]; h.score[1] = m.score[1]; h.clock = this.clockText(); h.overtime = m.overtime; h.lastTen = m.timed && !m.overtime && m.clock <= 10;
     const i = this.me >= 0 ? this.me : this.watchIdx % f.cars.length, c = f.cars[i];
     h.boost = c.boost; h.boosting = c.boosting; h.speed = Math.hypot(c.vx, c.vy, c.vz); h.supersonic = c.supersonic; h.inAir = !c.ground; h.canFlip = me ? me.canFlip() : true; h.ballCam = this.cam.ballCam;
     this.canFlip = h.canFlip;
@@ -289,7 +289,7 @@ export class Session {
     }
     const b = f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
     h.ball.angle = Math.atan2((this.p.x - 0.5) * (this.p.behind ? -1 : 1), (0.5 - this.p.y) * (this.p.behind ? -1 : 1)); h.ball.dist = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z); h.ball.height = b.z;
-    h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = 0; h.hint = this.script?.hint || ''; h.drill = this.script?.hud;
+    h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = skip; h.hint = this.script?.hint || ''; h.drill = this.script?.hud;
     if (w.rules.items && me) {
       const I = w.items, k = this.me, id = I.has[k] || I.act[k] || '', o = (h.item ??= { id: '', name: '', ready: false, wait: 0, active: 0 });
       o.id = id; o.name = id ? ITEMS[id].name : ''; o.ready = !!I.has[k] && canUse(w, k); o.wait = I.has[k] ? 0 : Math.max(0, I.wait[k] ?? 0); o.active = I.act[k] ? I.left[k] : 0;
