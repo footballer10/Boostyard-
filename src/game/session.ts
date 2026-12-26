@@ -249,7 +249,8 @@ export class Session {
       const my = this.myTeam(); this.worst = Math.max(this.worst, m.score[1 - my] - m.score[my]);
       this.chat?.goal(g); const by = this.req.slots.findIndex((s) => s.info.id === g.scorer); this.party = { t: 0, cars: this.req.slots.map((_, i) => i).filter((i) => this.req.slots[i].info.bot && this.req.slots[i].info.team === g.team).sort((a, b) => +(b === by) - +(a === by)) };
       if (!this.net) this.slowT = 0.45;
-      if (this.d.settings.hud.replays) { this.pendingGoal = g; this.replayAt = 1.3; m.hold = true; }
+      // homing ball has goals every few seconds, so only a real rally, your own goal or the winner is worth seeing again
+      if (this.d.settings.hud.replays && (!m.rules.homing || m.world.party.rally >= 4 || g.overtime || g.scorer === this.req.slots[this.me]?.info.id)) { this.pendingGoal = g; this.replayAt = 1.3; m.hold = true; }
       view.stage.setScore(m.score[0], m.score[1], this.clockText());
     } else if (e.type === 'overtime') { hud.event({ type: 'overtime' }); audio.crowd('chant'); this.chat?.overtime(); }
     else if (e.type === 'final') hud.event({ type: 'final' });
