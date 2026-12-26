@@ -222,7 +222,7 @@ export function nearGoals(s: Save, now = new Date(), n = 4): NearGoal[] {
   const l = levelInfo(s.xp), nx = levelReward(l.level + 1), out: NearGoal[] = [];
   if (l.level < LEVEL_CAP) out.push({ title: `Level ${l.level + 1}`, text: `${l.need - l.into} XP to go${nx.items[0] ? `, wins you: ${nx.items[0].name}` : ''}`, frac: l.frac, screen: 'garage' });
   for (const c of challenges(s, now).daily) if (!c.done) out.push({ title: 'Daily challenge', text: `${c.text} (${c.progress}/${c.target})`, frac: c.progress / c.target, screen: 'challenges' });
-  const a = achievements(s).filter((x) => !x.done && x.tiers > 1).sort((x, y) => y.value / y.target - x.value / x.target).slice(0, 3).map((x): NearGoal => ({ title: x.name, text: `${x.text} (${big(x.value)}/${big(x.target)})`, frac: x.value / x.target, screen: 'awards' }));
+  const a = achievements(s).filter((x) => !x.done && x.tiers > 1 && x.value < x.target).sort((x, y) => y.value / y.target - x.value / x.target).slice(0, 3).map((x): NearGoal => ({ title: x.name, text: `${x.text} (${big(x.value)}/${big(x.target)})`, frac: x.value / x.target, screen: 'awards' }));
   return [...out, ...a].sort((x, y) => y.frac - x.frac).slice(0, n);
 }
 export type { Twist };

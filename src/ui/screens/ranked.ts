@@ -13,6 +13,8 @@ import { arenaName, mySlot, poster } from './common';
 
 // Pays out an old season and counts a match that was closed half way. Safe to call often.
 export function checkRanked() { const s = profile.save, was = s.ranked.season, live = s.ranked.live; if (live) settleRanked(s); rollSeason(s); if (live || was !== s.ranked.season) profile.commit(); }
+// The season payout and other rank news, once, on whichever screen comes first.
+export const rankNews = (ui: UI, on: string) => { setTimeout(() => { if (ui.current !== on || ui.inMatch) return; const n = profile.save.ranked.notes.splice(0); if (!n.length) return; profile.commit(); if (n.some((x) => x.good)) ui.sound('unlock'); void (async () => { for (const x of n) await ui.dialog({ title: x.title, text: x.text, buttons: [{ id: 'ok', label: 'Carry on', kind: 'primary' }] }); ui.refresh(); })(); }); };
 const wide = (p: SVGSVGElement) => { p.setAttribute('preserveAspectRatio', 'xMidYMid slice'); return p; };
 const roman = (n: number) => ['I', 'II', 'III'][n % 3];
 function request(m: RankedSetup): MatchRequest {
@@ -45,7 +47,7 @@ export const ranked: ScreenFactory = (ui, a?: { size?: Size }): Screen => {
       h('div.rk-ld', null, rankLadder(step), h('p.rk-se', null, h('b', null, `${seasonName(s.ranked.season)} season. `), `${plural(days, 'day')} left. `, best >= 0 ? `Your best is ${stepName(best)}: ${prize.coins} coins, ${prize.rarity === 'epic' ? 'an' : 'a'} ${prize.rarity} item and a title when it ends.` : 'Your best rank decides the reward: coins, an item and a title.')));
   };
   draw();
-  return { el: ui.frame('Ranked', body, { tabs: T }), tabs: T, music: 'menu', shown: () => { const n = s.ranked.notes.splice(0); if (!n.length) return; profile.commit(); void (async () => { for (const x of n) await ui.dialog({ title: x.title, text: x.text, buttons: [{ id: 'ok', label: 'Carry on', kind: 'primary' }] }); })(); } };
+  return { el: ui.frame('Ranked', body, { tabs: T }), tabs: T, music: 'menu', shown: () => rankNews(ui, 'ranked') };
 };
 // Full-screen moment for a new rank.
 export const rankup: ScreenFactory = (ui, a: { change: RankChange; then(): void }): Screen => {

@@ -57,7 +57,8 @@ export function rollSeason(s: Save, now = new Date()): News[] {
     const p = seasonPrize(best); giveCoins(s, p.coins); news.push({ kind: 'coins', title: `${p.coins} coins`, text: `Best rank: ${stepName(best)}`, good: true });
     giveTitle(s, seasonTitle(best, old), news); giveDrop(s, p.rarity, `season${old}`, `${seasonName(old)} season`, news);
     R.past = [{ key: old, best, coins: p.coins }, ...R.past].slice(0, 24);
-    R.notes.push({ title: `${seasonName(old)} is over`, text: `Your best rank was ${stepName(best)}. You get ${p.coins} coins, a ${p.rarity} item and the title "${seasonTitle(best, old)}".`, good: true });
+    const it = news.find((n) => n.item)?.item, more = news.at(-1)!;      // with every item owned already, the present is coins
+    R.notes.push({ title: `${seasonName(old)} is over`, text: `Your best rank was ${stepName(best)}. You get ${p.coins.toLocaleString('en-GB')} coins, the title "${seasonTitle(best, old)}" and ${it ? `a present: ${it.name}` : `another ${more.title}`}.`, good: true });
   }
   for (const z of [1, 2, 3] as Size[]) { const r = rankState(s, z); if (r.placed >= PLACE) r.points = Math.max(0, stepOf(r.points - (r.promo ? 1 : 0)) * STEP - 60); Object.assign(r, { promo: false, strikes: 0, streak: 0, best: -1, w: 0, l: 0 }); }
   return news;

@@ -1,3 +1,4 @@
+import { rankNews } from './ranked';
 import { h, put } from '../dom';
 import { icon } from '../icons';
 import { onNudge } from '../nav';
@@ -18,5 +19,5 @@ export const home: ScreenFactory = (ui): Screen => {
   const side = h('aside.hm-r', { 'data-group': '' }); put(side, info.cards);
   const el = h('div.page.home', null, h('header.top', null, logo(), h('div.sp'), ui.badge()), h('div.main', null, h('div.hm-c', null, list, blurb, grid), side), ui.foot(undefined, 'Title screen'));
   for (const x of side.querySelectorAll('button')) onNudge(x, () => false);
-  return { el, scrim: 'side', onBack: () => { ui.go('title', undefined, { reset: true }); return true; } };
+  return { el, scrim: 'side', shown: () => rankNews(ui, 'home'), onBack: () => { ui.go('title', undefined, { reset: true }); return true; } };
 };

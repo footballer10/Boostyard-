@@ -15,7 +15,9 @@ class Profile {
   save: Save; ui: UiMemory; private timer = 0; private frozen = false; private subs = new Set<() => void>();
   constructor() {
     const raw = parse<Partial<Save>>(safeStore(KEY)); this.save = raw?.version ? loadSave(raw) : newSave(raw?.name || 'Rookie');
-    this.ui = { onboarded: false, quick: {}, seen: [], tab: {}, medals: {}, lessons: [], side: 0, ...parse<Partial<UiMemory>>(safeStore(UI_KEY)) };
+    // a damaged memory never stops the menus: anything of the wrong kind goes back to its starting value
+    const blank: UiMemory = { onboarded: false, quick: {}, seen: [], tab: {}, medals: {}, lessons: [], side: 0 }, got = parse<Record<string, unknown>>(safeStore(UI_KEY)), kind = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v);
+    this.ui = { ...blank, ...(kind(got) === 'object' ? got : {}) }; for (const [k, v] of Object.entries(blank)) if (kind(this.ui[k as keyof UiMemory]) !== kind(v)) (this.ui as unknown as Record<string, unknown>)[k] = v; if (this.ui.coach && !(Array.isArray(this.ui.coach) && this.ui.coach.every(Array.isArray))) delete this.ui.coach;
   }
   // First run: a fresh career that starts at the right strength.
   begin(experience: Experience) { if (this.save.stats.all.matches === 0) { this.save = newSave(this.save.name, experience); this.commit(); } }
