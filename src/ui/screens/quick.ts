@@ -17,8 +17,13 @@ interface Quick { mode: ModeId; size: 1 | 2 | 3; team: Team; arena: ArenaId | 'a
 const seat = (cast: number): Seat => ({ cast, style: CAST[cast].style, level: 0 });
 export function loadQuick(): Quick {
   const o = shuffled(CAST.map((_, i) => i)), d: Quick = { mode: 'soccar', size: 2, team: 0, arena: 'any', minutes: 5, twist: '', level: 0, watch: false, seats: [[seat(o[0]), seat(o[1]), seat(o[2])], [seat(o[3]), seat(o[4]), seat(o[5])]] };
-  const got = profile.ui.quick as Partial<Quick>; const q = { ...d, ...got }; if (!Array.isArray(q.seats) || q.seats.length !== 2 || q.seats.some((s) => s.length !== 3 || s.some((x) => x && !CAST[x.cast]))) q.seats = d.seats; return q;
+  const got = profile.ui.quick as Partial<Quick>, q = { ...d, ...got }; if (!Array.isArray(q.seats) || q.seats.length !== 2 || q.seats.some((s) => !Array.isArray(s) || s.length !== 3 || s.some((x) => x && !CAST[x.cast]))) q.seats = d.seats;
+  if (!MODES.some((m) => m.id === q.mode)) q.mode = 'soccar'; if (q.arena !== 'any' && !ARENAS.some((x) => x.id === q.arena)) q.arena = 'any'; if (![1, 2, 3].includes(q.size)) q.size = 2; if (q.team !== 1) q.team = 0;
+  if (![0, 2, 3, 5, 7, 10].includes(q.minutes)) q.minutes = 5; if (!(q.level >= 0 && q.level <= 10)) q.level = 0; if (!twistsFor(q.mode).some((t) => t.id === q.twist)) q.twist = ''; return q;
 }
+// Demolition and King of the Ball count points and have no goals, so only some twists mean anything there.
+const NO_POINTS = ['nopads', 'behind', 'target', 'firstto3', 'golden'], NO_BALL = ['fastball', 'bigball', 'smallball', 'bouncy', 'heavyball', 'moonball', 'dodgems', 'bumpers'];
+const twistsFor = (m: ModeId) => TWISTS.filter((t) => t.id !== 'mandown' && !((m === 'derby' || m === 'king') && NO_POINTS.includes(t.id)) && !(m === 'derby' && NO_BALL.includes(t.id)));
 export const myLevel = () => baseLevel(profile.save);
 export function quickRequest(q: Quick): MatchRequest {
   const tw = getTwist(q.twist), slots: PlayerSlot[] = [], lvl = q.level || myLevel(); let id = 0;
@@ -58,15 +63,14 @@ export const quick: ScreenFactory = (ui: UI): Screen => {
   };
   const go = () => { const r = quickRequest(q); if (![0, 1].every((t) => r.slots.some((s) => s.info.team === t))) { ui.toast('Each side needs at least one car.', { kind: 'bad' }); return; } save(); void ui.playThen(r, { info: quickInfo(q) }); };
   const lengths = () => [{ v: 2, t: '2 minutes' }, { v: 3, t: '3 minutes' }, { v: 5, t: '5 minutes' }, { v: 7, t: '7 minutes' }, { v: 10, t: '10 minutes' }, { v: 0, t: q.mode === 'derby' ? 'First to 100 points' : q.mode === 'king' ? 'No time limit' : 'First to 5 goals' }];
-  const twists = [{ v: '', t: 'None', note: 'Normal rules.' }, ...TWISTS.filter((t) => t.id !== 'mandown').map((t) => ({ v: t.id, t: t.name, note: t.text }))];
+  const twists = () => [{ v: '', t: 'None', note: 'Normal rules.' }, ...twistsFor(q.mode).map((t) => ({ v: t.id, t: t.name, note: t.text }))], length = stepper('Length', lengths(), q.minutes, (v) => { q.minutes = v; save(); }), twist = stepper('Twist', twists(), q.twist, (v) => { q.twist = v; save(); });
   put(arenas, h('button.ar.any', { 'data-id': 'any', onclick: () => { q.arena = 'any'; draw(); }, 'data-help': 'A different arena each time.' }, icon('dice'), h('span', null, 'Surprise me')), ARENAS.map((a) => h('button.ar', { 'data-id': a.id, onclick: () => { q.arena = a.id; draw(); }, 'data-help': a.blurb }, poster(a.id), h('span', null, a.name))));
   const opts = h('div.qk-o', { 'data-group': '' },
-    stepper('Game', MODES.map((m) => ({ v: m.id, t: m.name, note: m.blurb })), q.mode, (v) => { q.mode = v; draw(); }),
+    stepper('Game', MODES.map((m) => ({ v: m.id, t: m.name, note: m.blurb })), q.mode, (v) => { q.mode = v; length.options(lengths(), q.minutes); if (!twistsFor(v).some((t) => t.id === q.twist)) q.twist = ''; twist.options(twists(), q.twist); draw(); }),
     stepper('Cars on each side', [1, 2, 3].map((n) => ({ v: n as 1 | 2 | 3, t: `${n} against ${n}` })), q.size, (v) => { q.size = v; draw(); }, 'Two a side is a good place to start.'),
     stepper('You play for', [{ v: 0, t: 'Blue' }, { v: 1, t: 'Orange' }, { v: 2, t: 'Nobody, just watch' }], q.watch ? 2 : q.team, (v) => { q.watch = v === 2; if (v < 2) q.team = v as Team; draw(); }),
     stepper('Bot level', [{ v: 0, t: lvText(0), note: 'Uses your skill rating, so games stay close.' }, ...Array.from({ length: 10 }, (_, k) => ({ v: k + 1, t: `${k + 1}  ${levelName(k + 1)}`, note: LEVEL_TEXT[k] }))], q.level, (v) => { q.level = v; draw(); }),
-    stepper('Length', lengths(), q.minutes, (v) => { q.minutes = v; save(); }),
-    stepper('Twist', twists, q.twist, (v) => { q.twist = v; save(); }));
+    length, twist);
   const el = ui.frame('Quick match', h('div.qk', null, h('div.qk-l', null, opts, h('div.btns', null, btn('Play', go, { kind: 'primary', icon: 'play', first: true, cls: 'go' }), btn('New bots', () => { const o = shuffled(CAST.map((_, i) => i)); let k = 0; for (const t of [0, 1]) for (let i = 0; i < 3; i++) q.seats[t][i] = seat(o[k++]); draw(); }, { icon: 'dice' }))), h('div.qk-r', null, teams, h('div', null, h('h3.h3', null, 'Arena'), arenas))));
   draw(); return { el };
 };
