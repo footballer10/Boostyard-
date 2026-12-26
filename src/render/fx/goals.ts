@@ -59,6 +59,18 @@ const sparks = (g: G, t: number, n: number, sp: number, c: RGB, c2: RGB, size = 
   for (let i = N(g, n); i--;) { q.at(g.x, g.y, g.z).burst(sp * 0.3, sp, true); q.vz += g.in_ * sp * 0.2; q.delay = t + rnd() * 0.04; q.life = life * rr(0.5, 1); q.size(size, size * 0.4); q.emit(); }
 };
 
+// Two shafts of light that shoot up from the goal posts.
+function jets(g: G, c: RGB, c2: RGB) {
+  const sl = g.sl; for (const k of [1, -1]) { sl.def(SL.beam).at(k * 9.3, 0.2, g.z + g.in_ * 0.4).size(0.35, 2.6, 34).col(c, 1.1, c2, 1); sl.vx = k * 0.22; sl.vy = 1; sl.vz = g.in_ * 0.22; sl.delay = 0.06; sl.life = 1.5; sl.add = 0.85; sl.alpha = 0.85; sl.emit(); }
+}
+// The opening of every special explosion: light shafts, a fan of sparks, and team smoke bursting out past both posts. The middle stays free for the show itself.
+function opening(g: G) {
+  const { q } = g, T = g.team, H = g.hot, white: RGB = [H[0] * 0.7 + 0.7, H[1] * 0.7 + 0.7, H[2] * 0.7 + 0.7];
+  jets(g, white, H); sparks(g, 0, 90, 44, [2, 1.3, 0.35], GOLD, 0.12, 1.5); sparks(g, 0, 90, 44, white, H, 0.12, 1.5);
+  q.def(); q.alpha = 0.95; q.drag = 2.4; q.grav = 0.8; q.out = 0.4; q.fadeIn = 0.02; q.grow = 2.6; q.add = 0.08;
+  for (const s of [1, -1]) for (let i = N(g, 20); i--;) { const v = rr(6, 27); q.at(s * 9.6, rr(0.6, 2.5), g.z + g.in_ * rr(0.5, 1.5)).vel(s * v, rr(3, 21) * (1.2 - v / 34), g.in_ * rr(1, 9)); q.sprite = i & 1 ? SP.puff : SP.puff2; q.delay = 0.03 + rnd() * 0.08; q.life = rr(0.9, 1.7); q.size(0.8, rr(1.8, 3.1)); q.rot = rnd() * 0.8; q.spin = rr(-0.25, 0.25); const k = rr(0.6, 1.15); q.col(i % 3 ? H : T, k, T, k * 0.8); q.emit(); }
+}
+
 function classic(g: G) {
   const { q, sl } = g, T = g.team, H = g.hot, dark: RGB = [T[0] * 0.35 + 0.08, T[1] * 0.35 + 0.08, T[2] * 0.35 + 0.1], white: RGB = [H[0] * 0.7 + 0.7, H[1] * 0.7 + 0.7, H[2] * 0.7 + 0.7];
   flash(g, 0, 16, H, 1.3); floorGlow(g, 0, 30, T, 1.6);
@@ -73,8 +85,7 @@ function classic(g: G) {
   };
   const deep: RGB = [T[0] * 0.5 + 0.02, T[1] * 0.5 + 0.02, T[2] * 0.5 + 0.03];
   cloud(0.08, 26, 26, 20, 4.8, T, deep, 2, 0.92, 0.05); cloud(0.02, 28, 19, 26, 3.9, H, T, 1.6, 1, 0.1); cloud(0, 14, 10, 22, 3.2, white, H, 0.8, 1, 0.35);
-  // light jets from both posts, and gold in every blast so it stands out from the team colour
-  for (const k of [1, -1]) { sl.def(SL.beam).at(k * 9.3, 0.2, g.z + g.in_ * 0.4).size(0.35, 2.6, 34).col(white, 1.1, H, 1); sl.vx = k * 0.22; sl.vy = 1; sl.vz = g.in_ * 0.22; sl.delay = 0.06; sl.life = 1.5; sl.add = 0.85; sl.alpha = 0.85; sl.emit(); }
+  jets(g, white, H); // and gold in every blast, so it stands out from the team colour
   for (let i = N(g, 70); i--;) { const a = rnd() * TAU, s = rr(6, 24), v = g.sd.def(i % 3 ? SD.block : SD.plate).at(g.x, g.y, g.z + g.in_).vel(Math.cos(a) * s, rr(10, 27), Math.sin(a) * s * 0.7 + g.in_ * 8).size(rr(0.12, 0.3)); v.col(i % 4 === 0 ? GOLD : i % 4 === 1 ? [0.9, 0.92, 0.96] : T, 0.95); v.glow = 0.5; v.life = rr(2, 3); v.delay = rnd() * 0.06; v.emit(); }
   // three pops high over the goal, one after the other
   for (let s = 0; s < 3; s++) {
@@ -391,5 +402,6 @@ const g: G = { q: null!, rb: null!, sh: null!, sl: null!, so: null!, sd: null!, 
 export function explode(s: Stage, id: string, team: 0 | 1, x: number, y: number, z: number) {
   g.q = s.q; g.rb = s.rb; g.sh = s.sh; g.sl = s.sl; g.so = s.so; g.sd = s.sd; g.k = s.k; g.in_ = z < 0 ? 1 : -1;
   g.x = clamp(x, -7, 7); g.y = clamp(y, 1.2, 5); g.z = (Math.abs(z) > 40 ? Math.sign(z) * 50 : z); g.team = TEAM_RGB[team]; g.hot = TEAM_HOT[team]; g.other = TEAM_RGB[1 - team];
+  if (id !== 'classic' && ALL[id]) opening(g);
   (ALL[id] || ALL.classic)(g);
 }

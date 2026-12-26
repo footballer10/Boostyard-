@@ -157,7 +157,7 @@ export class View {
     if (this.slow >= 2 || (this.slow && fps < 36)) {
       if (this.before && steady(fps) && Math.abs(fps - this.lastFps) < 1.5 && ++this.same >= 2) { this.capped = true; this.slow = 0; this.scale = 1; const [q] = this.before; if (q !== this.quality) this.applyQuality(q); this.resize(); return; }
       if (!this.before) this.before = [this.quality]; this.lastFps = fps; this.slow = 0; this.lastDrop = now; if (now - this.lastRaise < 60000) this.raises = 9;      // going up again was a mistake: stay here
-      if (this.scale > 0.72) { this.scale = Math.max(0.7, this.scale - (fps < 42 ? 0.3 : 0.15)); this.resize(); }
+      if (this.scale > 0.72) { this.scale = Math.max(0.7, this.scale - (now - this.lastRaise < 60000 ? 0.1 : fps < 42 ? 0.3 : 0.15)); this.resize(); }
       else { const i = ORDER.indexOf(this.quality); if (i > 0) { this.scale = 0.9; this.applyQuality(ORDER[i - 1]); this.resize(); } }
       this.rest = Math.max(this.rest, 1);
     } else if (this.good > 25 && now - this.lastDrop > 40000 && this.scale < 1 && this.raises < 3) { this.good = 0; this.raises++; this.lastRaise = now; this.scale = Math.min(1, this.scale + 0.1); this.resize(); this.rest = 1; }
