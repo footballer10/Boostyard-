@@ -133,6 +133,7 @@ export class UI {
     if (!d && s?.onKey?.(e)) { e.preventDefault(); return; }
     const dir = DIRS[e.code];
     if (dir) { e.preventDefault(); const before = document.activeElement; move(root, dir);
+      { const t = document.activeElement as HTMLElement | null, help = root.querySelector<HTMLElement>('.help'); if (help && t === before) help.textContent = t?.dataset.help || ''; }      // a changed value has its own explanation
       // nothing more to highlight that way: scroll a long list instead, so everything can be read without a mouse
       if (before === document.activeElement && (dir === 'up' || dir === 'down')) { const l = [...root.querySelectorAll<HTMLElement>('.scroll')].find((x) => x.scrollHeight > x.clientHeight + 4 && (dir === 'down' ? x.scrollTop + x.clientHeight < x.scrollHeight - 2 : x.scrollTop > 0)); l?.scrollBy({ top: dir === 'down' ? 130 : -130 }); }
       if (before === document.activeElement && before && (dir === 'left' || dir === 'right') && before.classList.contains('row')) this.sound('move'); return; }

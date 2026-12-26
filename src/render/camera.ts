@@ -103,14 +103,14 @@ export class ChaseCam {
   // The camera place when turned by k (0 = where it wants to be, 1 = straight towards open space). Returns the distance it has there.
   private at(k: number) {
     let dx = this.ax * (1 - k) + this.bx * k, dy = this.ay * (1 - k) + this.by * k, dz = this.az * (1 - k) + this.bz * k; const L = Math.hypot(dx, dy, dz) || 1; dx /= L; dy /= L; dz /= L;
-    const t = this.free(dx, dy, dz, this.len, 18); this.qx = this.ox + dx * t; this.qy = this.oy + dy * t; this.qz = this.oz + dz * t; return t;
+    const t = this.free(dx, dy, dz, this.len, 20); this.qx = this.ox + dx * t; this.qy = this.oy + dy * t; this.qz = this.oz + dz * t; return t;
   }
   // How far the camera has to turn round the car for a clear view: 0 almost everywhere.
   private swing(car: CarPose, ux: number, uy: number, uz: number, x: number, y: number, z: number) {
     const A = this.arena, g = A.shape; this.ox = car.x + ux * 25; this.oy = car.y + uy * 25; this.oz = car.z + uz * 25;
     { const d = A.dist(this.ox, this.oy, this.oz); if (d < 16) { this.ox += A.nx * (16 - d); this.oy += A.ny * (16 - d); this.oz += A.nz * (16 - d); } }
     const dx = x - this.ox, dy = y - this.oy, dz = z - this.oz, L = Math.hypot(dx, dy, dz) || 1; this.ax = dx / L; this.ay = dy / L; this.az = dz / L;
-    const ok = L > 120 && A.dist(x, y, z) > 12 && this.free(this.ax, this.ay, this.az, L, -1) >= L; if (ok && this.turn <= 0) return 0;
+    const ok = L > 120 && A.dist(x, y, z) > 12 && this.free(this.ax, this.ay, this.az, L, 14) >= L; if (ok && this.turn <= 0) return 0;
     // open space: the middle of the goal when the car is in it, otherwise the middle of the pitch
     const end = Math.sign(car.y) || 1, inGoal = g.goalD > 0 && Math.abs(car.y) > g.hy - 60 && Math.abs(car.x) < g.goalW + 40 && car.z < g.goalH + 20;
     const px = inGoal ? car.x * 0.4 : car.x * 0.5, py = inGoal ? end * (g.hy + g.goalD * 0.25) : car.y * 0.5, pz = inGoal ? 260 : Math.min(g.h * 0.5, Math.max(200, car.z * 0.8));
