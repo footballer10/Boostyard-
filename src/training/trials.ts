@@ -65,7 +65,7 @@ export class TrialScript implements Script {
     this.ticks++; h.ms = this.ms; if (this.chip > 0 && (this.chip -= 1 / 120) <= 0) h.delta = '';
     const at = reach(this.c, this.ring, c.px, c.py, c.pz, 40); if (at < 0) return; const left = at - this.ring; this.missed += left; h.ms = this.ms;
     while (this.ring <= at) { this.markers[this.ring++].on = false; this.splits.push(this.ms); } h.ring = this.ring; c.boost = Math.min(100, c.boost + this.c.fuel);
-    const vs = this.against[this.ring - 1]; if (vs) { h.delta = deltaText(this.ms - vs); h.ahead = this.ms <= vs; this.chip = 1.6; } if (left) { h.delta = `Missed ${left > 1 ? `${left} rings` : 'a ring'}, +${(left * MISS) / 1000} s`; h.ahead = false; this.chip = 1.8; }
+    const vs = this.against[this.ring - 1]; if (vs) { h.delta = deltaText(this.ms - vs); h.ahead = this.ms <= vs; this.chip = 1.6; } if (left) { h.delta = `Missed! +${(left * MISS) / 1000}s`; h.ahead = false; this.chip = 1.8; }
     if (this.ring < this.c.gates.length) { this.cues.push('ring'); return; }
     const t = this.ms, better = !this.best || t < this.best; this.state = h.state = 'end'; this.wait = 2.4; h.medal = trialMedal(this.c, t); this.result = { medal: Math.min(3, h.medal) as 0 | 1 | 2 | 3, score: t, best: better }; if (better) this.best = t; this.cues.push('finish'); if (better) this.cues.push('best'); this.onFinish?.(t, [...this.splits]);
   }
