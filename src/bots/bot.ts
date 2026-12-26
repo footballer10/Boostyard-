@@ -10,6 +10,7 @@ import { sharedFor, driveTime, landPose } from './shared';
 import type { Shared } from './shared';
 import { AerialRun, JumpRun, Planner, Shot, approach, driveShot } from './shots';
 import { Judge } from './value';
+import { fillBody } from './after';
 import { Flip, HalfFlip, Hop, SpeedFlip, recover } from './moves';
 import type { Move } from './moves';
 import { Route, poseOf, speedTo, steerAngle, turnRadius } from './drive';
@@ -28,9 +29,9 @@ export class Bot {
   humans: number[] = [];                  // car ids of human teammates, if the game wants to tell
   private rng: Rng;
   private out: Controls = noControls();
-  private judge = new Judge();
+  readonly judge = new Judge();
   private planner = new Planner();
-  private shot = new Shot(); private hasShot = false;
+  readonly shot = new Shot(); hasShot = false;
   private jump = new JumpRun(); private jumpOn = false;
   private fly = new AerialRun(); private flyOn = false;
   private move: Move | null = null;
@@ -148,13 +149,13 @@ export class Bot {
   private look(w: World) {
     const c = this.c, R = this.sh.reach, J = this.judge, b = w.ball;
     J.setup(w, c.team); this.f = J.f; const f = J.f;
-    J.nf = J.nm = 0; this.foeT = 9; this.foeCar = null; let ahead = 0; this.mates = this.foes = 0;
+    J.nf = J.nm = 0; this.foeT = 9; this.foeCar = null; let ahead = 0, foe: Car | null = null; this.mates = this.foes = 0;
     const feeds = stylesOf(w), want = (o: Car, t: number, going: boolean) => {
       if (this.w.cars.length > 2 && feeds.get(o.id) === 'passer' && b.py * f > -2000 && w.tick - o.lastTouch < 220 && w.tick >= o.lastTouch) t += K.layOff;      // has just played it: the next touch is for somebody else
       const behind = (o.py - b.py) * f; // positive: on the wrong side of the ball
       return t + (behind > 200 ? 0.35 + Math.min(0.6, behind / 4000) : 0) - (going ? 0.25 : 0);
     };
-    const i0 = w.cars.indexOf(c); this.myT = R[i0]?.t ?? 9;
+    const k0 = this.skill, i0 = w.cars.indexOf(c); this.myT = R[i0]?.t ?? 9;
     const busy = busyOf(w);
     let mine = want(c, this.myT, this.hasShot);
     if (this.profile.style === 'dribbler' && this.mates && this.foeT > this.myT + 0.2) mine -= K.owns;          // likes to keep the ball to itself
@@ -168,11 +169,14 @@ export class Bot {
         if (this.callKind === 'mine' && o.id === this.callFrom) t -= 3;
         if (t < mine || (t === mine && o.id < c.id)) ahead++;
       } else {
-        this.foes++; if (o.demoed) continue;
+        this.foes++; if (o.demoed) continue; foe = o;
         J.add(J.foes, J.nf++, o.px, o.py, o.pz, o.vx, o.vy);
         const t = R[i]?.t ?? 9; if (t < this.foeT) { this.foeT = t; this.foeCar = o; }
       }
     }
+    // one against one on the normal pitch: also weigh up who will score next after a touch
+    J.deep = 0;
+    if (J.nf === 1 && !this.mates && k0.level > K.deepFrom && J.goal.kind === 'mouth' && !w.rules.puck && w.rules.gravity === 650 && w.rules.ballRadius < 100) { J.deep = K.deep * clamp((k0.level - K.deepFrom) / K.deepOver, 0, 1); fillBody(J.foe, foe!); }
     J.me.x = c.px; J.me.y = c.py; J.me.vx = c.vx; J.me.vy = c.vy;
     const st = this.profile.style, k = this.skill;
     J.passing = this.mates ? k.pass + (this.callKind === 'pass' ? 0.5 : 0) : 0;
@@ -361,23 +365,32 @@ export class Bot {
       if (now >= this.next) { this.decide(w); this.next = now + k.planEvery; if (!this.hasShot || this.flyOn || this.move) { this.jumpOn = false; return false; } }
       if (!c.onGround || now > J.shot.tick + 6) { this.jumpOn = false; this.hasShot = false; this.next = 0; return false; }
       this.acc += k.tries; const n = Math.floor(this.acc); this.acc -= n;
+      this.duel(w);
       if (J.tries > 3 && now % 6 === 0) J.recheck(c, w, this.sh, this.judge, k.slide);
       else if (n > 0) J.tune(c, w, this.sh, this.judge, this.rng, k, Math.min(2, n), k.slide);
       const at = J.p.at + Math.max(-6, this.lateBy());
       if (J.p.at < 1e8 && now >= at && J.ready && J.score > -1.2) { J.started = true; J.p.at = now; J.p.dir += this.jumpErr(); if (J.p.dodge > 0) J.p.dodge = Math.max(J.p.hold + 2, J.p.dodge + Math.round(this.rng.gauss() * k.timing * 0.6)); }
     } else {
-      const n = now - J.p.at;
+      const n = now - J.p.at; this.duel(w);
       if (k.airTune && n > 4 && !c.flipped && n % (k.level >= 8 ? 2 : 4) === 0) { J.score -= 0.01; J.tune(c, w, this.sh, this.judge, this.rng, k, 1, false); }
       else if (k.airTune && n % 8 === 7 && !c.flipped) J.recheck(c, w, this.sh, this.judge, false);
       if (n > 200 || (n > 12 && c.onGround) || (c.lastTouch > J.p.at + (J.flick ? J.p.dodge : 0) && now - c.lastTouch > 6) || (now > J.shot.tick + 30 && !c.flipping) || (c.flipped && c.flipTime > 0.7)) {
-        this.jumpOn = false; this.hasShot = false; this.next = 0; return false;
+        this.jumpOn = false; this.hasShot = false; this.next = 0; this.sh.box.rival = null; return false;
       }
     }
+    this.sh.box.rival = null;
     if (J.started) J.act(c, now, w, o, J.p, k.slide);
     else { const at = J.p.at; if (at <= now) J.p.at = now + 1; J.act(c, now, w, o, J.p, k.slide); J.p.at = at; }
     this.debug.state = J.started ? 'jump' : 'line up'; this.debug.target = [J.shot.bx, J.shot.by, J.shot.bz];
     if (!J.started) { if (k.level < 5 && this.P.v > k.topSpeed) o.boost = false; this.finish(); }
     return true;
+  }
+  // Two cars reach the ball together: try the jumps in the head with the other car in the picture, so the nose is still on the ball when it arrives.
+  private duel(w: World) {
+    const q = this.foeCar, S = this.jump.shot, left = (S.tick - w.tick) / 120; this.sh.box.rival = null;
+    if (K.duel <= 0 || !q || q.demoed || this.judge.deep <= 0 || w.rules.items || left > 0.6) return;
+    const b = w.ball, D = Math.hypot(b.px - q.px, b.py - q.py, b.pz - q.pz), close = ((q.vx - b.vx) * (b.px - q.px) + (q.vy - b.vy) * (b.py - q.py)) / (D || 1);
+    if (D < 260 || (close > 200 && (D - 170) / close < left + K.duel)) this.sh.box.rival = q;
   }
   private lateBy() { return Math.round(this.jumpT()); }
   private jumpT() { const e = (this.jump as unknown as { errAt: number }).errAt; return this.profile.weakness === 'jumpsEarly' ? -Math.abs(e) - 4 : e; }

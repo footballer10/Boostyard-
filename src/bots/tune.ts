@@ -25,5 +25,8 @@ export const T = {
   viaPad: 0, viaMin: 0.8,             // pads on the way to a shot
   kv: 700, ka: 0.1, kf: 0.14, kaim: 70, kaim9: 82,    // kickoff of the very best: speed at the fast flip, its angle, seconds left at the last flip; how far off centre (dead centre flies straight in)
   catchTop: 0,                        // the very best like carrying the ball too
+  deepPlan: 1, deepTune: 2.5, deepBias: 0,
+  deep: 1, deepFrom: 6.5, deepOver: 0.8,  // weight of the learned judgement of what a touch leads to (after.ts), from which skill, and how gradually
+  duel: 0.12,                         // an opponent this many seconds behind (or ahead) at the ball counts as a 50/50 (only where deep is on), 0 = off
   huntRest: 60, huntT: 3,             // demolishers: ticks between hunts, seconds to the prey
 };

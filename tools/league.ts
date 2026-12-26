@@ -30,7 +30,7 @@ if (process.env.LEAGUE_WORKER) {
 async function run(jobs: Job[]): Promise<Map<string, MatchResult[]>> {
   const out = new Map<string, MatchResult[]>(); let next = 0, left = jobs.length;
   await new Promise<void>((done) => {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < Number(process.env.WORKERS ?? 2); i++) {
       const p = fork(self, [], { env: { ...process.env, LEAGUE_WORKER: '1' }, execArgv: process.execArgv });
       const feed = () => { if (next < jobs.length) p.send(jobs[next++]); else p.kill(); };
       p.on('message', (m: { key: string; r: MatchResult }) => { if (!out.has(m.key)) out.set(m.key, []); out.get(m.key)!.push(m.r); feed(); if (--left === 0) done(); });

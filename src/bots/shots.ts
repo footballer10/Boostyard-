@@ -12,6 +12,7 @@ import type { Path } from './predict';
 import { driveTime, landPose } from './shared';
 import type { Shared } from './shared';
 import type { Judge } from './value';
+import { Q as Q0, fillBody, planWorth, planned } from './after';
 import type { Skill } from './skill';
 import type { Rng } from './util';
 import { clamp, sigmoid, wrap } from './util';
@@ -24,7 +25,7 @@ export class Shot {
   cx = 0; cy = 0; h = 0;                  // car on the flat map at the touch, and its heading
   tx = 0; ty = 0; tz = 0;                 // car position for aerials
   l = 0; speed = 0; eta = 0;              // ball right of the car's middle, speed there, seconds needed
-  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1; soft = false; scoop = false;       // soft: a gentle touch to keep the ball
+  value = -9; result = 0; pGoal = 0; pFirst = 0; born = 0; s1 = 0; s2 = 0; v1 = 1000; v2 = 1500; slack = 0; aim = -1; soft = false; scoop = false; seen: Float32Array | null = null;       // soft: a gentle touch to keep the ball
   copy(o: Shot) { Object.assign(this, o); return this; }
 }
 
@@ -198,8 +199,9 @@ export class Planner {
       if (side === 0 && (Math.abs(cx) > lim || (Math.abs(cy) > limY && Math.abs(cx) > s.goalW - 60))) continue;
       let vx = hit.vx, vy = hit.vy, vzz = hit.vz;
       if (side === 1) { vzz = hit.vx; vx = -hit.vz; } else if (side === 2) { vzz = -hit.vx; vx = hit.vz; } else if (side === 3) { vzz = hit.vy; vy = -hit.vz; } else if (side === 4) { vzz = -hit.vy; vy = hit.vz; }
-      const r = J.rate(bx, by, bz, vx, vy, vzz) + (kind === 'double' ? this.I.airLove * 0.7 : 0);
-      const S = this.offer(r, this.time, eta + this.wait, this.T, h);
+      if (J.deep > 0) { const B = J.body, u = v * 0.9; B.x = cx; B.y = cy; B.z = side ? bz : kind === 'ground' ? (flip ? 45 : 17) : Math.max(17, bz - 60); B.vx = side && side < 3 ? 0 : ch * u; B.vy = side > 2 ? 0 : shh * u; B.vz = side ? u * 0.5 : vz; B.fx = ch; B.fy = shh; B.air = flip || kind !== 'ground' ? 1 : 0; J.boost = Math.max(0, this.boost - this.time * 12); }
+      const r = J.full(bx, by, bz, vx, vy, vzz, this.time) + (kind === 'double' ? this.I.airLove * 0.7 : 0);
+      const S = this.offer(r, this.time, eta + this.wait, this.T, h, side ? 4 : kind === 'ground' ? 0 : kind === 'jump' ? 1 : 2);
       if (S) { S.kind = kind; S.side = side; S.bx = bx; S.by = by; S.bz = bz; S.cx = cx; S.cy = cy; S.h = h; S.l = l; S.speed = speed; S.s1 = s1; S.s2 = s2; S.v1 = s2 ? this.v1 : this.slow; S.v2 = s2 ? this.v2 : 1500; S.slack = tg - eta; S.aim = s2 ? this.aiming : -1; S.soft = S.scoop = false; }
     }
   }
@@ -261,22 +263,25 @@ export class Planner {
     const sp = Math.hypot(vx, vy), h = Math.atan2(dy, dx);
     hitBall(Math.cos(h), Math.sin(h), 0, 25, vx, vy, clamp(c.vz * 0 + (bz - c.pz) / t - 200, -400, 600), bvx, bvy, bvz, R, w.rules.hitPower, w.rules.ballMass);
     if (hit.power < 60) return false;
-    const r = J.rate(bx, by, bz, hit.vx, hit.vy, hit.vz) - 0.03 - F.boost * 0.0012 + this.I.airLove;
+    if (J.deep > 0) { const B = J.body; B.x = x; B.y = y; B.z = z; B.vx = vx * 0.9; B.vy = vy * 0.9; B.vz = 0; B.fx = Math.cos(h); B.fy = Math.sin(h); B.air = 1; J.boost = Math.max(0, c.boost - F.boost); }
+    const r = J.full(bx, by, bz, hit.vx, hit.vy, hit.vz, t) - 0.03 - F.boost * 0.0012 + this.I.airLove;
     if (t < this.soonest) this.soonest = t;
-    const S = this.offer(r, t, t * 0.95, path.timeOf(i), h);
+    const S = this.offer(r, t, t * 0.95, path.timeOf(i), h, 3);
     if (S) { S.kind = 'aerial'; S.scoop = false; S.side = 0; S.bx = bx; S.by = by; S.bz = bz; S.tx = x; S.ty = y; S.tz = z; S.h = h; S.l = 0; S.speed = sp; S.cx = x; S.cy = y; }
     return true;
   }
 
   // Returns the record to fill in when this is the best so far.
-  private offer(r: number, t: number, eta: number, T: number, h: number): Shot | null {
+  private offer(r: number, t: number, eta: number, T: number, h: number, kind = -1): Shot | null {
     const I = this.I, J = I.judge, first = sigmoid((I.foeT - t + K.firstEdge) / K.firstWidth);
     let v = first * r - (1 - first) * I.loseCost - t * K.time;
     const L = I.last;     // stick with a plan
     if (L && Math.abs(L.tick - T) <= 40 && (Math.abs(wrap(L.h - h)) < 0.3 || (L.aim >= 0 && L.aim === this.aiming))) v += 0.12;
+    if (kind >= 0 && J.deep > 0 && (J.watch || K.deepPlan > 0)) { planned(t, first, t - eta, kind); if (K.deepPlan > 0) v += J.deep * K.deepPlan * (planWorth() - K.deepBias); }
+    if (J.explore) { const q = Math.sin(Math.round(h * 4) * 12.99 + Math.round(T / 40) * 78.23 + kind * 37.7) * 43758.5453; v += (q - Math.floor(q) - 0.5) * J.explore; }
     if (v <= this.best.value) return null;
     const S = this.t; this.t = this.best; this.best = S; this.found = true;
-    S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first; S.born = I.path.born;
+    S.tick = T; S.eta = eta; S.value = v; S.result = r; S.pGoal = J.pGoal; S.pFirst = first; S.born = I.path.born; S.seen = J.watch && kind >= 0 ? Q0.slice() : null;
     return S;
   }
 }
@@ -331,6 +336,14 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
   if (S.soft && len < 700) { const b = w.ball; want = Math.min(want, b.vx * ch + b.vy * sh + 520 + Math.max(0, len - 250)); }
   speedTo(Q.v, Math.min(want * 1.02, 2300), out, boostOk && turn < 0.4 && c.onGround);
   void slide;
+}
+
+// How good is what just happened in the head?
+function judged(J: Judge, box: Shared['box']): number {
+  if (J.deep > 0) { fillBody(J.body, box.car); J.boost = box.car.boost; }
+  if (!box.rival || J.deep <= 0) return J.full(box.x, box.y, box.z, box.vx, box.vy, box.vz, box.hitK / 120, false);
+  const keep = J.foe; J.foe = J.met; fillBody(J.met, box.other);          // the other car was in the picture too
+  const r = J.full(box.x, box.y, box.z, box.vx, box.vy, box.vz, 0, false); J.foe = keep; return r;
 }
 
 // ---- jumping into the ball ----
@@ -409,7 +422,7 @@ export class JumpRun {
       const max = this.flick ? q.at + q.dodge - now + 26 : Math.min(150, Math.max(20, S.tick - now + 24));
       const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, q, slide), max, this.flick ? Math.max(1, q.at + q.dodge - now) : 0);
       let sc: number;
-      if (ok) sc = J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - (q.at < 1e8 ? K.jump : 0);
+      if (ok) sc = judged(J, box) - (box.hitK / 120) * 0.12 - (q.at < 1e8 ? K.jump : 0);
       else sc = -2 - box.miss / 400;
       if (sc > this.score) { this.score = sc; Object.assign(p, q); this.ready = ok; }
     }
@@ -421,7 +434,7 @@ export class JumpRun {
     box.setBall(w.ball); box.load(c, w.tick);
     const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, this.p, slide), this.flick ? this.p.at + this.p.dodge - w.tick + 26 : Math.min(150, Math.max(20, this.shot.tick - w.tick + 24)), this.flick ? Math.max(1, this.p.at + this.p.dodge - w.tick) : 0);
     this.ready = ok;
-    this.score = ok ? J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) - (box.hitK / 120) * 0.12 - 0.02 : -2 - box.miss / 400;
+    this.score = ok ? judged(J, box) - (box.hitK / 120) * 0.12 - 0.02 : -2 - box.miss / 400;
   }
 }
 
@@ -475,7 +488,7 @@ export class AerialRun {
       }
       const max = Math.max(12, S.tick + q.late - now + 14);
       const ok = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, q, start), max);
-      const sc = ok ? J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) : -2 - box.miss / 300;
+      const sc = ok ? judged(J, box) : -2 - box.miss / 300;
       this.tries++;
       if (sc > this.score || this.score <= -98) { this.score = sc; Object.assign(p, q); this.ready = ok; }
     }
@@ -483,7 +496,7 @@ export class AerialRun {
   recheck(c: Car, w: World, sh: Shared, J: Judge) {
     const box = sh.box, start = this.started ? this.start : w.tick; if (!box.free(w.tick, -200)) return; box.setBall(w.ball); box.load(c, w.tick);
     this.ready = box.run((a, _t, o, ww) => this.act(a, ww.tick, ww, o, this.p, start), Math.max(12, this.shot.tick + this.p.late - w.tick + 14));
-    this.score = this.ready ? J.rate(box.x, box.y, box.z, box.vx, box.vy, box.vz) : -2 - box.miss / 300;
+    this.score = this.ready ? judged(J, box) : -2 - box.miss / 300;
   }
 }
 

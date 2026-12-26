@@ -1,6 +1,7 @@
 import type { Car, Controls } from '../sim/car';
 import { World } from '../sim/world';
 import { noControls } from '../sim/car';
+import { wrap } from './util';
 import { HITBOX, HIT_CURVE, curve } from '../sim/constants';
 
 const HX = HITBOX.lx / 2, HY = HITBOX.ly / 2, HZ = HITBOX.lz / 2;
@@ -37,10 +38,11 @@ export function hitBall(ch: number, sh: number, side: number, up: number, cvx: n
 export type Policy = (c: Car, k: number, out: Controls, w: World) => void;
 export class Sandbox {
   world: World; car: Car;
+  rival: Car | null = null; readonly other: Car;        // an opponent who is about to get there too: assumed to drive on at the ball
   constructor(real: World) {
     this.world = new World({ ...real.rules, pads: false }, real.arena.shape);
     this.world.silent = true; this.world.goalsOn = false;
-    this.car = this.world.addCar(0, 0);
+    this.car = this.world.addCar(0, 0); this.other = this.world.addCar(1, 1); this.world.cars.pop();
   }
   // Thinking time is shared: so many simulated ticks per real tick, the rest has to wait.
   credit = 200; private creditTick = -1;
@@ -64,23 +66,30 @@ export class Sandbox {
     b.px = this.bx; b.py = this.by; b.pz = this.bz; b.vx = this.bvx; b.vy = this.bvy; b.vz = this.bvz; b.wx = this.bwx; b.wy = this.bwy; b.wz = this.bwz;
     b.cx = b.cy = b.cz = 0; w.ballGone = false;
     c.lastTouch = -1e9; c.hitTick = -10;
+    const q = this.other, both = !!this.rival, tail = both ? 12 : 5; w.cars.length = 1; if (both) { copyCar(this.rival!, q); q.lastTouch = -1e9; q.hitTick = -10; w.cars.push(q); }
     this.hit = false; this.miss = 1e9; this.hitK = max;
     let far = 1e9, end = max;
     for (let k = 0; k < end; k++) {
       p(c, k, c.controls, w);
+      if (both) meet(q, b);
       w.step();
-      if (c.lastTouch > 0 && !this.hit && (after === 0 || (k >= after && c.lastTouch >= this.tick0 + after))) { this.hit = true; this.hitK = k; end = Math.min(max + 5, k + 5); this.miss = 0; }
+      if (c.lastTouch > 0 && !this.hit && (after === 0 || (k >= after && c.lastTouch >= this.tick0 + after))) { this.hit = true; this.hitK = k; end = Math.min(max + tail, k + tail); this.miss = 0; }
       if (!this.hit) {
         const dx = b.px - c.px, dy = b.py - c.py, dz = b.pz - c.pz - 20, d = dx * dx + dy * dy + dz * dz;
         if (d < far) far = d; else if (after === 0 && d > far + 90000) break;      // already going away
       }
     }
-    this.credit -= w.tick - this.tick0;
+    this.credit -= (w.tick - this.tick0) * (both ? 2 : 1);
     if (after > 0) this.hit = true;
     if (!this.hit) this.miss = Math.sqrt(far);
     this.vx = b.vx; this.vy = b.vy; this.vz = b.vz; this.x = b.px; this.y = b.py; this.z = b.pz;
     return this.hit;
   }
+}
+// The rival drives at the ball with what it is doing now.
+function meet(c: Car, b: World['ball']) {
+  const o = c.controls; o.pitch = o.yaw = o.roll = 0; o.jump = o.slide = false; o.throttle = 1; o.boost = c.boosting;
+  const a = wrap(Math.atan2(b.py - c.py, b.px - c.px) - Math.atan2(c.fy, c.fx)); o.steer = c.onGround ? Math.max(-1, Math.min(1, a * 4)) : 0;
 }
 // Written out in full because it runs often.
 function copyCar(a: Car, b: Car) {

@@ -3,6 +3,7 @@ import type { World } from '../sim/world';
 import type { Goal } from './goals';
 import { goalsOf } from './goals';
 import { clamp, sigmoid } from './util';
+import { look, newBody, worth } from './after';
 
 // How good is it for a team if the ball flies like this from here? About -1.6 (own goal) to +1.6 (certain goal).
 export interface Someone { x: number; y: number; z: number; vx: number; vy: number; keeper: boolean }
@@ -71,11 +72,23 @@ export class Judge {
     }
     return open;
   }
-  pGoal = 0; pOwn = 0;
+  // The car just after the touch (filled in by the caller), its boost, and the opponent as it is now. deep: how much the learned judgement counts, 0 = off.
+  body = newBody(); foe = newBody(); met = newBody(); private then = newBody(); boost = 0; deep = 0;
+  watch = false; explore = 0;   // for tools/bots-learn.ts: keep what each plan looked like, and vary the choices
+  // Like rate, plus what the touch leads to. t: seconds until the touch.
+  full(x: number, y: number, z: number, vx: number, vy: number, vz: number, t: number, plan = true): number {
+    const r = this.rate(x, y, z, vx, vy, vz); if (this.deep <= 0 || (plan && K.deepPlan <= 0 && !this.watch)) return r;
+    const q = this.then, p = this.foe, k = Math.min(t, 0.8) * 0.9;
+    q.x = clamp(p.x + p.vx * k, -this.hx + 60, this.hx - 60); q.y = clamp(p.y + p.vy * k, -this.hy + 60, this.hy - 60); q.z = p.air ? Math.max(17, p.z + p.vz * k - 0.5 * this.g * k * k) : p.z; q.air = p.air && q.z > 40 ? 1 : 0;
+    q.vx = p.vx; q.vy = p.vy; q.vz = q.air ? p.vz - this.g * k : 0; q.fx = p.fx; q.fy = p.fy;
+    look(this.f, x, y, z, vx, vy, vz, this.body, this.boost, q, r, this.on, this.pGoal, this.pOwn);
+    return plan ? r : r + this.deep * K.deepTune * worth();
+  }
+  pGoal = 0; pOwn = 0; on = 0;
   rate(x: number, y: number, z: number, vx: number, vy: number, vz: number): number {
     const f = this.f, G = this.goal, O = this.own;
     let v = 0; this.pGoal = this.pOwn = 0;
-    const on = this.crosses(G, x, y, z, vx, vy, vz, this.aimErr);
+    const on = this.crosses(G, x, y, z, vx, vy, vz, this.aimErr); this.on = on;
     if (on > 0.02) { this.pGoal = on * this.stopped(this.foes, this.nf, x, y, G, 1); v += K.goal * this.pGoal * (this.pGoal < 0.6 ? 1 - this.unselfish : 1) + 0.12 * on; }
     const bad = this.crosses(O, x, y, z, vx, vy, vz, 0.03);
     if (bad > 0.02) { this.pOwn = bad * (0.35 + 0.65 * this.stopped(this.mates, this.nm, x, y, O, 0.9)); v -= 1.6 * this.pOwn; }
