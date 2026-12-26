@@ -85,17 +85,18 @@ export class NetPlay implements NetLink {
     if (this.host) {
       if (m.out.length || m.world.events.some((e) => e.type === 'goal')) { const keep = m.out.filter((e) => e.type !== 'count' && e.type !== 'kickoff'); if (keep.length || m.world.events.length) this.all({ k: 'ev', e: keep, goal: m.world.events.find((e) => e.type === 'goal'), stats: this.stats(m) }); }
       for (const g of this.guests.values()) if (g.wire && this.tick % (g.wire.relay ? 8 : 4) === 0) g.wire.raw(pack(m, this.tick, g.last - this.tick));
+      if (m.points && this.tick % 240 === 120) this.all({ k: 'ev', e: [], stats: this.stats(m) });      // points come in all the time, not only with goals
       if (this.tick % 240 === 0) { this.pings[this.me] = 0; this.all({ k: 'pings', pings: this.pings }); }
       return;
     }
     for (const q of this.queue.splice(0)) this.take(m, q);
   }
   private take(m: Match, q: { e: MatchEvent[]; goal?: unknown; stats?: number[][] }) {
-    q.stats?.forEach((s, i) => { const t = m.stats[i]; if (t) [t.goals, t.assists, t.saves, t.shots, t.score, t.demos, t.touches, t.ownGoals] = s; });
+    q.stats?.forEach((s, i) => { const t = m.stats[i]; if (t) [t.goals, t.assists, t.saves, t.shots, t.score, t.demos, t.touches, t.ownGoals, t.pts, t.hard, t.wanted, t.carry, t.steals, t.demoed] = s; });
     if (q.goal) m.world.events.push(q.goal as never);
     for (const e of q.e) { if (e.type === 'goalScored') { e.goal.recTime = m.recNow(); m.goals.push(e.goal); m.phase = 'goal'; } if (e.type === 'over') { m.winner = e.winner; m.phase = 'over'; } m.out.push(e); }
   }
-  private stats(m: Match) { return m.stats.map((s) => [s.goals, s.assists, s.saves, s.shots, s.score, s.demos, s.touches, s.ownGoals]); }
+  private stats(m: Match) { return m.stats.map((s) => [s.goals, s.assists, s.saves, s.shots, s.score, s.demos, s.touches, s.ownGoals, s.pts, s.hard, s.wanted, s.carry, s.steals, s.demoed]); }
   // While a replay is on screen nothing is simulated; keep guests informed that we are still here.
   idle(m: Match, dt: number) { if (!this.host) return; this.idleT += dt; if (this.idleT > 0.2) { this.idleT = 0; for (const g of this.guests.values()) g.wire?.raw(pack(m, this.tick, 0)); } }
   endReplay() { this.replaySkip = false; for (const g of this.guests.values()) g.skip = false; this.queue = this.queue.filter((q) => q.e.some((e) => e.type === 'over' || e.type === 'overtime')); }

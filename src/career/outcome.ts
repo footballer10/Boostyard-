@@ -19,9 +19,9 @@ export function toPlayerStats(c: CarStats, car: number, goals: readonly Goal[], 
   };
 }
 // The outcome's slots, stats and goals all come straight from the engine. Works for any match with one "me" slot.
-export function toMatchResult(o: Pick<MatchOutcome, 'finished' | 'score' | 'myTeam' | 'overtime' | 'goals' | 'slots' | 'stats' | 'seconds' | 'mvp'>): MatchResult {
+export function toMatchResult(o: Pick<MatchOutcome, 'finished' | 'score' | 'myTeam' | 'overtime' | 'goals' | 'slots' | 'stats' | 'seconds' | 'mvp' | 'points'>): MatchResult {
   const t = o.myTeam, all = o.slots.map((s, i) => ({ s, st: toPlayerStats(o.stats[i], s.info.id, o.goals, i === o.mvp) }));
-  const me = all.find((a) => a.s.info.me), id = me?.s.info.id ?? -1, us = o.score[t], them = o.score[1 - t], held = (f: (x: number) => boolean) => all.filter((a) => f(a.s.info.team)).reduce((n, a) => n + a.st.ballTime, 0);
+  const me = all.find((a) => a.s.info.me), id = me?.s.info.id ?? -1, ahead = o.score[t] - o.score[1 - t], us = o.points ? (ahead > 0 ? 1 : 0) : o.score[t], them = o.points ? (ahead < 0 ? 1 : 0) : o.score[1 - t] /* points are not goals: only the result counts in the books */, held = (f: (x: number) => boolean) => all.filter((a) => f(a.s.info.team)).reduce((n, a) => n + a.st.ballTime, 0);
   const a = held((x) => x === t), b = held((x) => x !== t);
   return {
     us, them, overtime: o.overtime, seconds: o.seconds, forfeit: !o.finished, me: me?.st || emptyStats(),

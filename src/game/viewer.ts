@@ -35,6 +35,7 @@ export class ClipViewer {
       if (!this.alive) return; requestAnimationFrame(loop); const real = Math.min(0.1, (now - last) / 1000), dt = this.playing ? real * this.speed : 0; last = now; const t0 = this.t;
       this.t = Math.min(this.length, this.t + dt); if (this.t >= this.length) this.playing = false; this.rec.at(this.t, f);
       if (dt > 0) for (const e of c.events) if (e.t > t0 && e.t <= this.t) { if (e.e.type === 'goal') this.view.goal('classic', e.e.team, e.e.x, e.e.y, e.e.z); else this.view.event(e.e, f); this.audio.event(e.e, -1); }
+      if (c.mode === 'homing' && f.ball.team! >= 0) { this.view.ball.tint = 0.8; this.view.ball.setTeamGlow(f.ball.team as 0 | 1, 0.8); }
       if (sel !== this.player) { sel = this.player; cam.cut(); }
       if (this.photo) this.photo.step(real);
       else if (this.camera === 'player') cam.follow(f.cars[this.player % f.cars.length], f.ball, real);

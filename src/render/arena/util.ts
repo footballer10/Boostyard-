@@ -104,10 +104,10 @@ export class Geo {
 
 // The playfield's outline (rounded octagon) in metres, walked once round. Same numbers as the physics field.
 export interface OutlinePoint { x: number; z: number; nx: number; nz: number; s: number }   // n points back into play, s = metres along
-export interface Dims { hx: number; hz: number; h: number; R: number; rf: number; rc: number; gw: number; gh: number; gd: number; gr: number; ix: number; iz: number; vx: number; vz: number; corner: number }
+export interface Dims { plain: boolean; hx: number; hz: number; h: number; R: number; rf: number; rc: number; gw: number; gh: number; gd: number; gr: number; ix: number; iz: number; vx: number; vz: number; corner: number }
 export function dims(a: ArenaShape): Dims {
   const k = 0.01, R = a.rCorner * k, hx = a.hx * k, hz = a.hy * k, corner = a.corner * k, ic = corner - R * Math.SQRT2, ix = hx - R, iz = hz - R;
-  return { hx, hz, h: a.h * k, R, rf: a.rFloor * k, rc: a.rCeil * k, gw: a.goalW * k, gh: a.goalH * k, gd: a.goalD * k, gr: a.goalR * k, ix, iz, vz: ic - ix, vx: ic - iz, corner };
+  return { plain: !!a.plain, hx, hz, h: a.h * k, R, rf: a.rFloor * k, rc: a.rCeil * k, gw: a.goalW * k, gh: a.goalH * k, gd: a.goalD * k, gr: a.goalR * k, ix, iz, vz: ic - ix, vx: ic - iz, corner };
 }
 export function outline(d: Dims, step: number, arcSteps: number, endBreaks: number[] = []): OutlinePoint[] {
   // arc centres in walking order starting on the +x side, angle measured from +x towards +z

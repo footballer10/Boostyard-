@@ -9,7 +9,7 @@ Order: feel first, then one arena + one car at final quality, then everything el
 - [x] Career data and rules, unlocks, stats, achievements, challenges
 - [ ] Menus, HUD, settings, keyboard check
 - [ ] Replays: goal replay, free camera, highlights
-- [x] Hoops, ice puck, power-up mode
+- [x] Hoops, ice puck, power-up mode, demolition, king of the ball, homing ball
 - [x] Training: free play, tutorials, 40+ drills
 - [x] Online: codes/links, three routes, rejoin, host handover, bots fill in
 - [ ] Cloudflare Pages Functions + D1 (leaderboards, daily, share links)
@@ -22,7 +22,7 @@ A. Finishing: bots still to do: strong bots still concede from the wrong side of
 B. New, being built first: coach report after matches (what to improve + matching drill), shot of the day with a leaderboard, optional gamepad support, photo mode.
 C1. CHOSEN BY THE OWNER (2026-12-25), DONE and live (watch scene pace and arena sounds on a real laptop; boss cars have their own paint in scenes now): visible solo ranks; career scenes with a rival showdown; extra polish (podium done, trick names on screen, crowd sounds per arena, three new arenas: reef, garden, volcano).
 Done 2026-12-25: first lesson ends in a goal; rivals talk; time trials (8 courses, ghosts, boards, links). Checked 2026-12-26: `tools/trialfeel.ts` drives every course like a keyboard player (missed ring = +3 s, all courses can be finished), race link and board work on the live site, chatter works online. In progress: bots choose touches that do not strand them.
-C2. Decals, number plates and toppers: done 2026-12-26 (left: try with two real computers online). Later ideas: more modes (homing ball, demolition derby, king of the ball); two players on one laptop (split screen).
+C2. Decals, number plates and toppers: done 2026-12-26 (left: try with two real computers online). More modes: demolition, king of the ball and homing ball done 2026-12-26 with a Game modes screen, three cups and the match of the day (left: play them on a real laptop and with two real computers; L9 and L10 are nearly equal there). Later idea: two players on one laptop (split screen).
 D. Polish list: done so far: podium, arena sounds, boost sound per trail, trick names, colour-blind colours everywhere. Left: camera can sit behind the curved wall when the car is deep in a goal corner; trail sounds need a listen by ear.
 
 ## Usage rule (owner, 2026-12-24)

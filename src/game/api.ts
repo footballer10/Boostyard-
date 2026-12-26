@@ -26,6 +26,7 @@ export interface MatchOutcome {
   worstDeficit: number;                     // biggest number of goals my side was behind
   objectives: { id: string; done: boolean }[];
   drill?: { medal: 0 | 1 | 2 | 3; score: number; best: boolean };
+  points?: boolean;                         // the score counts points, not goals (demolition and king)
 }
 
 // What the HUD needs, refreshed every drawn frame. The object is reused: read it, don't keep it.
@@ -39,6 +40,7 @@ export interface HudState {
   fps: number; ping: number; showScores: boolean; skipHold: number /* 0..1 while holding to skip a replay */;
   objectives: { text: string; done: boolean; failed: boolean; progress: string }[];
   item?: { id: string; name: string; ready: boolean; wait: number; active: number };   // power-up mode: held item, seconds until the next one, seconds left of a running one
+  mode?: { id: 'derby' | 'king' | 'homing'; car: number /* index of the wanted car, or the one with the ball, -1 = nobody */; roof: boolean; target: number; rally: number; team: Team | -1 };
   stats?: CarStats[];                       // same order as cars
   hint: string;                             // short tutorial or tip line, '' for none
   trial?: { name: string; ms: number; ring: number; rings: number; delta: string; ahead: boolean; best: number; medal: number; state: 'ready' | 'go' | 'end'; targets: number[] };      // time trials; times in milliseconds

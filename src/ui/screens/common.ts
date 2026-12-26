@@ -21,7 +21,7 @@ export const ARENAS: { id: ArenaId; name: string; blurb: string }[] = [
   { id: 'volcano', name: 'Volcano Crater', blurb: 'Rivers of lava on every side. The pitch stays cool.' },
 ];
 export const arenaName = (id: string) => ARENAS.find((a) => a.id === id)?.name || id;
-const MODE_ICONS: Record<ModeId, string> = { soccar: 'ball', hoops: 'target', puck: 'wheel', power: 'bolt' };
+const MODE_ICONS: Record<ModeId, string> = { soccar: 'ball', hoops: 'target', puck: 'wheel', power: 'bolt', derby: 'burst', king: 'crown', homing: 'loop' };
 export const MODES = (Object.keys(GAME_MODES) as ModeId[]).map((id) => ({ id, icon: MODE_ICONS[id], ...GAME_MODES[id] }));
 const win = (x: number, y: number, w: number, hh: number, c: string) => { let s = ''; for (let i = 0; i < w; i++) for (let j = 0; j < hh; j++) if ((i * 7 + j * 5 + x) % 3) s += `<path fill="${c}" d="M${x + 3 + i * 5} ${y + 4 + j * 7}h2.500v3.500h-2.500z"/>`; return s; };
 const pitch = (a: string, b: string, l: string) => `<path fill="${a}" d="M0 78h160v22H0z"/><path fill="${b}" d="M20 78h20l-10 22H0zM60 78h20v22H52zM100 78h20l22 22h-28z"/><path stroke="${l}" stroke-width="1.2" fill="none" d="M0 78h160M80 78v22M62 100c0-9 8-14 18-14s18 5 18 14"/>`;

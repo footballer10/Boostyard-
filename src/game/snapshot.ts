@@ -37,7 +37,7 @@ function mix(A: Float32Array, B: Float32Array, i: number, j: number, k: number, 
 }
 export function blend(A: Float32Array, B: Float32Array, k: number, out: Frame, a0 = 0, b0 = 0): Frame {
   out.t = lerp(A[a0], B[b0], k);
-  mix(A, B, a0 + 1, b0 + 1, k, out.ball); out.ball.visible = (k < 0.5 ? A[a0 + 11] : B[b0 + 11]) > 0.5;
+  mix(A, B, a0 + 1, b0 + 1, k, out.ball); out.ball.visible = (k < 0.5 ? A[a0 + 11] : B[b0 + 11]) > 0.5; out.ball.team = k < 0.5 ? A[a0 + 12] : B[b0 + 12];
   let i = a0 + 1 + BALL_N, j = b0 + 1 + BALL_N;
   for (const c of out.cars) {
     mix(A, B, i, j, k, c);

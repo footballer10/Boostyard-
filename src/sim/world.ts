@@ -10,6 +10,8 @@ import {
 import { clampToRing, HOOP } from './hoop';
 import { itemStep, newItems } from './items';
 import type { ItemId, ItemState } from './items';
+import { DERBY, derbyStep, homingStep, kingStep, newParty } from './party';
+import type { Party } from './party';
 import { puckCar, puckWorld } from './puck';
 import { Solver } from './solver';
 
@@ -33,11 +35,14 @@ export interface Rules {
   puck: boolean;                // the ball is a flat ice puck
   hoops: boolean;               // score from above into rings instead of goals
   items: boolean;               // power-ups
+  derby: boolean;               // no ball, points for wrecks
+  king: boolean;                // a golden ball to hold on to
+  homing: boolean;              // the ball flies for the team that touched it last
 }
 export const defaultRules = (): Rules => ({
   gravity: GRAVITY, ballRadius: BALL_RADIUS, ballMass: BALL_MASS, ballMaxSpeed: BALL_MAX_SPEED, ballBounce: 0.6, ballFriction: 0.35, ballDrag: 0.03,
   boostUse: BOOST_USE, boostPower: 1, unlimitedBoost: false, startBoost: BOOST_START, jumpPower: 1,
-  pads: true, padAmount: 1, hitPower: 1, bumpPower: 1, demos: 'normal', respawn: 3, puck: false, hoops: false, items: false,
+  pads: true, padAmount: 1, hitPower: 1, bumpPower: 1, demos: 'normal', respawn: 3, puck: false, hoops: false, items: false, derby: false, king: false, homing: false,
 });
 
 export class Ball extends Body {
@@ -62,6 +67,7 @@ export class World {
   spawns = SPAWNS; respawns = RESPAWNS;
   kickTick = 0;                 // tick of the last kickoff
   items: ItemState = newItems();
+  party: Party = newParty();    // demolition, king and homing ball
   rngState = 1;
 
   constructor(public rules: Rules = defaultRules(), shape: ArenaShape = SOCCAR, padList?: { x: number; y: number; big: boolean }[]) {
@@ -87,7 +93,7 @@ export class World {
   resetBall(x = 0, y = 0, z = this.rules.puck ? 31.25 : this.rules.ballRadius) {
     const b = this.ball;
     b.px = x; b.py = y; b.pz = z; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = b.cx = b.cy = b.cz = 0;
-    b.qx = b.qy = b.qz = 0; b.qw = 1; b.axes(); b.lastCar = -1; b.lastTeam = -1; this.ballGone = false;
+    b.qx = b.qy = b.qz = 0; b.qw = 1; b.axes(); b.lastCar = -1; b.lastTeam = -1; this.ballGone = this.rules.derby;
   }
   // Mirrored start positions, so kickoffs are always fair.
   kickoff() {
@@ -100,7 +106,7 @@ export class World {
       c.place(s.x * f, s.y * f, CAR_REST_Z, s.yaw + (c.team ? Math.PI : 0), this.rules.startBoost);
     }
     for (const p of this.pads) { p.cd = 0; p.lock = -1; }
-    this.kickTick = this.tick; this.items = newItems();
+    this.kickTick = this.tick; this.items = newItems(); const P = this.party; P.hold = P.side = -1; P.grace = P.roof = P.rally = 0;
   }
 
   step() {
@@ -111,6 +117,7 @@ export class World {
         if (c.respawnT <= 0) {
           const s = this.respawns[Math.floor(this.rand() * 4)], f = c.team === 0 ? 1 : -1;
           c.place(s.x, s.y * f, 36, (Math.PI / 2) * f, R.startBoost);
+          if (R.derby) this.party.guard[this.cars.indexOf(c)] = DERBY.guard;
           this.emit({ type: 'respawn', car: c.id });
         }
       } else {
@@ -119,11 +126,14 @@ export class World {
       }
     }
     if (R.items) itemStep(this, dt);
+    if (R.derby) derbyStep(this, dt); if (R.king) kingStep(this, dt);
     if (R.hoops && this.tick - this.kickTick === 32 && b.vx === 0 && b.vy === 0 && b.vz === 0 && !this.ballGone) b.vz = 1000;
     for (const p of this.pads) if (p.cd > 0) p.cd = Math.max(0, p.cd - dt);
 
     const asleep = this.ballGone || (b.vx === 0 && b.vy === 0 && b.vz === 0 && b.wx === 0 && b.wy === 0 && b.wz === 0);
     if (!asleep) { const k = Math.pow(1 - R.ballDrag, dt); b.vx *= k; b.vy *= k; b.vz *= k; }
+
+    if (R.homing) homingStep(this, dt);
 
     S.reset();
     if (!this.ballGone) this.ballWorld(dt);
@@ -177,6 +187,7 @@ export class World {
   stepBallOnly() {
     const dt = DT, R = this.rules, b = this.ball, S = this.solver;
     const k = Math.pow(1 - R.ballDrag, dt); b.vx *= k; b.vy *= k; b.vz *= k;
+    if (R.homing) homingStep(this, dt);
     S.reset(); this.ballWorld(dt);
     b.vz -= R.gravity * dt; S.solve(1); b.integrate(dt); b.limit(R.ballMaxSpeed, BALL_MAX_ANG);
     this.tick++;
@@ -335,7 +346,7 @@ export class World {
     const S = a.speed() || 1, vx = a.vx / S, vy = a.vy / S, vz = a.vz / S;
     if (to <= b.vx * vx + b.vy * vy + b.vz * vz) return;
     if ((x - a.px) * a.fx + (y - a.py) * a.fy + (z - a.pz) * a.fz <= 64.5) return;   // only the front bumper counts
-    const M = this.rules, demo = a.team !== b.team && (M.demos === 'contact' || (M.demos === 'normal' && a.supersonic));
+    const M = this.rules, demo = a.team !== b.team && (M.demos === 'contact' || (M.demos === 'normal' && (a.supersonic || (M.derby && to > DERBY.fast)))) && !(M.derby && this.party.guard[this.cars.indexOf(b)] > 0);
     if (demo) { b.demoed = true; b.respawnT = M.respawn; b.boosting = false; b.supersonic = false; }
     else {
       const k = curve(b.onGround ? BUMP_GROUND : BUMP_AIR, to) * M.bumpPower, u = curve(BUMP_UP, to) * M.bumpPower;

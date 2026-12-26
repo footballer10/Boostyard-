@@ -17,6 +17,7 @@ import type { Settings } from './settings';
 import { blend, capture, newFrame, snapSize } from './snapshot';
 import type { CarInfo, Frame, Team } from './types';
 import { ITEMS, canUse } from '../sim/items';
+import { onRoof } from '../sim/party';
 import type { Cue, TrialScript } from '../training/trials';
 import { clockText, TRIAL_MEDALS } from '../training/trials';
 import { Chatter } from './chatter';
@@ -39,7 +40,7 @@ export interface NetLink {         // online play plugs in here
   owns(car: number): boolean;                  // does this computer think for that bot
   replaySkip: boolean; pings: number[]; closed: boolean;
 }
-export interface Deps { view: View; audio: GameAudio; keys: Keyboard; hud: HudApi; settings: Settings; makeBot(id: number, slot: MatchRequest['slots'][number]): Bot; config(r: MatchRequest): Partial<MatchConfig>; ballKind(r: MatchRequest): 'ball' | 'puck' | 'hoop' }
+export interface Deps { view: View; audio: GameAudio; keys: Keyboard; hud: HudApi; settings: Settings; makeBot(id: number, slot: MatchRequest['slots'][number]): Bot; config(r: MatchRequest): Partial<MatchConfig>; ballKind(r: MatchRequest): 'ball' | 'puck' | 'hoop' | 'gold' }
 
 const CALLS: Call[] = ['mine', 'yours', 'pass', 'defend'];
 export const CALL_TEXT = ['I got it!', 'Take it!', 'Pass!', 'Defend!'];
@@ -166,13 +167,35 @@ export class Session {
     this.acc += real * scale * (this.net?.rate ?? 1);
     // never fall into a spiral when the laptop hiccups
     let steps = 0; while (this.acc >= DT && steps < 30) { this.tick(); this.acc -= DT; steps++; if ((this.mode as string) !== 'live' || !this.alive) return; } if (steps >= 30) this.acc = 0;
-    blend(this.A, this.B, this.acc / DT, this.frame); this.net?.smooth(this.frame, real);
+    blend(this.A, this.B, this.acc / DT, this.frame); this.net?.smooth(this.frame, real); this.special(real);
     this.liveCamera(real);
     this.d.view.markers(this.script?.markers); if (this.script?.trial) this.trialFrame();
     this.d.view.draw(this.frame, real * scale, real);
     this.sound(real, scale); this.hudFrame(real); this.lively(real);
     if (this.replayAt >= 0) { this.replayAt -= real; if (this.replayAt < 0) this.beginReplay(); }
     if (this.overT >= 0) { this.overT += real; if (this.overT > 1.2 && !this.podiumOn && (!this.net || this.net.host)) this.podium(); if (this.podiumOn) this.cheer(real); if (this.overT > 7) this.finish(); }
+  }
+
+  // ---- demolition, king and homing ball ----
+  private eye: Frame['ball'] | null = null; private aim = -1; private aimT = 0;      // demolition has no ball: the ball camera and the arrow follow an opponent instead
+  private special(dt: number) {
+    const w = this.match.world, R = w.rules, P = w.party, v = this.d.view, f = this.frame; if (!R.derby && !R.king && !R.homing) return;
+    const live = this.match.phase === 'play' || this.match.phase === 'countdown', at = (id: number) => (id < 0 ? -1 : w.cars.findIndex((c) => c.id === id));
+    if (R.homing) { v.ball.tint = 0.8; if (live && w.ball.lastTeam >= 0) v.ball.setTeamGlow(w.ball.lastTeam as Team, Math.min(1, 0.45 + 0.08 * P.rally)); return; }
+    v.crown = live ? at(R.king ? P.hold : P.wanted) : -1;
+    if (R.king) { const c = w.cars[at(P.hold)]; v.ball.setTeamGlow(c ? c.team : -1, onRoof(w) ? 1 : 0.55); return; }
+    const me = this.me >= 0 ? f.cars[this.me] : f.cars[this.watchIdx % f.cars.length], team = this.me >= 0 ? this.myTeam() : this.req.slots[this.watchIdx % f.cars.length].info.team; this.aimT -= dt;
+    if (this.aimT <= 0 || !f.cars[this.aim] || f.cars[this.aim].demoed) {
+      let low = 1e9, k = -1; const fx = 1 - 2 * (me.qy * me.qy + me.qz * me.qz), fy = 2 * (me.qx * me.qy + me.qz * me.qw);
+      f.cars.forEach((q, i) => { if (q.demoed || this.req.slots[i].info.team === team) return; const dx = q.x - me.x, dy = q.y - me.y, d = Math.hypot(dx, dy), s = d * (1.35 - (0.35 * (dx * fx + dy * fy)) / (d || 1)) - (i === this.aim ? 900 : 0) - (i === v.crown ? 1300 : 0); if (s < low) { low = s; k = i; } });
+      this.aim = k; this.aimT = 0.7;
+    }
+    const q = f.cars[this.aim]; if (!q) { this.eye = null; return; } const e = (this.eye ??= { ...f.ball, vx: 0, vy: 0, vz: 0 }), g = Math.hypot(q.x - e.x, q.y - e.y) > 400 ? 1 - Math.exp(-7 * dt) : 1 - Math.exp(-22 * dt);
+    e.x += (q.x - e.x) * g; e.y += (q.y - e.y) * g; e.z += (q.z + 30 - e.z) * g; e.visible = true;
+  }
+  private modeHud() {
+    const w = this.match.world, R = w.rules, P = w.party; if (!R.derby && !R.king && !R.homing) return; const h = (this.hud.mode ??= { id: R.derby ? 'derby' : R.king ? 'king' : 'homing', car: -1, roof: false, target: this.match.cfg.goalLimit || 0, rally: 0, team: -1 }), id = R.king ? P.hold : R.derby ? P.wanted : -1;
+    h.car = id < 0 ? -1 : w.cars.findIndex((c) => c.id === id); h.roof = R.king && onRoof(w); h.rally = P.rally; h.team = R.homing ? (w.ball.lastTeam as Team | -1) : -1;
   }
 
   private tick() {
@@ -240,6 +263,20 @@ export class Session {
       if (e.kind === 'save' || e.kind === 'epicSave') { audio.crowd('cheer'); this.chat?.save(e.car); }
     } else if (e.type === 'trick') {
       if (this.me >= 0 && e.car === m.world.cars[this.me].id) { hud.event({ type: 'award', text: e.name, points: e.points }); if (e.points >= 20) audio.ui('medal'); } else if (e.points >= 20) hud.event({ type: 'feed', text: `${this.name(e.car)}: ${e.name}`, team: this.info(e.car)?.team ?? -1 });
+    } else if (e.type === 'hit') {
+      const mine = this.me >= 0 && e.car === m.world.cars[this.me].id, meHit = this.me >= 0 && e.other === m.world.cars[this.me].id;
+      if (mine) { hud.event({ type: 'award', text: e.wreck ? (e.wanted ? 'Wanted car wrecked' : 'Wreck') : e.wanted ? 'Hit the wanted car' : 'Hard hit', points: e.points }); if (e.wreck) audio.ui('medal'); else audio.ring(0.5); }
+      else if (meHit && e.wreck) hud.event({ type: 'banner', text: `${this.name(e.car)} wrecked you`, sub: 'Back in a moment', tone: 'bad' });
+      if (e.wreck && e.wanted) { audio.crowd('cheer'); }
+    } else if (e.type === 'wanted') {
+      if (e.car < 0) return; if (this.me >= 0 && e.car === m.world.cars[this.me].id) { hud.event({ type: 'banner', text: 'You are wanted!', sub: 'Hits on you count double. Keep moving.', tone: 'epic' }); audio.crowd('chant'); }
+      else { hud.event({ type: 'feed', text: `${this.name(e.car)} is wanted: hits count double`, team: this.info(e.car)?.team ?? -1 }); audio.ring(0.1); }
+    } else if (e.type === 'hold') {
+      const mine = this.me >= 0 && e.car === m.world.cars[this.me].id, ours = this.info(e.car)?.team === this.myTeam(); if (!e.steal) return;
+      if (mine) hud.event({ type: 'award', text: 'Stolen', points: 0 }); audio.ring(ours ? 0.9 : 0); if (!ours && m.score[1 - this.myTeam()] > (m.cfg.goalLimit || 1e9) * 0.85) audio.crowd('gasp');
+    } else if (e.type === 'rally') {
+      audio.ring(Math.min(1, e.n / 10)); if (this.me >= 0 && e.car === m.world.cars[this.me].id) hud.event({ type: 'award', text: 'Sent it back', points: 0 });
+      if (e.n >= 5 && e.n % 5 === 0) { hud.event({ type: 'banner', text: `${e.n} returns`, sub: 'And it keeps getting faster', tone: 'epic' }); audio.crowd('cheer'); }
     } else if (e.type === 'over') {
       this.outcome = this.makeOutcome(true); this.overT = 0; this.d.keys.clear(); this.chat?.over(e.winner);
       const won = e.winner === -1 ? null : e.winner === this.myTeam(); audio.whistle(); audio.matchEnd(won); if (e.winner !== -1) view.fx.confetti(e.winner);
@@ -273,8 +310,8 @@ export class Session {
     let i = this.me; if (i < 0) i = this.watchIdx % f.cars.length;
     this.cam.lookBack = this.me >= 0 && this.d.keys.down('lookBack');
     const c = f.cars[i];
-    if (c.demoed) { this.cam.look(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z, f.ball.x, f.ball.y, f.ball.z, 95, dt); return; }
-    this.cam.follow(c, f.ball, dt); this.d.view.clearTop = i === this.me;
+    if (c.demoed) { this.cam.look(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z, (this.eye || f.ball).x, (this.eye || f.ball).y, (this.eye || f.ball).z, 95, dt); return; }
+    this.cam.follow(c, this.eye || f.ball, dt); this.d.view.clearTop = i === this.me;
   }
   private intro(dt: number) {
     const len = 4.6, t = this.modeT, f = this.frame; blend(this.A, this.B, 1, f);
@@ -298,7 +335,7 @@ export class Session {
     k.read(null, null, false);
     const N = this.net; if (N) { N.idle(this.match, real); if (r.skip >= 1) N.voteSkip(); r.skip = Math.min(r.skip, N.host && N.replaySkip ? 1 : 0.99); if (!N.host && N.hostPhase && N.hostPhase !== 'goal') r.skip = 1; else if (!N.host) r.t = Math.min(r.t, r.to - 0.05); }
     const speed = left < 0.35 && left > -0.2 ? 0.35 : 1, dt = real * speed; r.t += dt;
-    const f = this.frame; this.rec.at(r.t, f);
+    const f = this.frame; this.rec.at(r.t, f); if (this.match.rules.homing && f.ball.team! >= 0) this.d.view.ball.setTeamGlow(f.ball.team as Team, 0.8);
     const ev = this.rec.events; while (r.ev < ev.length && ev[r.ev].t <= r.t) { const e = ev[r.ev++].e; if (e.type === 'goal') this.d.view.goal(this.info(r.goal.scorer)?.look.explosion || 'classic', e.team, e.x, e.y, e.z); else this.d.view.event(e, f); this.d.audio.event(e, -1); if (e.type === 'goal') this.d.audio.goal(e.team, false, 'classic'); }
     const idx = this.req.slots.findIndex((s) => s.info.id === r.goal.scorer);
     if (left > 0.95 && idx >= 0) { this.cam.ballCam = true; this.cam.lookBack = false; this.cam.follow(f.cars[idx], f.ball, real); }
@@ -338,9 +375,10 @@ export class Session {
       const q = f.cars[k], o = h.cars[k]; v.project(q.x, q.y, q.z + 95, this.p); o.boost = q.boost; o.demoed = q.demoed; o.respawn = w.cars[k].respawnT; o.sx = this.p.x; o.sy = this.p.y;
       o.onScreen = !this.p.behind && !q.demoed && this.p.x > 0 && this.p.x < 1 && this.p.y > 0 && this.p.y < 1; o.dist = Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z); o.ping = this.net?.pings[k];
     }
-    const goal = this.script?.noBall ? this.script.markers!.find((q) => q.on) : undefined, b = goal ? { ...goal, visible: true } : f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
+    const goal = this.script?.noBall ? this.script.markers!.find((q) => q.on) : undefined, b = goal ? { ...goal, visible: true } : this.eye || f.ball; v.project(b.x, b.y, b.z, this.p); h.ball.sx = this.p.x; h.ball.sy = this.p.y; h.ball.onScreen = !b.visible || (!this.p.behind && this.p.x > 0.02 && this.p.x < 0.98 && this.p.y > 0.02 && this.p.y < 0.98);
     h.ball.angle = Math.atan2((this.p.x - 0.5) * (this.p.behind ? -1 : 1), (0.5 - this.p.y) * (this.p.behind ? -1 : 1)); h.ball.dist = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z); h.ball.height = b.z;
     h.fps = v.fps; h.ping = this.net?.ping || 0; h.showScores = this.d.keys.down('scores'); h.skipHold = skip; h.hint = this.script?.hint || ''; h.drill = this.script?.hud; h.trial = this.script?.trial;
+    this.modeHud();
     if (w.rules.items && me) {
       const I = w.items, k = this.me, id = I.has[k] || I.act[k] || '', o = (h.item ??= { id: '', name: '', ready: false, wait: 0, active: 0 });
       o.id = id; o.name = id ? ITEMS[id].name : ''; o.ready = !!I.has[k] && canUse(w, k); o.wait = I.has[k] ? 0 : Math.max(0, I.wait[k] ?? 0); o.active = I.act[k] ? I.left[k] : 0;
@@ -357,7 +395,7 @@ export class Session {
   makeOutcome(finished: boolean): MatchOutcome {
     const m = this.match, t = this.myTeam(); let mvp = 0, best = -1;
     m.stats.forEach((s, i) => { const v = s.score + (m.winner === this.req.slots[i].info.team ? 1e6 : 0) /* the best of the winners */; if (v > best) { best = v; mvp = i; } });
-    return { finished, score: [m.score[0], m.score[1]], winner: finished ? m.winner : ((1 - t) as Team), myTeam: t, overtime: m.overtime, goals: m.goals, slots: this.req.slots, stats: m.stats, seconds: m.time, mvp, worstDeficit: this.worst, objectives: (this.req.objectives || []).map((o, i) => ({ id: o.id, done: this.objectivesDone[i] })), drill: this.script?.result };
+    return { finished, score: [m.score[0], m.score[1]], winner: finished ? m.winner : ((1 - t) as Team), myTeam: t, overtime: m.overtime, goals: m.goals, slots: this.req.slots, stats: m.stats, seconds: m.time, mvp, worstDeficit: this.worst, objectives: (this.req.objectives || []).map((o, i) => ({ id: o.id, done: this.objectivesDone[i] })), drill: this.script?.result, ...(m.points ? { points: true } : null) };
   }
   private finish() { const o = this.outcome || this.makeOutcome(true); this.stop(); this.resolve(o); }
   clipMeta(name: string) { return { name, arena: this.req.arena, mode: this.req.mode, cars: this.req.slots.map((s) => s.info), ballRadius: this.match.world.ball.radius }; }

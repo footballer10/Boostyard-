@@ -17,9 +17,15 @@ const ARC = 2 * Math.PI * 82 * 0.75;       // length of the three-quarter ring
 const TAGS: Record<string, string> = { aerial: 'Aerial', long: 'Long shot', longShot: 'Long shot', wall: 'Off the wall', flipReset: 'Flip reset', reset: 'Flip reset', bank: 'Bank shot', doubleTap: 'Double tap', overtime: 'Overtime winner', dribble: 'Dribble', backwards: 'Backwards', ceiling: 'Ceiling shot', rebound: 'Rebound', flick: 'Flick', solo: 'Solo run', buzzer: 'At the buzzer', team: 'Team goal', fast: 'Rocket', open: 'Open goal' };
 export const tagName = (t: string) => TAGS[t] || t.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 export const kmh = (uu: number) => Math.round(uu * 0.036);
+// What each mode counts, for the score table and the results.
+export const COLUMNS: Record<string, [string, (s: CarStats) => string | number][]> = {
+  goals: [['Points', (s) => s.score], ['Goals', (s) => s.goals], ['Assists', (s) => s.assists], ['Saves', (s) => s.saves], ['Shots', (s) => s.shots], ['Wrecks', (s) => s.demos]],
+  derby: [['Points', (s) => s.pts], ['Wrecks', (s) => s.demos], ['Hard hits', (s) => s.hard], ['Wanted', (s) => s.wanted], ['Wrecked', (s) => s.demoed]],
+  king: [['Points', (s) => s.pts], ['Steals', (s) => s.steals], ['On roof', (s) => `${Math.round(s.carry)} s`], ['Touches', (s) => s.touches], ['Wrecks', (s) => s.demos]],
+};
 const INTRO_CALLS = ['call1', 'call2', 'call3', 'call4'] as const;
 
-interface Tag { el: HTMLElement; m: Move; on: Cls; name: Txt; fill: HTMLElement | null; b: number; o: number; ghost: Cls }
+interface Tag { el: HTMLElement; m: Move; on: Cls; gold: Cls; name: Txt; fill: HTMLElement | null; b: number; o: number; ghost: Cls }
 
 export class Hud implements HudApi {
   private w = 1; private hgt = 1; private req: MatchRequest | null = null; private shown = false; private me = -1; private tags: Tag[] = [];
@@ -49,11 +55,11 @@ export class Hud implements HudApi {
     mk('bmark', h('div.bmark', null, svg('0 0 24 16', '<path d="M3 2h18l-9 11z" fill="var(--chalk)" stroke="var(--ink-9)" stroke-width="2.500" stroke-linejoin="round"/>')));
     this.arrow = new Move(e.arrow); this.bmark = new Move(e.bmark);
     mk('count', h('div.count')); mk('awards', h('div.awards')); mk('feed', h('div.feed')); mk('calls', h('div.calls')); mk('banner', h('div.ban')); mk('goal', h('div.goalb'));
-    mk('objs', h('div.objs')); mk('wheel', h('div.wheel')); mk('intro', h('div.intro')); mk('scores', h('div.scores')); mk('hint', h('div.thint')); mk('drill', h('div.drill')); mk('perf', h('div.perf')); mk('trial', h('div.trl'));
+    mk('objs', h('div.objs')); mk('wheel', h('div.wheel')); mk('intro', h('div.intro')); mk('scores', h('div.scores')); mk('hint', h('div.thint')); mk('drill', h('div.drill')); mk('perf', h('div.perf')); mk('trial', h('div.trl')); mk('mode', h('div.pm'));
     this.skip = h('i'); mk('skipk', h('span.rp-t'));
     mk('replay', h('div.replay', null, h('div.rp-tl', null, h('b', null, 'REPLAY'), mk('rpwho', h('span'))), h('div.rp-br', null, h('span', null, 'Hold'), mk('skipk', h('kbd', null, 'Space')), h('span', null, 'to skip'), h('span.rp-bar', null, this.skip)), h('div.rp-c.a'), h('div.rp-c.b'), h('div.rp-c.c'), h('div.rp-c.d')));
-    e.objs.hidden = e.trial.hidden = e.drill.hidden = e.hint.hidden = e.scores.hidden = e.intro.hidden = e.replay.hidden = true;
-    this.root.append(e.tags, e.arrow, e.bmark, e.replay, e.board, e.gauge, h('div.pills', null, e.item, e.flip, e.cam), e.awards, e.feed, e.calls, e.objs, e.drill, e.trial, e.wheel, e.hint, e.count, e.banner, e.goal, e.intro, e.scores, e.perf);
+    e.mode.hidden = e.objs.hidden = e.trial.hidden = e.drill.hidden = e.hint.hidden = e.scores.hidden = e.intro.hidden = e.replay.hidden = true;
+    this.root.append(e.tags, e.arrow, e.bmark, e.replay, e.board, e.mode, e.gauge, h('div.pills', null, e.item, e.flip, e.cam), e.awards, e.feed, e.calls, e.objs, e.drill, e.trial, e.wheel, e.hint, e.count, e.banner, e.goal, e.intro, e.scores, e.perf);
     const T = (k: string) => new Txt(e[k]); this.t = { s0: T('s0'), s1: T('s1'), sub: T('sub'), boost: T('boost'), speed: T('speed'), camt: T('camt'), camk: T('camk'), itemt: T('itemt'), itemk: T('itemk'), arrowd: T('arrowd'), perf: T('perf'), lab: T('g-l') };
     const r = this.root; this.c = {
       ten: new Cls(e.mid, 'ten'), ot: new Cls(e.mid, 'ot'), low: new Cls(e.gauge, 'low'), empty: new Cls(e.gauge, 'none'), full: new Cls(e.gauge, 'full'), burn: new Cls(e.gauge, 'burn'), inf: new Cls(e.gauge, 'inf'), sonic: new Cls(e.gauge, 'sonic'), flip: new Cls(e.flip, 'on'), cam: new Cls(e.cam, 'on'), arrow: new Cls(e.arrow, 'on'),
@@ -73,7 +79,7 @@ export class Hud implements HudApi {
     this.shown = on; this.root.hidden = !on;
     for (const t of this.timers) clearTimeout(t); this.timers.clear();
     const e = this.el; for (const k of ['count', 'awards', 'feed', 'calls', 'banner', 'goal', 'intro', 'scores', 'tags']) e[k].replaceChildren();
-    e.intro.hidden = e.replay.hidden = e.scores.hidden = true; e.goal.className = 'goalb'; this.tags = []; this.objKey = ''; this.scoresOn = false; this.phase = ''; this.replaying = this.ended = false; this.callsSeen = 0;
+    e.intro.hidden = e.replay.hidden = e.scores.hidden = e.mode.hidden = true; this.modeKey = ''; e.goal.className = 'goalb'; this.tags = []; this.objKey = ''; this.scoresOn = false; this.phase = ''; this.replaying = this.ended = false; this.callsSeen = 0;
     if (on) { this.resize(); this.settings(); } else this.req = null;
   }
   private teams(r: MatchRequest) {
@@ -86,7 +92,7 @@ export class Hud implements HudApi {
     this.tags = s.cars.map((c, i) => {
       const mate = c.team === mine && i !== s.me, fill = mate || mine < 0 ? h('i') : null, n = h('b', null, c.name);
       const el = h(`div.tag.t${c.team}`, { class: mate ? 'mate' : '' }, n, fill && h('span.tag-b', null, fill)); this.el.tags.append(el);
-      return { el, m: new Move(el), on: new Cls(el, 'on'), name: new Txt(n), fill, b: -1, o: -1, ghost: new Cls(el, 'dead') };
+      return { el, m: new Move(el), on: new Cls(el, 'on'), gold: new Cls(el, 'gold'), name: new Txt(n), fill, b: -1, o: -1, ghost: new Cls(el, 'dead') };
     });
   }
 
@@ -105,7 +111,7 @@ export class Hud implements HudApi {
       const b = Math.round(s.boost); if (b !== this.boostShown) { this.boostShown = b; this.arc.setAttribute('stroke-dasharray', `${((b / 100) * ARC).toFixed(1)} 999`); t.boost.set(String(b)); }
       c.low.set(b <= 20 && !s.unlimited); c.empty.set(b === 0 && !s.unlimited); c.full.set(b === 100); c.burn.set(s.boosting && (b > 0 || s.unlimited)); c.inf.set(s.unlimited); c.sonic.set(s.supersonic); t.lab.set(s.supersonic ? 'TOP SPEED' : 'BOOST');
       const k = Math.min(1, s.speed / 2300), q = Math.round(k * 60); if (q !== this.speedShown) { this.speedShown = q; this.spd.style.transform = `scaleX(${(q / 60).toFixed(3)})`; t.speed.set(`${kmh((q / 60) * 2300)} km/h`); }
-      c.flip.set(s.inAir && s.canFlip); c.cam.set(s.ballCam); t.camt.set(s.ballCam ? 'Ball cam' : 'Car cam');
+      c.flip.set(s.inAir && s.canFlip); c.cam.set(s.ballCam); t.camt.set(s.ballCam ? (s.mode?.id === 'derby' ? 'Target cam' : 'Ball cam') : 'Car cam');
     }
     const it = s.item, ik = it ? `${it.id}|${it.ready}|${Math.round(it.wait * 10)}|${Math.round(it.active * 10)}` : '';
     if (ik !== this.itemKey) { this.itemKey = ik; const el = this.el.item; el.hidden = !it || watching; if (it) { t.itemt.set(it.active > 0 ? `${it.name} on` : it.id ? it.name : 'Next power-up'); el.classList.toggle('on', it.ready || it.active > 0); if (it.active > this.itemMax) this.itemMax = it.active; if (it.active <= 0) this.itemMax = 0; this.itemBar.style.transform = `scaleX(${(it.active > 0 ? it.active / this.itemMax : it.ready ? 1 : Math.max(0, 1 - it.wait / 9)).toFixed(2)})`; } }
@@ -115,9 +121,10 @@ export class Hud implements HudApi {
       const k = s.cars[i], g = this.tags[i], mate = team < 0 || k.team === team;
       // never in front of the ball: the tag sits above its point, so the box to keep clear reaches upwards
       const dx = Math.abs(k.sx - (bx ?? -9)), dy = k.sy - (by ?? -9), clash = s.ball.onScreen && dx < 0.055 && dy > -0.03 && dy < 0.075;
-      const reach = mate ? 9000 : 3500, on = live && k.onScreen && !k.demoed && i !== s.me && !clash && k.dist < reach; g.on.set(on); if (!on) continue;
+      const gold = !!s.mode && s.mode.car === i; g.gold.set(gold);
+      const reach = mate || gold ? 9000 : 3500, on = live && k.onScreen && !k.demoed && i !== s.me && !clash && k.dist < reach; g.on.set(on); if (!on) continue;
       g.name.set(k.name); g.m.set(k.sx * this.w, k.sy * this.hgt, '', Math.max(0.72, Math.min(1.05, 1.1 - k.dist / 11000)));
-      const o = Math.round(Math.min(1, Math.max(mate ? 0.55 : 0, (reach - k.dist) / (reach * 0.35))) * 10) / 10; if (o !== g.o) { g.o = o; g.el.style.opacity = String(o); }
+      const o = Math.round(Math.min(1, Math.max(gold ? 0.9 : mate ? 0.55 : 0, (reach - k.dist) / (reach * 0.35))) * 10) / 10; if (o !== g.o) { g.o = o; g.el.style.opacity = String(o); }
       if (g.fill) { const b = Math.round(k.boost / 4) / 25; if (b !== g.b) { g.b = b; g.fill.style.transform = `scaleX(${b})`; } }
     }
     const far = live && !s.ball.onScreen && s.phase !== 'goal' && this.game.settings.hud.ballArrow; c.arrow.set(far);
@@ -130,6 +137,7 @@ export class Hud implements HudApi {
     // the rest changes rarely
     if (s.objectives.length || this.objKey) { let key = ''; for (const o of s.objectives) key += o.text + o.done + o.failed + o.progress; if (key !== this.objKey) { this.objKey = key; this.drawObjs(s); } }
     if (s.hint !== this.hintKey) { this.hintKey = s.hint; this.el.hint.hidden = !s.hint; if (s.hint) put(this.el.hint, this.keys(s.hint)); }
+    if (s.mode) this.drawMode(s);
     if (s.trial || !this.el.trial.hidden) this.drawTrial(s.trial);
     if (s.drill || !this.el.drill.hidden) this.drawDrill(s.drill);
     const want = s.showScores && live; if (want !== this.scoresOn) { this.scoresOn = want; this.el.scores.hidden = !want; this.scoresAt = 0; }
@@ -154,6 +162,16 @@ export class Hud implements HudApi {
     const i = d.targets.findIndex((_, k) => k >= trialRank(d.targets, d.best)), next = i < 0 ? '' : `${TRIAL_MEDALS[i]} ${clockText(d.targets[i])}`;
     put(el, h('small', null, d.name), h('div.trl-t', { class: d.state }, this.trialMs, d.delta && h('em', { class: d.ahead ? 'up' : 'down' }, d.delta)), h('div.trl-p', null, Array.from({ length: d.rings }, (_, k) => h('i', { class: k < d.ring ? 'on' : k === d.ring ? 'now' : '' }))), h('p', null, h('span', null, d.best ? `Best ${clockText(d.best)}` : 'No time yet'), next && h('span', null, next), h('span', null, h('kbd', null, hintFor('reset', this.game.settings.input.keys)), 'Again')));
   }
+  // Under the scoreboard: who is wanted, who has the ball and how far both teams are, or how long the rally is.
+  private modeKey = '';
+  private drawMode(s: HudState) {
+    const m = s.mode!, el = this.el.mode, c = s.cars[m.car], show = (s.phase === 'play' || s.phase === 'countdown') && !s.showScores; if (el.hidden === show) el.hidden = !show; if (!show) return;
+    const key = `${m.car}|${m.roof}|${m.id === 'king' ? s.score.join() : ''}|${m.rally}|${m.team}`; if (key === this.modeKey) return; this.modeKey = key;
+    const who = c && (c.me ? 'You' : c.name), bar = (t: 0 | 1) => h(`div.pm-b.t${t}`, null, h('i', { style: { transform: `scaleX(${Math.min(1, s.score[t] / m.target).toFixed(3)})` } }));
+    if (m.id === 'king') put(el, bar(0), h('div.pm-c', { class: c ? `t${c.team}` : '' }, icon('crown'), h('b', null, !c ? 'Loose ball' : c.me ? 'You have it' : `${who} has it`), h('small', null, m.roof ? 'On the roof: 2 a second' : c ? '1 a second' : `First to ${m.target}`)), bar(1));
+    else if (m.id === 'derby') put(el, h('div.pm-c', { class: c ? `t${c.team}` : '' }, icon('crown'), h('b', null, !c ? 'Nobody is wanted yet' : c.me ? 'You are wanted' : `Wanted: ${who}`), h('small', null, c ? 'Hits count double' : 'Wreck 3, hard hit 1')));
+    else put(el, h('div.pm-c', { class: m.team >= 0 ? `t${m.team}` : '' }, icon('ball'), h('b', null, m.team < 0 ? 'First touch decides' : m.rally ? `${m.rally} ${m.rally === 1 ? 'return' : 'returns'}` : s.me >= 0 && s.cars[s.me].team === m.team ? 'Flying for you' : s.me < 0 ? 'On its way' : 'Incoming'), h('span.pm-p', null, Array.from({ length: 10 }, (_, k) => h('i', { class: k < m.rally ? 'on' : '' })))));
+  }
   private drillKey = '';
   private drawDrill(d: HudState['drill']) {
     this.el.drill.hidden = !d; if (!d) { this.drillKey = ''; return; }
@@ -161,9 +179,10 @@ export class Hud implements HudApi {
     put(this.el.drill, h('h4', null, d.name), h('div.dr', null, d.attempts > 0 && h('span', null, h('small', null, 'Try'), h('b', null, `${d.attempt}/${d.attempts}`)), h('span', null, h('small', null, 'Score'), h('b', null, d.score)), d.time > 0 && h('span', null, h('small', null, 'Time'), h('b', null, d.time.toFixed(1)))), d.targets && h('p', null, d.targets));
   }
   private drawScores(s: HudState & { stats?: CarStats[] }) {
+    const cols = (COLUMNS[s.mode?.id || ''] || COLUMNS.goals).slice(0, 5);
     const table = (team: 0 | 1) => h(`div.sc-t.t${team}`, null, h('div.sc-h', null, h('b', null, this.req?.teamNames?.[team] || (team ? this.el.n1.textContent : 'Blue')), h('b.num', null, s.score[team])),
-      s.cars.map((c, i) => ({ c, st: s.stats?.[i] })).filter((x) => x.c.team === team).map(({ c, st }) => h('div.sc-r', { class: c.me ? 'me' : '' }, h('span', null, c.name, c.demoed && h('em', null, ' out')), st ? [st.score, st.goals, st.assists, st.saves, st.shots].map((v) => h('i', null, v)) : [null], c.ping ? h('small', null, `${Math.round(c.ping)} ms`) : null)));
-    put(this.el.scores, h('div.sc-c', null, h('span'), s.stats && ['Points', 'Goals', 'Assists', 'Saves', 'Shots'].map((x) => h('i', null, x))), table(0), table(1));
+      s.cars.map((c, i) => ({ c, st: s.stats?.[i] })).filter((x) => x.c.team === team).map(({ c, st }) => h('div.sc-r', { class: c.me ? 'me' : '' }, h('span', null, c.name, c.demoed && h('em', null, ' out')), st ? cols.map(([, f]) => h('i', null, f(st))) : [null], c.ping ? h('small', null, `${Math.round(c.ping)} ms`) : null)));
+    put(this.el.scores, h('div.sc-c', null, h('span'), s.stats && cols.map(([x]) => h('i', null, x))), table(0), table(1));
   }
 
   event(e: HudEvent) {
@@ -177,7 +196,7 @@ export class Hud implements HudApi {
       case 'banner': this.banner(e.text, e.sub || '', e.tone); break;
       case 'replay': this.replaying = e.on; this.el.replay.hidden = !e.on; this.bmarkO = -1; this.el.bmark.style.opacity = '0'; if (e.on) { this.el.goal.className = 'goalb'; put(this.el.rpwho, `${e.scorer || ''}${e.goal?.own ? ' (own goal)' : ''}`, e.goal ? h('em', null, `${kmh(e.goal.speed)} km/h`) : null); } break;
       case 'final': this.banner('Time is up', 'Play goes on until the ball lands', 'info'); break;
-      case 'overtime': this.banner('Overtime', 'Next goal wins', 'epic'); break;
+      case 'overtime': this.banner(this.req?.mode === 'derby' ? 'Sudden death' : 'Overtime', this.req?.mode === 'derby' ? 'Next hit wins' : this.req?.mode === 'king' ? 'Next point wins' : 'Next goal wins', 'epic'); break;
       case 'over': this.ended = true; this.over(e.outcome.winner, e.outcome.myTeam, e.outcome.score, this.me < 0); break;
       case 'flipReady': this.award('Flip is back', 0); break;
     }

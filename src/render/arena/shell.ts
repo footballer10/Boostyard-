@@ -13,7 +13,7 @@ export function sharedUniforms(t: Theme, d: Dims, sky: THREE.Texture | null): Sh
     uBlue: { value: vec(BLUE) }, uOrange: { value: vec(ORANGE) },
     uDim: { value: new THREE.Vector4(d.hx, d.hz, d.h, d.R) }, uOct: { value: new THREE.Vector4(d.ix, d.iz, d.vx, d.vz) },
     uGoal: { value: new THREE.Vector4(d.gd > 0 ? d.gw : -50, d.gd > 0 ? d.gh : -50, d.gd, d.rf) },
-    uHoop: { value: new THREE.Vector2(d.hz - HOOP.back * 0.01, d.gd > 0 ? 0 : HOOP.r * 0.01) },
+    uHoop: { value: new THREE.Vector2(d.hz - HOOP.back * 0.01, d.gd > 0 || d.plain ? 0 : HOOP.r * 0.01) },
     uSun: { value: dirOf(t.sunAz, t.sunEl) }, uSunCol: { value: vec(t.sunColor, t.sunPower) },
     uKey: { value: dirOf(t.keyAz, t.keyEl) }, uKeyCol: { value: vec(t.key, t.keyPower) },
     uAmbUp: { value: vec(t.sky, t.ambient) }, uAmbDn: { value: vec(t.ground, t.ambient * 0.8) },
@@ -387,7 +387,7 @@ export function buildShell(shape: import('../../sim/arena.ts').ArenaShape, t: Th
     }
     const fm = new THREE.Mesh(toGeo(fr), new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: plainVS, fragmentShader: COMMON_GLSL + FRAME_FS })); fm.name = 'goalframe'; group.add(fm);
   }
-  if (!goals) {
+  if (!goals && !shape.plain) {
     // hoops mode: a glowing ring with a net hanging to the floor in front of each end wall, the same shape the ball hits
     const r = HOOP.r * 0.01, tube = HOOP.tube * 0.01, y = HOOP.z * 0.01, SEG = 64, ringG = new Geo(), netG = new Geo();
     for (const sz of [1, -1]) {

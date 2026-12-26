@@ -1,7 +1,7 @@
 // Shared shapes between simulation, drawing, sound, menus, career and online play. Change with care.
 export type Team = 0 | 1;                       // 0 = blue (defends -y), 1 = orange
 export type ArenaId = 'sunset' | 'neon' | 'snow' | 'canyon' | 'orbital' | 'reef' | 'garden' | 'volcano';
-export type ModeId = 'soccar' | 'hoops' | 'puck' | 'power';
+export type ModeId = 'soccar' | 'hoops' | 'puck' | 'power' | 'derby' | 'king' | 'homing';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 // How a car looks. All ids come from src/content/cosmetics.ts and src/content/fxlist.ts. Looks never change physics.
@@ -20,7 +20,7 @@ export interface CarPose {
   touch: [boolean, boolean, boolean, boolean];  // wheel on a surface
   boosting: boolean; supersonic: boolean; sliding: boolean; ground: boolean; demoed: boolean;
 }
-export interface BallPose { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; vx: number; vy: number; vz: number; visible: boolean }
+export interface BallPose { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; vx: number; vy: number; vz: number; visible: boolean; team?: number /* side that touched it last, -1 = nobody */ }
 export interface Frame {
   t: number;                                    // match time in seconds, runs slower in slow motion
   ball: BallPose; cars: CarPose[];              // cars in the same order as the CarInfo list

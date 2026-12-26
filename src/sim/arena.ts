@@ -6,6 +6,7 @@ export interface ArenaShape {
   rCorner: number;                        // rounding where the corner planes meet the straight walls
   rFloor: number; rCeil: number;          // wall ramps
   goalW: number; goalH: number; goalD: number; goalR: number;  // goal half width, height, depth (0 = no goals)
+  plain?: boolean;                        // no goals and no hoops either
 }
 export const SOCCAR: ArenaShape = {
   hx: 4096, hy: 5120, h: 2048, corner: 8064, rCorner: 700, rFloor: 290, rCeil: 380,

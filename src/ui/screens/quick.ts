@@ -57,6 +57,7 @@ export const quick: ScreenFactory = (ui: UI): Screen => {
     draw(); ui.keepFocus(`[data-k="s${t}${i}"]`);
   };
   const go = () => { const r = quickRequest(q); if (![0, 1].every((t) => r.slots.some((s) => s.info.team === t))) { ui.toast('Each side needs at least one car.', { kind: 'bad' }); return; } save(); void ui.playThen(r, { info: quickInfo(q) }); };
+  const lengths = () => [{ v: 2, t: '2 minutes' }, { v: 3, t: '3 minutes' }, { v: 5, t: '5 minutes' }, { v: 7, t: '7 minutes' }, { v: 10, t: '10 minutes' }, { v: 0, t: q.mode === 'derby' ? 'First to 100 points' : q.mode === 'king' ? 'No time limit' : 'First to 5 goals' }];
   const twists = [{ v: '', t: 'None', note: 'Normal rules.' }, ...TWISTS.filter((t) => t.id !== 'mandown').map((t) => ({ v: t.id, t: t.name, note: t.text }))];
   put(arenas, h('button.ar.any', { 'data-id': 'any', onclick: () => { q.arena = 'any'; draw(); }, 'data-help': 'A different arena each time.' }, icon('dice'), h('span', null, 'Surprise me')), ARENAS.map((a) => h('button.ar', { 'data-id': a.id, onclick: () => { q.arena = a.id; draw(); }, 'data-help': a.blurb }, poster(a.id), h('span', null, a.name))));
   const opts = h('div.qk-o', { 'data-group': '' },
@@ -64,7 +65,7 @@ export const quick: ScreenFactory = (ui: UI): Screen => {
     stepper('Cars on each side', [1, 2, 3].map((n) => ({ v: n as 1 | 2 | 3, t: `${n} against ${n}` })), q.size, (v) => { q.size = v; draw(); }, 'Two a side is a good place to start.'),
     stepper('You play for', [{ v: 0, t: 'Blue' }, { v: 1, t: 'Orange' }, { v: 2, t: 'Nobody, just watch' }], q.watch ? 2 : q.team, (v) => { q.watch = v === 2; if (v < 2) q.team = v as Team; draw(); }),
     stepper('Bot level', [{ v: 0, t: lvText(0), note: 'Uses your skill rating, so games stay close.' }, ...Array.from({ length: 10 }, (_, k) => ({ v: k + 1, t: `${k + 1}  ${levelName(k + 1)}`, note: LEVEL_TEXT[k] }))], q.level, (v) => { q.level = v; draw(); }),
-    stepper('Length', [{ v: 2, t: '2 minutes' }, { v: 3, t: '3 minutes' }, { v: 5, t: '5 minutes' }, { v: 7, t: '7 minutes' }, { v: 10, t: '10 minutes' }, { v: 0, t: 'First to 5 goals' }], q.minutes, (v) => { q.minutes = v; save(); }),
+    stepper('Length', lengths(), q.minutes, (v) => { q.minutes = v; save(); }),
     stepper('Twist', twists, q.twist, (v) => { q.twist = v; save(); }));
   const el = ui.frame('Quick match', h('div.qk', null, h('div.qk-l', null, opts, h('div.btns', null, btn('Play', go, { kind: 'primary', icon: 'play', first: true, cls: 'go' }), btn('New bots', () => { const o = shuffled(CAST.map((_, i) => i)); let k = 0; for (const t of [0, 1]) for (let i = 0; i < 3; i++) q.seats[t][i] = seat(o[k++]); draw(); }, { icon: 'dice' }))), h('div.qk-r', null, teams, h('div', null, h('h3.h3', null, 'Arena'), arenas))));
   draw(); return { el };

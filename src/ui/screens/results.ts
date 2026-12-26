@@ -5,7 +5,7 @@ import type { MatchOutcome, MatchRequest } from '../../game/api';
 import type { QuickInfo, RankChange, ResultReport } from '../../career/index';
 import { btn, chip, coins } from '../controls';
 import { countUp, h, mmss, put, wait } from '../dom';
-import { kmh, tagName } from '../hud';
+import { COLUMNS, kmh, tagName } from '../hud';
 import { icon } from '../icons';
 import { profile } from '../profile';
 import { rankPanel } from '../rankbadge';
@@ -22,15 +22,16 @@ export const results: ScreenFactory = (ui, a: ResultsArg): Screen => {
   const won = o.finished && o.winner === o.myTeam, head = !o.finished ? (watching ? 'Match stopped' : 'You left early') : watching ? (o.winner < 0 ? 'Draw' : `${names[o.winner as 0 | 1]} win`) : o.winner < 0 ? 'Draw' : won ? 'You win' : 'You lose';
   let alive = true;
   const drill = o.drill, medals = ['No medal yet', 'Bronze medal', 'Silver medal', 'Gold medal'];
-  const stat = (i: number) => { const s = o.stats[i]; return [s.score, s.goals, s.assists, s.saves, s.shots, s.demos].map((v) => h('td', null, v)); };
-  const table = (t: 0 | 1) => h(`table.t.rs-t.t${t}`, null, h('thead', null, h('tr', null, h('th.l', null, h('b', null, names[t])), ['Points', 'Goals', 'Assists', 'Saves', 'Shots', 'Wrecks'].map((x) => h('th', null, x)))),
+  const cols = COLUMNS[r.mode] || COLUMNS.goals;
+  const stat = (i: number) => { const s = o.stats[i]; return cols.map(([, f]) => h('td', null, f(s))); };
+  const table = (t: 0 | 1) => h(`table.t.rs-t.t${t}`, null, h('thead', null, h('tr', null, h('th.l', null, h('b', null, names[t])), cols.map(([x]) => h('th', null, x)))),
     h('tbody', null, o.slots.map((s, i) => ({ s, i })).filter((x) => x.s.info.team === t).sort((x, y) => o.stats[y.i].score - o.stats[x.i].score).map(({ s, i }) => h('tr', { class: s.info.me ? 'on' : '' }, h('td.l', null, s.info.name, i === o.mvp && h('span.mvp', null, icon('crown'), 'MVP')), stat(i)))));
   const teamGoals = o.goals.map((g) => { const s = o.slots[g.scorer]; return h(`span.rs-g.t${g.team}`, null, h('b', null, mmss(g.time)), s ? s.info.name : 'Goal', g.own ? ' (own goal)' : '', h('small', null, `${kmh(g.speed)} km/h${g.tags[0] ? `, ${tagName(g.tags[0]).toLowerCase()}` : ''}`)); });
   const lv = h('div.me-lv.big'), lbar = h('i'), xp = h('b'), money = h('span'), extra = h('div.rs-n'), objs = h('div.rs-o');
   const goals = report ? report.goals.map((g) => ({ text: g.offer.text, done: g.done, pay: g.offer.coins, note: g.done ? '' : `${Math.floor(g.value)} of ${g.target}` })) : (r.objectives || []).map((x) => ({ text: x.text, done: !!o.objectives.find((d) => d.id === x.id)?.done, pay: 0, note: '' }));
   put(objs, goals.map((g) => h('div.obj', { class: g.done ? 'done' : 'failed' }, h('span.box', null, icon(g.done ? 'check' : 'cross')), h('span', null, g.text), g.pay ? (g.done ? coins(g.pay, true) : h('small', null, g.note)) : null)));
   const clips = (a.clips ??= ui.game.highlights()), full = a.full === undefined ? (a.full = ui.game.lastRecording()) : a.full;
-  if (a.coach === undefined) a.coach = drill || watching || r.kind === 'free' ? null : advice(a);
+  if (a.coach === undefined) a.coach = drill || watching || o.points || r.kind === 'free' ? null : advice(a);
   const coachBox = a.coach && h('div.slab.pad.hi.coach', { 'data-group': '' }, h('h3', null, icon('whistle'), 'Coach'), h('p.co-p', null, a.coach.praise),
     a.coach.tips.map((t) => { const x = (t.kind === 'drill' ? DRILLS : TUTORIALS).find((d) => d.id === t.target); return h('div.co-t', null, h('p', null, t.text), x && (r.kind === 'online' ? h('small', null, `Try "${x.name}" in Training.`) : btn(`${t.kind === 'drill' ? 'Drill' : 'Lesson'}: ${x.name}`, () => void (t.kind === 'drill' ? startDrill(ui, x.id, true) : startLesson(ui, x.id, true)), { icon: t.kind === 'drill' ? 'target' : 'info' }))); }));
   const watch = async () => { ui.go('replays', { clips, full, from: 'results' }); };

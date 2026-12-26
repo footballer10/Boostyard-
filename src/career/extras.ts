@@ -60,7 +60,7 @@ export function advanceChallenges(s: Save, r: MatchResult, goalsDone: number, no
 }
 // One special match a day, the same for everybody. Only the bot level follows the player, and the score takes that into account.
 export function dailyFixture(now = new Date()): Fixture {
-  const key = dateKey(now), r = rng('dailymatch', key), mode = r.chance(0.35) ? r.pick(['hoops', 'puck', 'power'] as ModeId[]) : 'soccar', size = mode === 'hoops' ? 2 : r.pick([1, 2, 2, 3] as Size[]);
+  const key = dateKey(now), r = rng('dailymatch', key), mode = r.chance(0.35) ? r.pick(['hoops', 'puck', 'power', 'derby', 'king', 'homing'] as ModeId[]) : 'soccar', size = mode === 'hoops' ? 2 : r.pick([1, 2, 2, 3] as Size[]);
   return { id: `daily:${key}`, source: 'daily', opp: `gen:day${key}`, label: 'Match of the day', size, arena: r.pick(ARENAS), minutes: 3, mode, twist: mode === 'soccar' ? r.pick(TWISTS.filter((t) => (t.minSize || 1) <= size)).id : undefined, round: 0 };
 }
 export const dailyScore = (r: MatchResult, level: number) => (r.forfeit ? 0 : Math.max(0, Math.round((r.me.score + (r.us - r.them) * 100 + (r.us > r.them ? 300 : 0)) * (0.5 + level / 10))));
@@ -74,6 +74,9 @@ export const CUPS: CupDef[] = [
   { id: 'ice', name: 'Frozen Puck Trophy', text: 'A flat puck on a floor with no manners.', size: 3, mode: 'puck', arena: 'snow', div: 2, fee: 100, coins: 800, title: 'Ice Cold' },
   { id: 'dry', name: 'The Dry Run', text: 'No boost pads. One tank per kickoff. Think first.', size: 2, twist: 'nopads', arena: 'canyon', div: 2, fee: 100, coins: 850, title: 'Economy Class' },
   { id: 'smash', name: 'Demolition Derby', text: 'Dodgem rules against teams that love dodgem rules.', size: 3, twist: 'dodgems', style: 'demo', arena: 'volcano', div: 3, fee: 120, coins: 950, title: 'Scrap Dealer' },
+  { id: 'boomerang', name: 'Boomerang Cup', text: 'The ball flies for whoever touched it last. Send it back.', size: 2, mode: 'homing', arena: 'orbital', div: 1, fee: 80, coins: 650, title: 'Return Policy' },
+  { id: 'crown', name: 'Borrowed Crown', text: 'Keep the golden ball close. Closer than that.', size: 2, mode: 'king', arena: 'garden', div: 2, fee: 100, coins: 800, title: 'Your Majesty' },
+  { id: 'scrap', name: 'Scrapyard Sunday', text: 'No ball at all. Just cars, corners and bad intentions.', size: 3, mode: 'derby', arena: 'canyon', style: 'demo', div: 3, fee: 120, coins: 950, title: 'Dent Collector' },
   { id: 'party', name: 'Party Trick Cup', text: 'A new power-up every few seconds. Bring a helmet.', size: 2, mode: 'power', arena: 'neon', div: 3, fee: 120, coins: 950, title: 'Party Animal' },
   { id: 'sky', name: 'Cloud Nine Cup', text: 'Spring shoes, and opponents who live in the air.', size: 2, twist: 'springs', style: 'aerial', arena: 'garden', div: 4, fee: 150, coins: 1100, title: 'Cloud Nine' },
   { id: 'gold', name: 'Golden Goal Grand Prix', text: 'Every match ends with the first goal. Every single one.', size: 3, twist: 'golden', arena: 'reef', div: 5, fee: 150, coins: 1100, title: 'Midas Touch' },
