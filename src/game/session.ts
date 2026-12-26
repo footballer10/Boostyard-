@@ -22,6 +22,7 @@ import type { Cue, TrialScript } from '../training/trials';
 import { clockText, TRIAL_MEDALS } from '../training/trials';
 import { Chatter } from './chatter';
 import { hornOf } from '../content/chatter';
+import { Pacer } from '../render/pace';
 
 export interface Script {          // drills and tutorials plug in here
   start(m: Match): void; tick(m: Match): void; event(e: SimEvent, m: Match): void; reset(m: Match): void;
@@ -52,7 +53,7 @@ export class Session {
   private mode: 'intro' | 'live' | 'replay' = 'intro'; private modeT = 0; private slowT = 0; private replay: { goal: Goal; t: number; from: number; to: number; ev: number; skip: number; armed: boolean } | null = null;
   private replayAt = -1; private pendingGoal: Goal | null = null; private hud: HudState; private overT = -1; private worst = 0; private resolve!: (o: MatchOutcome) => void;
   private p = { x: 0, y: 0, behind: false }; private canFlip = true; private recTick = 0; private excite = 0; private cine = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 }; private callCd = 0; private introCar = 0;
-  private outcome: MatchOutcome | null = null; private objectivesDone: boolean[]; private watchIdx = 0; private hudT = 0; private slowDraw = 0;
+  private outcome: MatchOutcome | null = null; private objectivesDone: boolean[]; private watchIdx = 0; private hudT = 0; private pace = new Pacer();
   readonly done: Promise<MatchOutcome>;
 
   constructor(public req: MatchRequest, private d: Deps, script: Script | null = null, net: NetLink | null = null) {
@@ -83,7 +84,7 @@ export class Session {
     this.mode = this.match.cfg.freeplay || this.net ? 'live' : 'intro'; hud.show(true); hud.event({ type: 'intro', request: req });   // show() clears the screen, so it comes first
     this.d.keys.enabled = true; this.d.keys.clear(); this.d.keys.onPress = (a) => this.press(a);
     this.last = performance.now();
-    const loop = (t: number) => { if (!this.alive) return; this.raf = requestAnimationFrame(loop); const cap = this.d.settings.graphics.maxFps; if (cap && t - this.slowDraw < 1000 / cap - 2) return; this.slowDraw = t; this.step(t); };
+    const loop = (t: number) => { if (!this.alive) return; this.raf = requestAnimationFrame(loop); if (this.pace.due(t, this.d.settings.graphics.maxFps)) this.step(t); };
     this.raf = requestAnimationFrame(loop);
     if (this.net) {
       // browsers stop drawing hidden tabs; a worker clock keeps the online match running for the others

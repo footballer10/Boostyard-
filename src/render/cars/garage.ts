@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { CarLook, CarPose, Quality, Team } from '../../game/types';
 import { CarModel } from './car';
+import { Pacer } from '../pace';
 import { TEAM_COLORS } from './paint';
 const POSE: CarPose = { x: 0, y: 0, z: 17, qx: 0, qy: 0, qz: Math.SQRT1_2, qw: Math.SQRT1_2, vx: 0, vy: 0, vz: 0, boost: 0, steer: 0, sus: [25.255, 25.255, 22.755, 22.755], touch: [true, true, true, true], boosting: false, supersonic: false, sliding: false, ground: true, demoed: false };
 interface Slot { car: CarModel; mirror: CarModel | null; holder: THREE.Group; flip: THREE.Group; look: string; team: Team; pose: CarPose }
@@ -14,7 +15,7 @@ export class Garage {
   private yaw = -0.62; private spin = 0.16; private tilt = 0; private raf = 0; private last = 0; private drag: { x: number; y: number; t: number } | null = null; private idle = 9;
   private lineup = false; private thumbCar: CarModel | null = null; private thumbs = new Map<string, string>(); private queue: Promise<unknown> = Promise.resolve(); private glow = new THREE.Color();
   private off: (() => void)[] = []; private gone = false;
-  autoRotate = true;
+  autoRotate = true; private pace = new Pacer();
 
   constructor(private canvas: HTMLCanvasElement, private quality: Quality) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -77,7 +78,7 @@ export class Garage {
     this.turn.rotation.y = this.yaw; this.frame(); for (const s of this.slots) { s.car.update(s.pose, dt, 0); s.mirror?.update(s.pose, dt, 0); }
     this.r.render(this.scene, this.cam);
   }
-  start() { if (this.raf || this.gone) return; this.last = performance.now(); const f = (t: number) => { this.raf = requestAnimationFrame(f); const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000)); this.last = t; this.draw(dt); }; this.raf = requestAnimationFrame(f); }
+  start() { if (this.raf || this.gone) return; this.last = performance.now(); const f = (t: number) => { this.raf = requestAnimationFrame(f); if (!this.pace.due(t, 60)) return; const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000)); this.last = t; this.draw(dt); }; this.raf = requestAnimationFrame(f); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   // Square picture of a car on a clear background (kept, so asking twice is free)
   thumbnail(look: CarLook, team: Team, size: number): Promise<string> {

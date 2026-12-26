@@ -54,6 +54,7 @@ export class Post {
     const k = Math.min(0.5, 540 / this.h); let w = this.w * k, h = this.h * k; for (let i = 0; i < c.levels; i++) { this.chain.push(new THREE.WebGLRenderTarget(Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })); w /= 2; h /= 2; }
     this.final.defines.BLOOM = c.levels ? 1 : 0; this.final.defines.FXAA = c.msaa ? 0 : 1; this.final.needsUpdate = true;
   }
+  get target() { return this.rt; }
   setSize(w: number, h: number, pixelRatio: number) { const a = Math.max(1, Math.round(w * pixelRatio)), b = Math.max(1, Math.round(h * pixelRatio)); if (a === this.w && b === this.h) return; this.w = a; this.h = b; this.build(); }
   setQuality(q: Quality) { if (q === this.quality) return; this.quality = q; this.build(); }
   flash(strength: number) { this.flashV = Math.max(this.flashV, access.calm ? strength * 0.1 : strength); }

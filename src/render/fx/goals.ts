@@ -94,11 +94,11 @@ function classic(g: G) {
 
 function fireworks(g: G) {
   const { q } = g, shells = Math.round(5 + 4 * clamp(g.k));
-  flash(g, 0, 8, [1.3, 1, 0.5], 1.2); floorGlow(g, 0, 16, [1.2, 0.7, 0.2], 0.8); bank(g, 0, 14, 7, 1.5, [0.55, 0.5, 0.5], [0.2, 0.2, 0.26], 1.6, 0.5);
-  sparks(g, 0, 60, 18, [1.8, 1.3, 0.5], [1.4, 0.4, 0.05], 0.07, 0.9);
+  flash(g, 0, 8, [1.3, 1, 0.5], 1.2); floorGlow(g, 0, 16, [1.2, 0.7, 0.2], 0.8); bank(g, 0.02, 34, 19, 3.2, g.hot, g.team, 1.7, 0.95, 0.1); ring(g, 0.02, 30, 1.1, g.hot, g.team, 0.9);
+  sparks(g, 0, 160, 34, [1.8, 1.3, 0.5], [1.4, 0.4, 0.05], 0.12, 1.4);
   for (let s = 0; s < shells; s++) {
     const f = shells > 1 ? s / (shells - 1) : 0.5, big = s === shells - 1, tx = big ? 0 : (f - 0.5) * 34 + rr(-2, 2), up = big ? 0.62 : 0.5 + rnd() * 0.12, t0 = big ? 0.95 : s * 0.13;
-    const H = big ? 14.5 : rr(8, 15.5), ez = g.in_ * (big ? 9 : rr(2, 14)), vy = H / up + 0.5 * 12 * up;
+    const H = big ? 13 : rr(6, 12), ez = g.in_ * (big ? 9 : rr(2, 14)), vy = H / up + 0.5 * 12 * up;
     const c = big ? g.hot : s % 3 === 0 ? g.team : pick(PARTY), c2 = s % 3 === 0 ? g.hot : pick(PARTY);
     arc(g, g.x + tx * 0.25, 0.3, g.z, (tx * 0.75) / up, vy, ez / up, -12, 0, t0, up, 12, 0.13, 0.4, RB.soft, [1.6, 1.1, 0.45], 1, 0.75);
     const X = g.x + tx, Y = 0.3 + H, Z = g.z + ez, T = t0 + up, kind = big ? 0 : s % 4, sp = big ? 19 : 13;

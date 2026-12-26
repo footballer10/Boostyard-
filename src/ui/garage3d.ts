@@ -1,4 +1,5 @@
 // The big car in the garage: a turntable for looks, a rolling road for boost trails, and goal explosions on repeat.
+import { Pacer } from '../render/pace';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { newFrame } from '../game/snapshot';
@@ -31,8 +32,9 @@ export class Turntable {
     if (show !== this.show) this.fx.clear(); this.look = look; this.team = team; this.show = show; this.car.setLook(look, team); this.info.look = look; this.info.team = team; if (fx) this.fx.setup([this.info]);
   }
   turn(d: number) { this.spin += d; }
+  private pace = new Pacer();
   private loop = (now: number) => {
-    this.raf = requestAnimationFrame(this.loop); const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now; this.t += dt; const { r, cam, canvas: cv, f, show } = this, p = f.cars[0];
+    this.raf = requestAnimationFrame(this.loop); if (!this.pace.due(now, 60)) return; const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now; this.t += dt; const { r, cam, canvas: cv, f, show } = this, p = f.cars[0];
     const dpr = Math.min(1.75, devicePixelRatio), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (!w || !h) return; if (cv.width !== w || cv.height !== h) { r.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, -w * 0.11, 0, w, h); }
     const drive = show === 'trail'; p.boosting = drive; p.supersonic = false; p.vy = drive ? 1500 : 0; this.y += p.vy * dt; if (this.y > 200000) { this.y = 0; this.fx.clear(); } p.y = this.y; p.steer = show === 'wheels' ? 0.45 : drive ? Math.sin(this.t) * 0.06 : 0.22; f.t = this.t;
     this.car.update(p, dt, this.t); const z = -this.y * 0.01; this.disc.position.z = z; this.road.position.z = z; this.disc.visible = !drive; this.road.visible = drive; this.fades[1].offset.y = (-z / 26) * 14 % 1; this.key.position.set(-4, 7, z - 4); this.key.target.position.set(0, 0, z);

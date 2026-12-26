@@ -94,6 +94,12 @@ export class Effects {
   /** Pieces written so far and pools currently drawn, for tests. */
   get stats() { let live = 0; for (const p of this.pools) if (p.mesh.visible) live++; return { pools: live, quads: this.q.spawned, goalQuads: this.gq.spawned }; }
 
+  /** Shows one empty piece of every pool, to have the graphics card get ready. Returns the way back. */
+  prime(): () => void {
+    const was = this.pools.map((p) => [p.mesh.visible, p.geo.instanceCount] as const); for (const p of this.pools) { p.mesh.visible = true; p.geo.instanceCount = Math.max(1, p.geo.instanceCount); }
+    return () => this.pools.forEach((p, i) => { [p.mesh.visible, p.geo.instanceCount] = was[i]; });
+  }
+
   private tick() { this.shared.uTime.value = this.time; for (const p of this.pools) p.time = this.time; }
 
   private pose(c: CarFx, p: CarPose) {

@@ -1,3 +1,4 @@
+import { Pacer } from '../render/pace';
 import { Bot } from '../bots/bot';
 import { makeBot } from '../bots/modes';
 import { GameAudio } from '../audio/audio';
@@ -86,9 +87,9 @@ class Backdrop {
     await this.view.setup(this.view.arenaId ?? arena, infos, w.arena.shape, w.pads); if (!this.alive) return;
     const cam = new ChaseCam(this.view.camera, { ...{ distance: 280, height: 110, angle: -4, fov: 90, stiffness: 0.4, swivel: 0.5, shake: 0, ballCam: true } }, new Arena());
     let A = new Float32Array(snapSize(4, w.pads.length)), B = new Float32Array(A.length); const f = newFrame(4, w.pads.length); capture(w, 0, A); capture(w, 0, B);
-    let last = performance.now(), acc = 0, t = 0, gone = 0;
+    let last = performance.now(), acc = 0, t = 0, gone = 0; const pace = new Pacer();
     const loop = (now: number) => {
-      if (!this.alive) return; this.raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; t += dt;
+      if (!this.alive) return; this.raf = requestAnimationFrame(loop); if (!pace.due(now, 60)) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; t += dt;
       let n = 0; while (acc >= 1 / 120 && n++ < 14) { acc -= 1 / 120; w.cars.forEach((c, i) => Object.assign(c.controls, bots[i].think(w))); w.step(); for (const e of w.events) { this.view.event(e, f); if (e.type === 'goal') this.view.goal('classic', e.team, e.x, e.y, e.z); } w.events.length = 0; if (w.ballGone && (gone += 1 / 120) > 3) { gone = 0; w.kickoff(); bots.forEach((b) => b.reset()); } [A, B] = [B, A]; capture(w, t, B); }
       blend(A, B, Math.min(1, acc * 120), f);
       const a = t * 0.05; cam.look(Math.cos(a) * 2700, Math.sin(a) * 3600, 900 + Math.sin(t * 0.11) * 300, f.ball.x * 0.25, f.ball.y * 0.25, 150, 72, dt);

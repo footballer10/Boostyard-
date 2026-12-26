@@ -46,6 +46,16 @@ export class View {
     if (key !== this.shapeKey) { await this.stage.load(arena, shape, pads); this.shapeKey = key; this.arenaId = arena; this.fx.under = this.stage.under; }
     await preloadBodies(infos.map((i) => i.look.body)); this.setCars(infos);
     this.ball.tint = 0; this.ball.setKind(kind); this.ball.setRadius(ballRadius); this.ball.setEnv(this.stage.env); this.ball.setTeamGlow(-1, 0);
+    await this.warm();
+  }
+  // Draws everything once behind the loading screen, effects included, so the first boost, wreck or goal doesn't make the picture stop.
+  private warmed = '';
+  private async warm() {
+    const key = this.quality + this.arenaId; this.rest = 2; if (key === this.warmed) return; this.warmed = key;
+    try {
+      const r = this.renderer; r.setRenderTarget(this.post.target); const ready = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null);
+      await Promise.race([ready, new Promise((ok) => setTimeout(ok, 4000))]); const back = this.fx.prime(); this.post.render(0); back();
+    } catch { /* then things get prepared when they are first seen */ }
   }
   // Team colours and softer flashes from the settings. New team colours need the arena, cars and trails to be built again.
   private last: Parameters<View['setup']> | null = null;
@@ -60,13 +70,13 @@ export class View {
     this.auto = q === 'auto'; const n = q === 'auto' ? guess() : q; this.scale = 1;
     if (n !== this.quality) this.applyQuality(n); this.resize();
   }
-  private applyQuality(q: Quality) { this.quality = q; this.stage.setQuality(q); this.fx.setQuality(q); this.ball.setQuality(q); for (const c of this.cars) { c.setQuality(q); c.setEnv(this.stage.env); } this.post.setQuality(q); }
+  private applyQuality(q: Quality) { this.quality = q; this.stage.setQuality(q); this.fx.setQuality(q); this.ball.setQuality(q); for (const c of this.cars) { c.setQuality(q); c.setEnv(this.stage.env); } this.post.setQuality(q); this.fresh = true; this.rest = 2; }
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || innerWidth), h = Math.max(1, this.canvas.clientHeight || innerHeight);
     const cap = this.quality === 'ultra' ? 5e6 : this.quality === 'high' ? 2.4e6 : this.quality === 'medium' ? 1.7e6 : 1.05e6;
     const pr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (w * h))) * this.scale;
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.post.setSize(w, h, pr);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.fresh = true;
   }
   private gates: TrialRings | null = null; private ghostCar: GhostCar | null = null; ghost: Frame['cars'][number] | null = null;
   // The car of an earlier run, drawn as light. Set `ghost` to its pose before each picture.
@@ -93,7 +103,14 @@ export class View {
     const o = this.camera.position, up = tv.set(0, 0.6, 0).applyQuaternion(m.group.quaternion), hx = -c.x * 0.01 + up.x - o.x, hy = c.z * 0.01 + up.y - o.y, hz = -c.y * 0.01 + up.z - o.z, bx = -f.ball.x * 0.01 - o.x, by = f.ball.z * 0.01 - o.y, bz = -f.ball.y * 0.01 - o.z;
     const h = Math.hypot(hx, hy, hz), b = Math.hypot(bx, by, bz), a = Math.acos(Math.min(1, (hx * bx + hy * by + hz * bz) / (h * b || 1))), need = Math.atan2(0.11, h) + Math.atan2(0.92, b); m.hide = b > h && a < need * (m.hide ? 1.15 : 1); this.clearTop = false;
   }
+  // A paused match is a still picture, so it is only drawn again when the camera moves (photo mode) or now and then.
+  private seen = new THREE.Matrix4(); private drawnAt = -1e9; private fresh = true;
+  private unchanged(dt: number, realDt: number): boolean {
+    const now = performance.now(); this.camera.updateMatrixWorld(); const same = dt === 0 && realDt === 0 && !this.fresh && now - this.drawnAt < 250 && this.seen.equals(this.camera.matrixWorld);
+    if (!same) { this.seen.copy(this.camera.matrixWorld); this.drawnAt = now; this.fresh = false; } return same;
+  }
   draw(f: Frame, dt: number, realDt: number) {
+    if (this.unchanged(dt, realDt)) return;
     this.time += dt;
     const mine = this.infos.findIndex((c) => c.me); if (mine >= 0) this.topper(mine, f);
     for (let i = 0; i < this.cars.length; i++) this.cars[i].update(f.cars[i], dt, this.time);
@@ -111,7 +128,7 @@ export class View {
     const c = this.camera, fov = c.fov;
     try {
       this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.post.setSize(w, h, 1);
-      c.aspect = w / h; c.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * tall) * 360) / Math.PI; c.updateProjectionMatrix(); this.draw(f, 0, 0); grab();
+      c.aspect = w / h; c.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * tall) * 360) / Math.PI; c.updateProjectionMatrix(); this.fresh = true; this.draw(f, 0, 0); grab();
     } finally { c.fov = fov; this.resize(); this.draw(f, 0, 0); }
   }
   event(e: SimEvent, f: Frame) {
@@ -125,24 +142,28 @@ export class View {
     v.applyMatrix4(this.camera.projectionMatrix); out.x = v.x * 0.5 + 0.5; out.y = 0.5 - v.y * 0.5; return out;
   }
   // Lowers the picture size first, then the detail, when the laptop can't hold the frame rate. Physics is never touched.
+  // Every change is followed by a pause, because the change itself costs a few slow frames that must not cause the next one.
+  private rest = 2; private lastRaise = -1e9;
   private watch(dt: number) {
     if (dt <= 0 || dt > 0.4 || document.hidden) return;
     this.acc += dt; this.frames++;
     if (this.acc < 1) return;
     this.fps = this.frames / this.acc; this.acc = 0; this.frames = 0;
-    if (!this.auto) return;
-    const now = performance.now();
-    if (this.fps < 54) { this.slow++; this.good = 0; } else { this.slow = 0; this.good++; }
-    // Some browsers hold the picture at a steady 30 when the laptop saves power. A plainer picture can't help then, so give the good one back.
-    if (this.capped && this.fps > 26) { this.slow = 0; return; }
-    if (this.slow >= 2) {
-      if (this.fps > 28.5 && this.fps < 31.5 && this.lastFps > 28.5 && this.lastFps < 31.5 && ++this.same >= 2) { this.capped = true; this.slow = 0; this.scale = 1; const [q] = this.before!; if (q !== this.quality) this.applyQuality(q); this.resize(); return; }
-      if (!this.before) this.before = [this.quality]; this.lastFps = this.fps; this.slow = 0; this.lastDrop = now;
-      if (this.scale > 0.72) { this.scale = Math.max(0.7, this.scale - (this.fps < 40 ? 0.2 : 0.1)); this.resize(); }
+    if (!this.auto) return; if (this.rest > 0) { this.rest--; return; }
+    const now = performance.now(), fps = this.fps;
+    if (fps < 53) { this.slow++; this.good = 0; } else { this.slow = 0; this.good++; }
+    // Some browsers hold the picture at a steady 30 when the laptop saves power, and some screens show 50. A plainer picture can't help then, so give the good one back.
+    if (this.capped && fps > 26) { this.slow = 0; return; }
+    if (this.slow >= 2 || (this.slow && fps < 36)) {
+      if (this.before && steady(fps) && Math.abs(fps - this.lastFps) < 1.5 && ++this.same >= 2) { this.capped = true; this.slow = 0; this.scale = 1; const [q] = this.before; if (q !== this.quality) this.applyQuality(q); this.resize(); return; }
+      if (!this.before) this.before = [this.quality]; this.lastFps = fps; this.slow = 0; this.lastDrop = now; if (now - this.lastRaise < 60000) this.raises = 9;      // going up again was a mistake: stay here
+      if (this.scale > 0.72) { this.scale = Math.max(0.7, this.scale - (fps < 42 ? 0.3 : 0.15)); this.resize(); }
       else { const i = ORDER.indexOf(this.quality); if (i > 0) { this.scale = 0.9; this.applyQuality(ORDER[i - 1]); this.resize(); } }
-    } else if (this.good > 25 && now - this.lastDrop > 40000 && this.scale < 1 && this.raises < 3) { this.good = 0; this.raises++; this.scale = Math.min(1, this.scale + 0.1); this.resize(); }
+      this.rest = Math.max(this.rest, 1);
+    } else if (this.good > 25 && now - this.lastDrop > 40000 && this.scale < 1 && this.raises < 3) { this.good = 0; this.raises++; this.lastRaise = now; this.scale = Math.min(1, this.scale + 0.1); this.resize(); this.rest = 1; }
   }
 }
+const steady = (fps: number) => Math.abs(fps - 30) < 1.5 || Math.abs(fps - 50) < 1.2;
 function guess(): Quality {
   try {
     const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return 'low';

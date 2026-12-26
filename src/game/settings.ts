@@ -11,7 +11,7 @@ export interface Settings {
 }
 export const defaultSettings = (): Settings => ({
   v: 1, input: defaultInput(), camera: defaultCamera(),
-  graphics: { quality: 'auto', maxFps: 0, showFps: false, colorblind: false, reduceFlashes: false },
+  graphics: { quality: 'auto', maxFps: 60, showFps: false, colorblind: false, reduceFlashes: false },
   volume: { master: 0.8, effects: 0.9, engine: 0.6, crowd: 0.7, music: 0.5, ui: 0.7 },
   hud: { scale: 1, names: true, ballArrow: true, hints: true, replays: true, chatter: true },
 });
