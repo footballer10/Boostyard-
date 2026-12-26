@@ -124,3 +124,7 @@
 .tl-r { justify-items: stretch; max-height: 100%; overflow: auto; } .tl-m { display: grid; grid-template-columns: repeat(4, 1fr); } .tl-m div { display: grid; justify-items: center; gap: .15rem; opacity: .5; } .tl-m .got { opacity: 1; } .tl-m b { font: 850 1.12rem/1.2 var(--display); } .tl-m small { color: var(--mist); font-weight: 600; } .m4 .i { color: #59e0ff; }
 .tl-b ol { margin: .4rem 0 0; padding-left: 1.5rem; line-height: 1.6; } .tl-b li span { float: right; }
 .rs-s b.t0, .rs-s b.t1 { padding-left: .16em; padding-right: .16em; }
+/* narrow windows: ten garage tabs still fit on one line */
+@media (max-width: 1240px) { .garage .tabs { gap: .1rem; } .garage .tab { padding: .6rem .7rem; } .garage .tab .i { display: none; } }
+.sw2 { box-shadow: inset 0 0 0 1px rgba(140, 150, 200, .55); }
+.co-g { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.6rem; } .rs-l > .coach { flex: none; padding-block: 1.1rem 1.2rem; }

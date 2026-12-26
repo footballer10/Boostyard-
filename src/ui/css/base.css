@@ -32,7 +32,7 @@ html { font-size: clamp(12.6px, min(1.111vw, 1.86vh), 23px); }
 .layer { position: absolute; inset: 0; pointer-events: auto; }
 .layer[inert] { pointer-events: none; }
 .scrim { position: absolute; inset: 0; background: var(--ink-9); opacity: 0; transition: opacity .3s; pointer-events: none; }
-.scrim.side { opacity: 1; background: linear-gradient(90deg, rgba(12, 16, 48, .93) 0, rgba(12, 16, 48, .8) 30%, rgba(12, 16, 48, 0) 62%), linear-gradient(0deg, rgba(12, 16, 48, .75), rgba(12, 16, 48, 0) 22%); }
+.scrim.side { opacity: 1; background: radial-gradient(ellipse 34rem 11rem at 100% 0, rgba(12, 16, 48, .88) 35%, rgba(12, 16, 48, 0) 100%), linear-gradient(90deg, rgba(12, 16, 48, .93) 0, rgba(12, 16, 48, .8) 30%, rgba(12, 16, 48, 0) 62%), linear-gradient(0deg, rgba(12, 16, 48, .75), rgba(12, 16, 48, 0) 22%); }
 .scrim.full { opacity: .86; }
 .scrim.solid { opacity: 1; }
 

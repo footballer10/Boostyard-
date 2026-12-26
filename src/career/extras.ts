@@ -42,7 +42,7 @@ export function challenges(s: Save, now = new Date()): { daily: Challenge[]; wee
 }
 function countOf(m: Count, r: MatchResult, goalsDone: number): number {
   const won = r.us > r.them;
-  return m === 'wins' ? +won : m === 'matches' ? 1 : m === 'teamGoals' ? r.goals.filter((g) => g.us).length : m === 'cleanSheets' ? +(won && r.them === 0) : m === 'matchGoals' ? goalsDone : m === 'bigWins' ? +(r.us - r.them >= 2) : r.me[m];
+  return m === 'wins' ? +won : m === 'matches' ? 1 : m === 'teamGoals' ? r.goals.filter((g) => g.us).length : m === 'cleanSheets' ? +(won && r.them === 0 && !r.points) : m === 'matchGoals' ? goalsDone : m === 'bigWins' ? +(r.us - r.them >= 2) : r.me[m];
 }
 export function advanceChallenges(s: Save, r: MatchResult, goalsDone: number, now: Date, news: News[]) {
   refreshChallenges(s, now);
@@ -73,7 +73,7 @@ export const CUPS: CupDef[] = [
   { id: 'moon', name: 'Moonlight Cup', text: 'Low gravity, big soft ball, no hurry.', size: 2, twist: 'moonball', arena: 'canyon', div: 1, fee: 80, coins: 650, title: 'Moon Walker' },
   { id: 'ice', name: 'Frozen Puck Trophy', text: 'A flat puck on a floor with no manners.', size: 3, mode: 'puck', arena: 'snow', div: 2, fee: 100, coins: 800, title: 'Ice Cold' },
   { id: 'dry', name: 'The Dry Run', text: 'No boost pads. One tank per kickoff. Think first.', size: 2, twist: 'nopads', arena: 'canyon', div: 2, fee: 100, coins: 850, title: 'Economy Class' },
-  { id: 'smash', name: 'Demolition Derby', text: 'Dodgem rules against teams that love dodgem rules.', size: 3, twist: 'dodgems', style: 'demo', arena: 'volcano', div: 3, fee: 120, coins: 950, title: 'Scrap Dealer' },
+  { id: 'smash', name: 'Dodgem Derby', text: 'Dodgem rules against teams that love dodgem rules.', size: 3, twist: 'dodgems', style: 'demo', arena: 'volcano', div: 3, fee: 120, coins: 950, title: 'Scrap Dealer' },
   { id: 'boomerang', name: 'Boomerang Cup', text: 'The ball flies for whoever touched it last. Send it back.', size: 2, mode: 'homing', arena: 'orbital', div: 1, fee: 80, coins: 650, title: 'Return Policy' },
   { id: 'crown', name: 'Borrowed Crown', text: 'Keep the golden ball close. Closer than that.', size: 2, mode: 'king', arena: 'garden', div: 2, fee: 100, coins: 800, title: 'Your Majesty' },
   { id: 'scrap', name: 'Scrapyard Sunday', text: 'No ball at all. Just cars, corners and bad intentions.', size: 3, mode: 'derby', arena: 'canyon', style: 'demo', div: 3, fee: 120, coins: 950, title: 'Dent Collector' },
@@ -191,8 +191,8 @@ export function addStats(s: Save, buckets: StatBucket[], r: MatchResult, news: N
   const won = r.us > r.them, m = r.me, run = scoreRun(r);
   for (const b of new Set<StatBucket>(['all', ...buckets])) {
     const t = s.stats[b]; for (const k of METRICS) t[k] += m[k];
-    t.matches++; t.seconds += r.seconds; t.goalsFor += r.us; t.goalsAgainst += r.them; t.mvps += +m.mvp; t.hatTricks += +(m.goals >= 3);
-    if (won) { t.wins++; t.overtimeWins += +r.overtime; t.cleanSheets += +(r.them === 0); t.comebacks += +(run.down > 0); } else t.losses++;
+    t.matches++; t.seconds += r.seconds; if (!r.points) { t.goalsFor += r.us; t.goalsAgainst += r.them; } t.mvps += +m.mvp; t.hatTricks += +(m.goals >= 3);
+    if (won) { t.wins++; t.overtimeWins += +r.overtime; t.cleanSheets += +(r.them === 0 && !r.points); t.comebacks += +(run.down > 0); } else t.losses++;
   }
   s.streak = won ? Math.max(0, s.streak) + 1 : Math.min(0, s.streak) - 1;
   const R = s.records, old = s.stats.all.matches > 5, mine = r.goals.filter((g) => g.us && g.by === 'me' && !g.own), first = mine.length ? mine[0].t : 0;
@@ -200,7 +200,7 @@ export function addStats(s: Save, buckets: StatBucket[], r: MatchResult, news: N
   up('mostGoals', m.goals, `${m.goals} goals in a match`); up('mostSaves', m.saves, `${m.saves} saves in a match`); up('mostAssists', m.assists, `${m.assists} assists in a match`); up('mostDemos', m.demos, `${m.demos} demolitions in a match`); up('mostTouches', m.touches, `${m.touches} touches in a match`);
   up('fastestGoal', m.fastestGoal, `Fastest goal: ${Math.round(m.fastestGoal)} km/h`); up('topBallSpeed', m.topBallSpeed, `Hardest hit: ${Math.round(m.topBallSpeed)} km/h`); if (m.topCarSpeed > R.topCarSpeed) R.topCarSpeed = Math.round(m.topCarSpeed);
   up('mostScore', m.score, `${m.score} points in a match`); if (m.supersonicTime > R.mostSupersonic) R.mostSupersonic = Math.round(m.supersonicTime);
-  if (won) { up('biggestWin', r.us - r.them, `Biggest win: ${r.us}-${r.them}`); up('bestComeback', run.down, `Won from ${run.down} behind`); up('longestStreak', s.streak, `${s.streak} wins in a row`); }
+  if (won) { if (!r.points) up('biggestWin', r.us - r.them, `Biggest win: ${r.us}-${r.them}`); up('bestComeback', run.down, `Won from ${run.down} behind`); up('longestStreak', s.streak, `${s.streak} wins in a row`); }
   if (mine.length && first > 0 && (!R.quickestGoal || first < R.quickestGoal)) { if (R.quickestGoal && old) news.push({ kind: 'record', title: 'New personal best', text: `Quickest goal: ${first.toFixed(1)} s`, good: true }); R.quickestGoal = Math.round(first * 10) / 10; }
 }
 export interface StatGroup { title: string; rows: { label: string; value: string }[] }

@@ -35,6 +35,7 @@ export interface GoalRecord {
 }
 export interface MatchResult {
   us: number; them: number;          // final score, including any starting score
+  points?: boolean;                  // demolition and king: us and them only say who won, there are no goals
   overtime: boolean;
   seconds: number;                   // match clock seconds played
   forfeit?: boolean;                 // the player left: counts as a loss

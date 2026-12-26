@@ -13,6 +13,7 @@ import { DRILLS, medalFor } from './training';
 const wide = (p: SVGSVGElement) => { p.setAttribute('preserveAspectRatio', 'xMidYMid slice'); return p; };
 export const newsList = (l: News[]) => h('div.rs-n', null, l.map((n) => h('div.nw', { class: n.item ? 'item' : n.good ? 'g' : 'b', 'data-r': n.item?.rarity }, icon(n.item ? 'star' : NEWS[n.kind] || 'news'), h('div', null, h('b', null, n.title), n.text && h('span', null, n.text)))));
 export async function tell(ui: UI, text: string, news: News[]) {
+  if (news.length === 1 && news[0].title === text && news[0].text && !news[0].item) { ui.toast(text, { kind: 'good', sub: news[0].text }); return; }      // nothing more to say than one line
   if (!news.length) { ui.toast(text, { kind: 'good' }); return; } if (news.some((n) => n.item)) ui.sound('unlock');
   await ui.dialog({ title: text.length < 34 ? text : 'What happened', text: text.length < 34 ? undefined : text, body: newsList(news.slice(0, 5)), buttons: [{ id: 'ok', label: 'Carry on', kind: 'primary' }] });
 }
@@ -30,7 +31,7 @@ export function briefing(s: MatchSetup, play: () => void, extra?: Node | null) {
   const people = (n: string, l: MatchSetup['opponents']) => l.length > 0 && h('div.slab.pad', null, h('h3', null, n), l.map((m) => h('div.of', null, h('span', null, m.name, m.captain && h('span.mvp', null, 'Captain')), h('small', null, STYLE_NAMES[m.style]))));
   return h('div.bf', null, h('div.bf-l', null, wide(poster(s.arena, 'bf-p')), h('div.bf-t', null, crest(t.short, s.colors.them, true), h('div', null, h('small', null, b.kicker), h('h2', null, t.name), h('p', null, `"${b.opponent.motto}"`))),
     h('div.bf-b', null, h('div.bf-k', null, stars(b.opponent.stars), chip(STYLE_NAMES[t.style]), chip(`${s.size} against ${s.size}`), chip(arenaName(s.arena)), chip(`${s.minutes} minutes`), mode && chip(mode.name, 'sun', mode.icon)), h('p', null, b.intro), h('p.bf-tip', null, icon('info'), h('span', null, b.tip)), b.opponent.record && h('p.note', null, b.opponent.record), b.quote && h('blockquote', null, h('p', null, b.quote.text), h('cite', null, b.quote.who)))),
-    h('div.bf-r', null, h('div.scroll', null, notes.map(([k, ic, text, n]) => text && h(`div.nw.${k}`, null, icon(ic), h('div', null, h('b', null, n), h('span', null, text)))),
+    h('div.bf-r', null, h('div.scroll', null, notes.map(([k, ic, text, n]) => text && h(`div.nw.${k}`, null, icon(ic), h('div', null, h('b', null, n), h('span', null, n && text.startsWith(`${n}: `) ? text.slice(n.length + 2) : text)))),
       h('div.slab.pad', null, h('h3', null, 'Match goals'), s.goals.map((g) => h('div.of', null, h('span', null, g.text), h('small', null, `+${g.xp} XP`), coins(g.coins)))), people('Your side', s.teammates), people('Their side', s.opponents)),
       h('div.btns', null, btn('Play', play, { kind: 'primary', icon: 'play', first: true, cls: 'go' }), extra)));
 }

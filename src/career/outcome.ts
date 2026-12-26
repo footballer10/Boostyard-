@@ -24,7 +24,7 @@ export function toMatchResult(o: Pick<MatchOutcome, 'finished' | 'score' | 'myTe
   const me = all.find((a) => a.s.info.me), id = me?.s.info.id ?? -1, ahead = o.score[t] - o.score[1 - t], us = o.points ? (ahead > 0 ? 1 : 0) : o.score[t], them = o.points ? (ahead < 0 ? 1 : 0) : o.score[1 - t] /* points are not goals: only the result counts in the books */, held = (f: (x: number) => boolean) => all.filter((a) => f(a.s.info.team)).reduce((n, a) => n + a.st.ballTime, 0);
   const a = held((x) => x === t), b = held((x) => x !== t);
   return {
-    us, them, overtime: o.overtime, seconds: o.seconds, forfeit: !o.finished, me: me?.st || emptyStats(),
+    us, them, ...(o.points ? { points: true } : {}), overtime: o.overtime, seconds: o.seconds, forfeit: !o.finished, me: me?.st || emptyStats(),
     mates: all.filter((x) => x.s.info.team === t && !x.s.info.me).map((x) => x.st), opponents: all.filter((x) => x.s.info.team !== t).map((x) => x.st),
     goals: o.goals.map((g) => ({ t: g.time, us: g.team === t, by: g.scorer === id ? 'me' : g.team === t && !g.own ? 'mate' : 'opp', assistMe: g.assist === id && id >= 0, aerial: g.tags.includes('aerial'), long: g.tags.includes('long'), own: g.own, speed: g.speed * KMH })),
     possession: a + b > 0 ? a / (a + b) : 0.5,
