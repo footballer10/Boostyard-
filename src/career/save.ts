@@ -4,7 +4,7 @@ import { DIVISIONS, leagueTeams, teamExists } from './divisions';
 import { emptySum, CUPS } from './extras';
 import { ATTRS, mateDef, ROSTER_MAX, signedMate } from './mates';
 import { blankFacts } from './scenes';
-import { fixLook } from './progress';
+import { catchUp, fixLook } from './progress';
 import { blankRanked, PLACE, TOP_STEP } from './ranked';
 import { hash } from './rng';
 import { getTwist } from './twists';
@@ -48,7 +48,7 @@ function repair(s: Save, raw: Obj): Save {
   s.xp = whole(s.xp, 0, 1e8); s.coins = whole(s.coins, 0, 1e8); s.fans = whole(s.fans, 0, 1e7); s.coinsEarned = Math.max(0, s.coinsEarned); s.rating = lim(s.rating, 440, 2300); s.ratingMatches = whole(s.ratingMatches, 0, 1e6); s.fixedLevel = whole(s.fixedLevel, 0, 10);
   s.owned = strs(s.owned).filter((k) => /^\w+:.+/.test(k));             // unknown ids are kept: they may belong to a newer version
   s.titles = strs(s.titles); if (s.title && !s.titles.includes(s.title)) s.title = '';
-  s.look = fixLook(s, s.look); s.released = strs(s.released); s.buffs = strs(s.buffs).filter((b) => ['sharp', 'scouted', 'doubleGoals', 'fired-up'].includes(b)) as Save['buffs'];
+  catchUp(s); s.look = fixLook(s, s.look); s.released = strs(s.released); s.buffs = strs(s.buffs).filter((b) => ['sharp', 'scouted', 'doubleGoals', 'fired-up'].includes(b)) as Save['buffs'];
   const seen = new Set<string>();
   s.roster = (s.roster as unknown[]).filter((m): m is Mate => isObj(m) && typeof m.id === 'string' && !!mateDef(m.id) && !seen.has(m.id) && !!seen.add(m.id)).slice(0, ROSTER_MAX).map((m) => {
     const base = signedMate(m.id, 0), x = { ...merge(base, m), name: base.name, bio: base.bio, personality: base.personality, style: base.style, potential: base.potential };

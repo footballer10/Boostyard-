@@ -1,6 +1,6 @@
 // Everything the menus need from the career, in one place.
 export * from './types';
-export { setCatalog, KINDS, KIND_NAMES, RARITIES, RARITY_NAMES, PRICES, LEVEL_CAP, allItems, itemsOf, getItem, itemId, unlockOf, defaultLook, lookFor } from './catalog';
+export { setCatalog, KINDS, EXTRAS, wears, KIND_NAMES, RARITIES, RARITY_NAMES, PRICES, LEVEL_CAP, allItems, itemsOf, getItem, itemId, unlockOf, defaultLook, lookFor } from './catalog';
 export { DIVISIONS, bossOf, getTeam, allTeams, STYLE_NAMES, STYLE_TEXT, STYLE_TIP, WEAKNESS_NAMES, WEAKNESS_TIP, starsOf } from './divisions';
 export type { Division } from './divisions';
 export { TWISTS, getTwist } from './twists';

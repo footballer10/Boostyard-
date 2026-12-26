@@ -5,7 +5,9 @@ export type ModeId = 'soccar' | 'hoops' | 'puck' | 'power';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 // How a car looks. All ids come from src/content/cosmetics.ts and src/content/fxlist.ts. Looks never change physics.
-export interface CarLook { body: string; paint: string; accent: string; wheels: string; trail: string; explosion: string }
+export interface CarLook { body: string; paint: string; accent: string; wheels: string; trail: string; explosion: string;
+  // Newer extras. Missing in old saves, old clips and from players on older versions: then the car simply has none.
+  decal?: string; topper?: string; plate?: string; plateText?: string; number?: number }
 
 export interface CarInfo { id: number; team: Team; name: string; look: CarLook; bot: boolean; me: boolean; title?: string; rank?: number /* solo rank step, for the intro card */ }
 

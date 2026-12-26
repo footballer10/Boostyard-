@@ -8,7 +8,7 @@ import type { SceneFacts } from './scenes';
 export type { Style, Weakness };
 export type Size = 1 | 2 | 3;
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-export type ItemKind = 'body' | 'paint' | 'accent' | 'wheels' | 'trail' | 'explosion';
+export type ItemKind = 'body' | 'paint' | 'accent' | 'wheels' | 'trail' | 'explosion' | 'decal' | 'plate' | 'topper';
 export interface Item { blurb?: string; kind: ItemKind; id: string; key: string; name: string; rarity: Rarity }   // key = `${kind}:${id}`, the form stored in save.owned
 
 // Same fields as the bots' own profile, plus who it is and what it looks like. level is 1..10 and may be a fraction.

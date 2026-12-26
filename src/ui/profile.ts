@@ -1,12 +1,12 @@
 // The local profile: wraps the career save, plus a few menu memories. Works without storage too (private windows).
 import { levelInfo, loadSave, newSave, owns, setCatalog } from '../career/index';
 import type { Experience, Save } from '../career/index';
-import { ACCENTS, BODIES, PAINTS, WHEELS_LIST } from '../content/cosmetics';
+import { ACCENTS, BODIES, DECALS, PAINTS, PLATES, TOPPERS, WHEELS_LIST } from '../content/cosmetics';
 import { EXPLOSIONS, TRAILS } from '../content/fxlist';
 import type { CarLook } from '../game/types';
 import { safeStore } from './dom';
 
-setCatalog({ bodies: BODIES, paints: PAINTS, accents: ACCENTS, wheels: WHEELS_LIST, trails: TRAILS, explosions: EXPLOSIONS });
+setCatalog({ bodies: BODIES, paints: PAINTS, accents: ACCENTS, wheels: WHEELS_LIST, trails: TRAILS, explosions: EXPLOSIONS, decals: DECALS, plates: PLATES, toppers: TOPPERS });
 const KEY = 'boostyard.save', UI_KEY = 'boostyard.ui';
 export interface UiMemory { onboarded: boolean; quick: Record<string, unknown>; seen: string[]; tab: Record<string, string>; medals: Record<string, { medal: number; best: number }>; lessons: string[]; side: 0 | 1; lobby?: object; coach?: string[][]; trials?: Record<string, { best: number; splits: number[] }>; shot?: { key: string; best: number; tries: number } }
 const parse = <T>(s: string | null): T | null => { try { return s ? (JSON.parse(s) as T) : null; } catch { return null; } };

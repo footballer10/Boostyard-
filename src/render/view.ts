@@ -15,6 +15,7 @@ import type { TrialRing } from './trialfx';
 
 // Puts arena, cars, ball, effects and picture finishing together, and keeps the picture smooth on slow laptops.
 const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
+const tv = new THREE.Vector3();
 export class View {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2600);
@@ -82,8 +83,16 @@ export class View {
       const q = r.material as THREE.MeshBasicMaterial; q.opacity = first ? 1 : 0.28; q.color.setRGB(first ? 0.6 : 0.4, first ? 2.2 : 0.8, first ? 1 : 0.9); first = false;
     }
   }
+  // While driving, the topper of your own car ducks away when the ball is right behind it on the screen. The session switches this on for the chase view only.
+  clearTop = false;
+  private topper(me: number, f: Frame) {
+    const c = f.cars[me], m = this.cars[me]; if (!this.clearTop || !f.ball.visible) { m.hide = this.clearTop = false; return; }
+    const o = this.camera.position, up = tv.set(0, 0.6, 0).applyQuaternion(m.group.quaternion), hx = -c.x * 0.01 + up.x - o.x, hy = c.z * 0.01 + up.y - o.y, hz = -c.y * 0.01 + up.z - o.z, bx = -f.ball.x * 0.01 - o.x, by = f.ball.z * 0.01 - o.y, bz = -f.ball.y * 0.01 - o.z;
+    const h = Math.hypot(hx, hy, hz), b = Math.hypot(bx, by, bz), a = Math.acos(Math.min(1, (hx * bx + hy * by + hz * bz) / (h * b || 1))), need = Math.atan2(0.11, h) + Math.atan2(0.92, b); m.hide = b > h && a < need * (m.hide ? 1.15 : 1); this.clearTop = false;
+  }
   draw(f: Frame, dt: number, realDt: number) {
     this.time += dt;
+    const mine = this.infos.findIndex((c) => c.me); if (mine >= 0) this.topper(mine, f);
     for (let i = 0; i < this.cars.length; i++) this.cars[i].update(f.cars[i], dt, this.time);
     this.ball.mesh.visible = f.ball.visible; this.ball.update(f.ball, dt);
     const me = this.infos.findIndex((c) => c.me), q = me >= 0 ? f.cars[me] : f.ball; this.stage.focus(q.x, q.y, q.z);

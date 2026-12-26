@@ -33,7 +33,7 @@ export class TrialRings {
 export class GhostCar {
   private car: CarModel; private mat: THREE.ShaderMaterial; private from = new THREE.Vector3();
   constructor(private scene: THREE.Scene, info: CarInfo, quality: Quality, tint: [number, number, number]) {
-    this.car = new CarModel(info, quality); this.mat = new THREE.ShaderMaterial({
+    this.car = new CarModel({ ...info, look: { ...info.look, decal: 'none', topper: 'none', plate: 'none' } }, quality); this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uC: { value: new THREE.Color(...tint) }, uA: { value: 1 } },
       vertexShader: 'varying vec3 vN, vV; void main() { vec4 p = vec4(position, 1.0); vec3 n = normal;\n#ifdef USE_INSTANCING\n p = instanceMatrix * p; n = mat3(instanceMatrix) * n;\n#endif\n vec4 e = modelViewMatrix * p; vN = normalMatrix * n; vV = -e.xyz; gl_Position = projectionMatrix * e; }',
       fragmentShader: 'varying vec3 vN, vV; uniform vec3 uC; uniform float uA; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC * (0.2 + 1.5 * pow(f, 1.8)), uA * (0.16 + 0.84 * f)); }',

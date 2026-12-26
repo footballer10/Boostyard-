@@ -81,6 +81,49 @@ export const WHEELS_LIST: Item[] = [
   { id: 'halo', name: 'Halo', rarity: 'legendary', blurb: 'A ring of light where the hub should be.' },
 ];
 
+// Drawn over the body paint in the trim colour, worked out in the car's own space (see render/cars/decals.ts).
+export const DECALS: Item[] = [
+  { id: 'none', name: 'No decal', rarity: 'common' },
+  { id: 'racing', name: 'Racing Stripes', rarity: 'common', blurb: 'Two fat lines from nose to tail. Adds speed, according to people who own them.' },
+  { id: 'checks', name: 'Taxi Checks', rarity: 'common', blurb: 'A checked belt all the way round. You may be waved at.' },
+  { id: 'waves', name: 'High Tide', rarity: 'common', blurb: 'The sea, up to the door handles.' },
+  { id: 'number', name: 'Race Number', rarity: 'rare', blurb: 'A proper roundel with a number you pick yourself.' },
+  { id: 'stars', name: 'Starstruck', rarity: 'rare', blurb: 'Handfuls of stars, thrown with love.' },
+  { id: 'splat', name: 'Paint Fight', rarity: 'rare', blurb: 'You should see the other car.' },
+  { id: 'camo', name: 'Hide and Seek', rarity: 'rare', blurb: 'Two shades of sneaky. Less useful next to a glowing ball.' },
+  { id: 'flames', name: 'Hot Nose', rarity: 'epic', blurb: 'Long flames licking back from the front bumper.' },
+  { id: 'lightning', name: 'Storm Front', rarity: 'epic', blurb: 'Bolts down both sides and over the top.' },
+  { id: 'circuit', name: 'Motherboard', rarity: 'legendary', blurb: 'Glowing tracks and solder dots. Please do not get it wet.' },
+];
+export const PLATES: Item[] = [
+  { id: 'none', name: 'No plate', rarity: 'common' },
+  { id: 'classic', name: 'Clean White', rarity: 'common', blurb: 'Dark letters on white, with a strip in your team colour.' },
+  { id: 'sunny', name: 'Sunshine', rarity: 'common', blurb: 'Big black letters on yellow.' },
+  { id: 'club', name: 'Club Colours', rarity: 'rare', blurb: 'White letters on your team colour.' },
+  { id: 'midnight', name: 'Midnight', rarity: 'epic', blurb: 'Glowing letters in your trim colour.' },
+  { id: 'trophy', name: 'Trophy Room', rarity: 'legendary', blurb: 'Dark letters on polished gold.' },
+];
+export const TOPPERS: Item[] = [
+  { id: 'none', name: 'Nothing on top', rarity: 'common' },
+  { id: 'cone', name: 'Borrowed Cone', rarity: 'common', blurb: 'It will be returned. Probably.' },
+  { id: 'flag', name: 'Little Flag', rarity: 'common', blurb: 'Your team colour, waving at everyone.' },
+  { id: 'party', name: 'Party Hat', rarity: 'common', blurb: 'It is always somebody\'s birthday.' },
+  { id: 'duck', name: 'Rubber Duck', rarity: 'rare', blurb: 'Good listener. Terrible navigator.' },
+  { id: 'propeller', name: 'Propeller Cap', rarity: 'rare', blurb: 'Spins faster when you do. Does not help you fly.' },
+  { id: 'fin', name: 'Shark Fin', rarity: 'rare', blurb: 'Best seen from in front, coming closer.' },
+  { id: 'cactus', name: 'Desk Cactus', rarity: 'epic', blurb: 'Needs one drop of water a year and no hugs.' },
+  { id: 'pizza', name: 'Last Slice', rarity: 'epic', blurb: 'Nobody else was going to eat it.' },
+  { id: 'dish', name: 'Big Ears', rarity: 'epic', blurb: 'A satellite dish. Picks up the football and one cooking channel.' },
+  { id: 'crown', name: 'Heavy Crown', rarity: 'legendary', blurb: 'For drivers who bow to nobody and brake for few.' },
+];
+// Short words players may write on their own car. Only plain letters and numbers, so nothing odd can be drawn; a few rude words are refused.
+const RUDE = /FUCK|FUK|FUCC|SHIT|CUNT|NIGG|NIGA|FAGG|^FAG|BITCH|WANK|TWAT|DICK|COCK(?!ER|PIT)|PENIS|VAGIN|PUSSY|^RAPE|RAPIST|NAZI|HITLER|SLUT|WHORE|PORN|^CUM$|^SEX|^ARSE|^ASS$|ASSHO|TITS|BOOBS|PAKI|KKK|^HH?88$|^1488$|RETARD|SPIC$|KIKE/;
+export const plateChars = (t: unknown) => (typeof t === 'string' ? t.slice(0, 60).toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '').slice(0, 6) : '');
+export const plateRude = (t: string) => { const a = plateChars(t); return RUDE.test(a) || RUDE.test(a.replace(/0/g, 'O').replace(/1/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/5/g, 'S').replace(/7/g, 'T')); };
+// What is really drawn, whatever arrived from a save, a clip or another player.
+export const plateWords = (t: unknown) => { const a = plateChars(t); return a && !plateRude(a) ? a : 'BOOST'; };
+export const raceNumber = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(99, Math.round(n))) : 7);
+
 export const DEFAULT_LOOKS: { blue: CarLook; orange: CarLook } = {
   blue: { body: 'kicker', paint: 'team', accent: 'white', wheels: 'fiver', trail: 'classic', explosion: 'classic' },
   orange: { body: 'kicker', paint: 'team', accent: 'white', wheels: 'fiver', trail: 'classic', explosion: 'classic' },

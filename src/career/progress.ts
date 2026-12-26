@@ -1,6 +1,7 @@
 // Levels, coins, items, titles and the shop.
 import type { CarLook } from '../game/types';
-import { allItems, defaultLook, getItem, itemId, itemsFrom, KINDS, LEVEL_CAP, PRICES, unlockOf } from './catalog';
+import { plateChars, plateRude, raceNumber } from '../content/cosmetics';
+import { allItems, defaultLook, EXTRAS, getItem, itemId, itemsFrom, KINDS, LEVEL_CAP, PRICES, unlockOf, wears } from './catalog';
 import { DIVISIONS } from './divisions';
 import { ATTRS, growMate, shiftMood } from './mates';
 import { hash, rng } from './rng';
@@ -46,10 +47,15 @@ export function howToGet(key: string): string {
   const u = unlockOf(key);
   return u.by === 'free' ? 'Yours from the start' : u.by === 'level' ? `Reach level ${u.level}` : u.by === 'boss' ? `Beat the boss of the ${DIVISIONS[u.division].name}` : u.by === 'medal' ? `Win a gold medal in the ${DIVISIONS[u.division].name}` : u.by === 'cup' ? 'Win a special cup' : u.by === 'prestige' ? `Win the championship on encore ${u.n}` : 'In the shop, or as a match present';
 }
-export const garage = (s: Save, kind: ItemKind): GarageItem[] => allItems().filter((i) => i.kind === kind).map((item) => ({ item, owned: owns(s, item.key), equipped: s.look[kind] === item.id, how: howToGet(item.key) }));
+export const garage = (s: Save, kind: ItemKind): GarageItem[] => allItems().filter((i) => i.kind === kind).map((item) => ({ item, owned: owns(s, item.key), equipped: wears(s.look, kind) === item.id, how: howToGet(item.key) }));
 export function equip(s: Save, kind: ItemKind, id: string): boolean { if (!itemId(kind, id) || !owns(s, `${kind}:${id}`)) return false; s.look = { ...s.look, [kind]: id }; return true; }
 export function setTitle(s: Save, t: string): boolean { if (t && !s.titles.includes(t)) return false; s.title = t; return true; }
-export const fixLook = (s: Save, l: Partial<CarLook> | undefined): CarLook => { const d = defaultLook(); for (const k of KINDS) { const id = l?.[k]; if (typeof id === 'string' && itemId(k, id) && owns(s, `${k}:${id}`)) d[k] = id; } return d; };
+export const fixLook = (s: Save, l: Partial<CarLook> | undefined): CarLook => { const d = defaultLook(); for (const k of KINDS) { const id = l?.[k]; if (typeof id === 'string' && itemId(k, id) && owns(s, `${k}:${id}`)) d[k] = id; } const t = plateChars(l?.plateText); d.plateText = plateRude(t) ? '' : t; d.number = raceNumber(l?.number); return d; };
+// Decals, plates and toppers arrived later: whoever already passed the level or beat the boss gets them now.
+export function catchUp(s: Save) {
+  const l = levelInfo(s.xp).level, h = (Array.isArray(s.career.history) ? s.career.history : []) as { division?: number; medal?: string }[], won = (d: number, gold: boolean) => h.some((x) => x?.division === d && (!gold || x.medal === 'gold'));
+  for (const i of allItems()) { const u = unlockOf(i.key); if (EXTRAS.includes(i.kind) && !owns(s, i.key) && ((u.by === 'level' && u.level <= l) || (u.by === 'boss' && won(u.division, false)) || (u.by === 'medal' && won(u.division, true)))) s.owned.push(i.key); }
+}
 
 // ---- shop: six items and two services, new every day ----
 export const dateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

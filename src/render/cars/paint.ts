@@ -5,8 +5,12 @@ import type { CarLook, Quality, Team } from '../../game/types';
 import { PAINTS, ACCENTS, type Paint } from '../../content/cosmetics';
 import { M, SLOTS } from './mats';
 import { maskTexture } from './panels';
+import { DECAL_GLSL, DECAL_IDS, numberTexture } from './decals';
+import { raceNumber } from '../../content/cosmetics';
+import { fitOf } from './fit';
 export { TEAM_COLORS } from '../palette';
-interface U { uPal: { value: THREE.Vector4[] }; uPar: { value: THREE.Vector4[] }; uSecond: { value: THREE.Color }; uTeam: { value: THREE.Color }; uFx: { value: THREE.Vector4 }; uMask: { value: THREE.Texture | null }; uDim: { value: number } }
+interface U { uPal: { value: THREE.Vector4[] }; uPar: { value: THREE.Vector4[] }; uSecond: { value: THREE.Color }; uTeam: { value: THREE.Color }; uFx: { value: THREE.Vector4 }; uMask: { value: THREE.Texture | null }; uDim: { value: number };
+  uDecal: { value: number }; uTrim: { value: THREE.Color }; uEnds: { value: THREE.Vector4 }; uSpot: { value: THREE.Vector4 }; uSpot2: { value: THREE.Vector3 }; uNumber: { value: THREE.Texture | null }; uOwn: { value: number } }
 export type CarMaterial = THREE.MeshStandardMaterial & { u: U };
 const tmp = new THREE.Color();
 
@@ -15,18 +19,21 @@ export function makeMaterial(q: Quality): CarMaterial {
   const m = (coat ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.045 }) : new THREE.MeshStandardMaterial()) as unknown as CarMaterial;
   m.metalness = 1; m.roughness = 1; m.color.set('#ffffff');
   const vec = () => Array.from({ length: SLOTS }, () => new THREE.Vector4());
-  const u: U = m.u = { uPal: { value: vec() }, uPar: { value: vec() }, uSecond: { value: new THREE.Color() }, uTeam: { value: new THREE.Color() }, uFx: { value: new THREE.Vector4() }, uMask: { value: null }, uDim: { value: 1 } };
+  const u: U = m.u = { uPal: { value: vec() }, uPar: { value: vec() }, uSecond: { value: new THREE.Color() }, uTeam: { value: new THREE.Color() }, uFx: { value: new THREE.Vector4() }, uMask: { value: null }, uDim: { value: 1 },
+    uDecal: { value: 0 }, uTrim: { value: new THREE.Color() }, uEnds: { value: new THREE.Vector4() }, uSpot: { value: new THREE.Vector4() }, uSpot2: { value: new THREE.Vector3() }, uNumber: { value: null }, uOwn: { value: 0 } };
   m.defines = { ...m.defines, ...(coat ? { CAR_COAT: '' } : {}), };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aData; uniform vec4 uPal[${SLOTS}]; uniform vec4 uPar[${SLOTS}];
-      varying vec4 vPal; varying vec4 vPar; varying vec3 vCar; varying vec2 vMuv;`)
+      varying vec4 vPal; varying vec4 vPar; varying vec3 vCar; varying vec2 vMuv; varying vec3 vObj; varying vec3 vObN; varying float vSkin;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      int slot = int(aData.x + 0.5); vPal = uPal[slot]; vPar = uPar[slot]; vCar = vec3(aData.y / 255.0, slot == ${M.PAINT} ? 1.0 : 0.0, slot <= ${M.TEAM} ? 1.0 : 0.0); vMuv = uv;`);
+      int slot = int(aData.x + 0.5); vPal = uPal[slot]; vPar = uPar[slot]; vCar = vec3(aData.y / 255.0, slot == ${M.PAINT} ? 1.0 : 0.0, slot <= ${M.TEAM} ? 1.0 : 0.0); vMuv = uv;
+      vObj = position * 100.0; vObN = normal; vSkin = slot <= ${M.TEAM} ? 1.0 : 0.0;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vPal; varying vec4 vPar; varying vec3 vCar; varying vec2 vMuv;
-      uniform sampler2D uMask; uniform vec3 uSecond; uniform vec3 uTeam; uniform vec4 uFx; uniform float uDim; vec3 carGlow;`)
+      uniform sampler2D uMask; uniform vec3 uSecond; uniform vec3 uTeam; uniform vec4 uFx; uniform float uDim; vec3 carGlow; float sticker; varying float vSkin;
+${DECAL_GLSL}`)
       .replace('#include <color_fragment>', `vec3 mk = texture2D(uMask, vMuv).rgb; float body = vCar.y;
       vec3 base = vPal.rgb; carGlow = vPal.rgb * vPal.w;
       float ndv0 = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
@@ -34,10 +41,15 @@ export function makeMaterial(q: Quality): CarMaterial {
       vec3 pb = mix(base, uSecond, pat * uFx.y);
       pb = mix(pb, uSecond, uFx.x * pow(1.0 - ndv0, 1.5));
       carGlow += body * uFx.z * uSecond * pat;
-      pb = mix(pb, uTeam, smoothstep(0.3, 0.7, mk.b));
+      vec3 dc = vec3(0.0); if (uDecal > 0) { dc = decal(mk.rg); dc *= uDecal == 4 ? vSkin : body; }
+      sticker = max(dc.x, uDecal == 4 ? dc.y : 0.0);
+      pb = mix(pb, uTeam, smoothstep(0.3, 0.7, mk.b) * (1.0 - uOwn * dc.x));   // on team paint the decal may cross the team areas
+      vec3 dark = uDecal == 4 ? (dot(uTrim, vec3(0.3, 0.6, 0.1)) > 0.16 ? vec3(0.012, 0.014, 0.02) : vec3(0.9)) : pb * 0.42;
+      if (uDecal == 4) base = mix(base, mix(uTrim, dark, dc.y), sticker * (1.0 - body)); else pb = mix(pb, dark, dc.y);
+      pb = mix(pb, uTrim, dc.x); if (uDecal == 4) pb = mix(pb, dark, dc.y); carGlow += uTrim * dc.z;
       base = mix(base, pb, body) * mix(1.0, mix(0.22, 1.0, mk.r), body);
       diffuseColor.rgb = base; diffuseColor.rgb *= uDim;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPar.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPar.y;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vPar.x, 0.36, sticker);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPar.y * (1.0 - 0.9 * sticker);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += carGlow + diffuseColor.rgb * vCar.z * 0.13;'   // a little fill so team colours never go dark in shade
 )
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -77,7 +89,9 @@ export function applyLook(m: CarMaterial, look: CarLook, team: Team, q: Quality)
   set(u, M.SEAT, '#23262c', 0, 0.7, 0, 0);
   set(u, M.WELL, '#0a0b0d', 0, 0.9, 0, 0);
   u.uTeam.value.set(tc); u.uSecond.value.set(p.second ?? accent);
-  const pat = p.pattern ?? 'none';
+  // a decal takes the place of a pattern that belongs to the paint, so the two never fight
+  const decal = Math.max(0, DECAL_IDS.indexOf(look.decal ?? 'none')), pat = decal && p.pattern !== 'fade' ? 'none' : p.pattern ?? 'none', fit = fitOf(look.body);
+  u.uDecal.value = decal; u.uTrim.value.set(accent); u.uOwn.value = p.color === 'team' ? 1 : 0; u.uEnds.value.set(...fit.tail, ...fit.nose); u.uSpot.value.set(...fit.side, fit.half); u.uSpot2.value.set(...fit.lid, fit.belt); u.uNumber.value = decal === 4 ? numberTexture(raceNumber(look.number)) : null;
   u.uFx.value.set(p.finish === 'pearl' ? 0.95 : 0, pat === 'none' ? 0 : 1, p.finish === 'neon' ? 1.3 : 0, pat === 'fade' ? 1 : 0);
   u.uMask.value = maskTexture(look.body, pat, q === 'low' ? 512 : q === 'medium' ? 1024 : 2048);
 }

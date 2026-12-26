@@ -7,7 +7,7 @@ import { CarModel } from '../render/cars/car';
 import { Effects } from '../render/fx/fx';
 import { calm } from './dom';
 
-export type Show = 'car' | 'wheels' | 'trail' | 'explosion';
+export type Show = 'car' | 'wheels' | 'plate' | 'topper' | 'trail' | 'explosion';
 export class Turntable {
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 400); private car: CarModel; private fx: Effects; private f = newFrame(1, 0);
   private raf = 0; private last = 0; private t = 0; private boom = 0; private spin = 0.6; private show: Show = 'car'; private y = 0; private env: THREE.Texture; private disc: THREE.Mesh; private road: THREE.Mesh; private c = { a: 0.6, d: 6.2, h: 1.2 }; private info; private fades: THREE.Texture[] = [];
@@ -37,8 +37,8 @@ export class Turntable {
     const drive = show === 'trail'; p.boosting = drive; p.supersonic = false; p.vy = drive ? 1500 : 0; this.y += p.vy * dt; if (this.y > 200000) { this.y = 0; this.fx.clear(); } p.y = this.y; p.steer = show === 'wheels' ? 0.45 : drive ? Math.sin(this.t) * 0.06 : 0.22; f.t = this.t;
     this.car.update(p, dt, this.t); const z = -this.y * 0.01; this.disc.position.z = z; this.road.position.z = z; this.disc.visible = !drive; this.road.visible = drive; this.fades[1].offset.y = (-z / 26) * 14 % 1; this.key.position.set(-4, 7, z - 4); this.key.target.position.set(0, 0, z);
     if (!calm() && !drive && show !== 'explosion') this.spin += dt * 0.28;
-    const want = show === 'car' ? { a: this.spin, d: 5.9, h: 1.45 } : show === 'wheels' ? { a: 1.25, d: 4.2, h: 0.6 } : drive ? { a: 2.45, d: 11, h: 2.3 } : { a: 0.5, d: 26, h: 5 }, k = 1 - Math.exp(-5 * dt); for (const q of ['a', 'd', 'h'] as const) this.c[q] += (want[q] - this.c[q]) * k; if (show === 'wheels') this.spin = this.c.a;
-    cam.position.set(Math.sin(this.c.a) * this.c.d, this.c.h, z - Math.cos(this.c.a) * this.c.d); cam.lookAt(0, drive ? 0.5 : show === 'explosion' ? 3 : 0.32, z + (drive ? 1.8 : 0)); cam.updateMatrixWorld();
+    const want = show === 'car' ? { a: this.spin, d: 5.9, h: 1.45 } : show === 'wheels' ? { a: 1.25, d: 4.2, h: 0.6 } : show === 'plate' ? { a: Math.PI + 0.42 + Math.sin(this.t * 0.5) * 0.25, d: 4.3, h: 1.15 } : show === 'topper' ? { a: this.spin, d: 4.9, h: 1.7 } : drive ? { a: 2.45, d: 11, h: 2.3 } : { a: 0.5, d: 26, h: 5 }, k = 1 - Math.exp(-5 * dt); for (const q of ['a', 'd', 'h'] as const) this.c[q] += (want[q] - this.c[q]) * k; if (show === 'wheels' || show === 'plate') this.spin = this.c.a;
+    cam.position.set(Math.sin(this.c.a) * this.c.d, this.c.h, z - Math.cos(this.c.a) * this.c.d); cam.lookAt(0, drive ? 0.5 : show === 'explosion' ? 3 : show === 'topper' ? 0.5 : 0.32, z + (drive ? 1.8 : 0)); cam.updateMatrixWorld();
     if (show === 'explosion' && (this.boom -= dt) <= 0) { this.boom = 4; this.fx.goal(this.look.explosion, this.team, 0, 300, 250); }
     this.scene.updateMatrixWorld(); this.fx.update(f, dt, cam, [this.car.nozzle]); r.render(this.scene, cam);
   };

@@ -274,7 +274,7 @@ export class Session {
     this.cam.lookBack = this.me >= 0 && this.d.keys.down('lookBack');
     const c = f.cars[i];
     if (c.demoed) { this.cam.look(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z, f.ball.x, f.ball.y, f.ball.z, 95, dt); return; }
-    this.cam.follow(c, f.ball, dt);
+    this.cam.follow(c, f.ball, dt); this.d.view.clearTop = i === this.me;
   }
   private intro(dt: number) {
     const len = 4.6, t = this.modeT, f = this.frame; blend(this.A, this.B, 1, f);

@@ -2,6 +2,7 @@
 // Coordinates are game units: the pitch is 8192 wide (x) and 10240 long (y), goals at y = 5120 and -5120. Angles in degrees, 90 = towards the far goal.
 import type { Act, Beat, SceneDef, Shot, V2 } from '../game/scene';
 import type { ArenaId, CarLook } from '../game/types';
+import { signature } from '../content/chatter';
 import { lookFor } from './catalog';
 import { bossOf, DIVISIONS, getTeam } from './divisions';
 import { ME, table } from './league';
@@ -51,8 +52,8 @@ export function storyList(s: Save): StoryEntry[] {
 const RIVAL_TITLES = ['The notebook', 'Page twelve', 'Next door', 'The man in the coat', 'By heart', 'One last match'];
 
 // ---- the cast ----
-export const GRAN: CarLook = { body: 'comet', paint: 'racer', accent: 'gold', wheels: 'dish', trail: 'classic', explosion: 'classic' };
-const VANTAGE: CarLook = { body: 'nimbus', paint: 'ink', accent: 'gold', wheels: 'aero', trail: 'classic', explosion: 'classic' };
+export const GRAN: CarLook = { body: 'comet', paint: 'racer', accent: 'gold', wheels: 'dish', trail: 'classic', explosion: 'classic', decal: 'number', number: 62, plate: 'classic', plateText: 'GRAN' };
+const VANTAGE: CarLook = { body: 'nimbus', paint: 'ink', accent: 'gold', wheels: 'aero', trail: 'classic', explosion: 'classic', plate: 'trophy', plateText: 'VV1' };
 // In a match everybody wears team colours, so that sides are clear. In scenes the characters bring their own car.
 type Wear = Partial<CarLook>;
 const BOSS_LOOK: Wear[] = [
@@ -61,7 +62,7 @@ const BOSS_LOOK: Wear[] = [
 const TWIN: Record<string, Wear> = { 'Little Dolores': { body: 'kicker' }, 'Medium Dolores': { body: 'kicker', paint: 'grape' }, 'Satin Delacroix': { paint: 'opal', accent: 'pink' }, Dent: { body: 'brawler', paint: 'sunny' }, 'Write-Off Wanda': { body: 'dunebug', paint: 'cherry' } };
 const OWN = ['grape', 'cherry', 'lime', 'sunny', 'bubblegum', 'emerald', 'toffee', 'twotone', 'dunecamo', 'checkmate', 'beetle', 'hive', 'thunder', 'silver'];
 const teamLook = (t: { id: string; division: number }, name: string, boss: boolean): CarLook => {
-  if (boss) return { ...lookFor(t.id + name, 1), ...BOSS_LOOK[t.division], ...TWIN[name] };
+  if (boss) return { ...signature(lookFor(t.id + name, 1), name), ...BOSS_LOOK[t.division], ...TWIN[name] };
   return { ...lookFor(t.id + name, 0), paint: OWN[hash('own', t.id) % OWN.length] };
 };
 
