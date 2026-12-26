@@ -405,7 +405,7 @@ export function buildShell(shape: import('../../sim/arena.ts').ArenaShape, t: Th
     const rm = new THREE.Mesh(toGeo(ringG), new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: plainVS, fragmentShader: COMMON_GLSL + FRAME_FS })); rm.name = 'hoops';
     const nm = new THREE.Mesh(toGeo(netG), new THREE.ShaderMaterial({ uniforms: { ...shared, uTop: { value: y } }, vertexShader: plainVS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       fragmentShader: `${COMMON_GLSL} uniform float uTop; varying vec4 vA; varying vec3 vW,vN; void main(){ vec3 tm=team(vW.z); vec2 q=vec2(vA.x*64.,vA.y*1.42); q=vec2(q.x+q.y,q.x-q.y)*.5; vec2 g=.5-abs(fract(q)-.5); float l=max(ln(g.x,.032),ln(g.y,.032)); float h=vA.y/uTop; float ends=ln(vA.y-.1,.05); float gl=pow(h,3.)*.20+exp(-vA.y*2.2)*.16; float hit=1.+uPulse.w*2.*step(0.,uPulse.y*vW.z);
-        gl_FragColor=vec4((mix(vec3(.8,.85,.95),tm*1.3,.45)*l*.75+tm*gl+tm*ends*1.6)*hit,max(l*.7,ends)); }` })); nm.name = 'hoopnet'; nm.renderOrder = 4; group.add(rm, nm);
+        gl_FragColor=vec4((mix(vec3(.8,.85,.95),tm*1.3,.45)*l*.75+tm*gl+tm*ends*1.6)*hit,max(l*.7,ends))*mix(.1,1.,smoothstep(2.,9.,distance(cameraPosition,vW))); }`   /* see through it when the camera is next to it */ })); nm.name = 'hoopnet'; nm.renderOrder = 4; group.add(rm, nm);
   }
   return { group, d, ribs, length: len, glassLine };
 }

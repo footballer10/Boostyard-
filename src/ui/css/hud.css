@@ -3,7 +3,7 @@
 .t0 { --t: var(--t0); --ti: var(--t0-ink); } .t1 { --t: var(--t1); --ti: var(--t1-ink); }
 
 /* scoreboard: the two outer corners curve like the arena walls */
-.sb { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; transition: transform .3s var(--out); }
+.sb { position: absolute; top: 0; left: 50%; width: max-content; max-width: 96vw; transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; transition: transform .3s var(--out); }
 .sb-t { display: flex; align-items: center; height: 3.7em; background: var(--t); color: var(--ti); }
 .sb-t.t0 { justify-content: flex-end; border-radius: 0 0 0 1.9em; } .sb-t.t1 { border-radius: 0 0 1.9em 0; }
 .sb-n { font: 750 1.12em/1.1 var(--text); padding: 0 1.1em 0 1.7em; min-width: 7.6em; max-width: 13em; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
