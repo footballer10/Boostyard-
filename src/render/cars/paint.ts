@@ -50,8 +50,11 @@ ${DECAL_GLSL}`)
       base = mix(base, pb, body) * mix(1.0, mix(0.22, 1.0, mk.r), body);
       diffuseColor.rgb = base; diffuseColor.rgb *= uDim;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vPar.x, 0.36, sticker);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPar.y * (1.0 - 0.9 * sticker);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += carGlow + diffuseColor.rgb * vCar.z * 0.13;'   // a little fill so team colours never go dark in shade
-)
+      .replace('#include <emissivemap_fragment>', `{ // Toy-like modelling on the painted parts: shaded towards the floor, and an edge light that comes from above, so the car always stands out from the pitch.
+        vec3 nw = inverseTransformDirection(normal, viewMatrix); float up = nw.y * 0.5 + 0.5, edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        float lumi = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); vec3 pale = mix(diffuseColor.rgb, vec3(0.62, 0.80, 1.0), 0.45) + 0.10;
+        diffuseColor.rgb *= mix(1.0, mix(0.50, 1.12, smoothstep(0.12, 0.72, up)) * mix(0.52, 1.08, smoothstep(-13.0, 16.0, vObj.y)), vCar.z);
+        totalEmissiveRadiance += carGlow + diffuseColor.rgb * vCar.z * 0.16 + vCar.z * (1.0 - 0.6 * smoothstep(0.35, 0.9, lumi)) * pale * (pow(edge, 3.2) * (0.25 + 0.95 * up) + 0.05 * smoothstep(0.75, 1.0, up)) * vCar.x; }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       #ifdef USE_CLEARCOAT
         material.clearcoat = vPar.z;

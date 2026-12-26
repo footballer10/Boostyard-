@@ -149,15 +149,20 @@ export function buildStands(sh: Shell, t: Theme, shared: Shared, solid: Geo): St
 
   // crowd: toy pegs drawn as shaded cards that always face the camera
   const off: number[] = [], cc: number[] = [], seed: number[] = []; const pal = t.crowd.map(col), blue = col(BLUE), orange = col(ORANGE), len = O[O.length - 1].s; const people: [V3, V3, number][] = [];
-  const maxRows = N1 + N2; const flags: { p: V3; yaw: number; c: V3; c2: V3; s: number; seed: number }[] = [];
+  const maxRows = N1 + N2, hash = (n: number) => { const q = Math.sin(n * 91.7 + 3.1) * 43758.5; return q - Math.floor(q); }; const flags: { p: V3; yaw: number; c: V3; c2: V3; s: number; seed: number }[] = [];
   for (let k = 0; k < maxRows; k++) {
     const [dd, y] = rowAt(k); const sp = 0.98;
     for (let i = 0; i + 1 < O.length; i++) {
       if (rowsFor(M[i]) <= k || (k < K0 && cut(M[i]))) continue; const A = O[i], B = O[i + 1], a = at(A, dd + 0.45, y), b = at(B, dd + 0.45, y), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / sp));
       for (let j = 0; j < n; j++) {
         if (r() < 0.10) continue; const f = (j + 0.5 + (r() - 0.5) * 0.35) / n, s = lerp(A.s, B.s, f); const ai = Math.abs((((s / len) * sh.ribs) % 1) - 0.5) * (len / sh.ribs); if (ai < 0.62) continue;
-        const p: V3 = [lerp(a[0], b[0], f), y - 0.05, lerp(a[2], b[2], f)], ts = smooth(0.02, 0.5, Math.abs(p[2]) / d.hz) * 0.6; const q = r(); const c = q < ts ? mix3(p[2] > 0 ? blue : orange, [1, 1, 1], r() * 0.35) : pal[Math.floor(r() * pal.length)];
-        people.push([p, mul3(c, 0.55 + r() * 0.45), r()]);
+        const p: V3 = [lerp(a[0], b[0], f), y - 0.05, lerp(a[2], b[2], f)], side = smooth(0.02, 0.4, Math.abs(p[2]) / d.hz), tc = p[2] > 0 ? blue : orange;
+        // supporters sit in blocks between the stairs: solid team blocks, scarves in rows, big chevrons, and mixed blocks with a leading colour
+        const pos = (s / len) * sh.ribs, sec = Math.floor(pos) + (k < N1 ? 0 : 977), h1 = hash(sec), h2 = hash(sec + 31), u = pos - Math.floor(pos), lead = pal[Math.floor(h2 * pal.length)], fan = h1 < 0.25 + 0.6 * side; let c: V3;
+        const kind = fan ? (h2 < 0.34 ? 1 : h2 < 0.67 ? 2 : 3) : 0, stripe = kind === 2 ? (k >> 1) % 2 === 0 : kind === 3 ? (Math.floor(k * 0.5 + Math.abs(u - 0.5) * 9) & 1) === 0 : r() < 0.14;
+        if (r() < 0.12) c = pal[Math.floor(r() * pal.length)]; else if (fan && side > 0.05) c = stripe ? [0.86, 0.88, 0.92] : tc; else c = kind ? (stripe ? [0.86, 0.88, 0.92] : lead) : r() < 0.6 ? lead : mix3(lead, [0.5, 0.5, 0.55], 0.7);
+        c = mul3(c, lerp(1, 0.72, k / maxRows));
+        people.push([p, mul3(c, 0.72 + r() * 0.28), r()]);
         if (r() < 0.016 && k > 1) flags.push({ p: [p[0], p[1] + 1.2, p[2]], yaw: Math.atan2(M[i].nx, M[i].nz), c: p[2] > 0 ? blue : orange, c2: r() < 0.5 ? [1, 1, 1] : pal[Math.floor(r() * pal.length)], s: 1.3 + r() * 1.1, seed: r() });
       }
     }

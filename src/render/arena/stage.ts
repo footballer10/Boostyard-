@@ -22,6 +22,7 @@ const nextFrame = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export class Stage {
   env: THREE.Texture | null = null;
+  under = 0.3;                                                // light under the cars, stronger where the pitch is dark
   sun = new THREE.DirectionalLight(0xffffff, 2);
   readonly root = new THREE.Group();
   private fill = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5);
@@ -43,7 +44,7 @@ export class Stage {
   }
 
   async load(id: ArenaId, shape: ArenaShape, pads: { x: number; y: number; big: boolean }[]): Promise<void> {
-    const my = ++this.gen, t = THEMES[id], q = Q[this.quality]; this.clear(); this.theme = t;
+    const my = ++this.gen, t = THEMES[id], q = Q[this.quality]; this.clear(); this.theme = t; { const c = col(t.floorB); this.under = Math.min(0.42, Math.max(0.08, 0.5 - (c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1) * 4)); }
     const d = dims(shape), sky = new Sky(this.renderer, t, q.sky); this.sky = sky;
     const sh = (this.shared = sharedUniforms(t, d, sky.cube.texture)); this.env = sky.makeEnv(sh);
     this.scene.environment = this.env; this.scene.userData.grade = t.grade; this.scene.background = null;

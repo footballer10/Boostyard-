@@ -3,7 +3,7 @@ import { InstPool, material, OUT, quadGeo, type RGB, type Shared } from './core'
 // Big flat shapes with crisp edges at any size: shock rings, floor glows, splats, the landing marker, flashes.
 import { access } from '../palette';
 const SOFT = new Set([0, 1, 8, 11, 12, 14]);     // rings, glows and flashes: dimmed by "Softer flashes"
-export const SH = { shock: 0, glow: 1, marker: 2, scorch: 3, grid: 4, splat: 5, tech: 6, shadow: 7, flash: 8, crack: 9, disk: 10, impact: 11, thin: 12, flower: 13, wall: 14 } as const;
+export const SH = { shock: 0, glow: 1, marker: 2, scorch: 3, grid: 4, splat: 5, tech: 6, shadow: 7, flash: 8, crack: 9, disk: 10, impact: 11, thin: 12, flower: 13, wall: 14, contact: 15 } as const;
 const VS = /* glsl */`
 attribute vec4 a0;attribute vec4 a1;attribute vec4 a2;attribute vec4 a3;attribute vec4 a4;attribute vec4 a5;
 varying vec2 vQ;varying vec4 vC;varying vec4 vC2;varying vec4 vK;varying float vS;
@@ -15,10 +15,11 @@ void main(){
  float r=mix(a2.x,a2.y,1.-pow(1.-a,a5.y)),ro=a2.z+a5.z*t,c=cos(ro),s=sin(ro);
  vec2 q=position.xy,o=vec2(c*q.x-s*q.y,s*q.x+c*q.y)*r;vec4 mv;
  if(a2.w==14.)o=q*r*vec2(1.,a4.w);
+ if(a2.w==15.){vec2 k=q*r*vec2(a4.w,1.);o=vec2(c*k.x-s*k.y,s*k.x+c*k.y);}
  if(dot(a1.xyz,a1.xyz)>.1){vec3 n=normalize(a1.xyz),x=normalize(cross(abs(n.y)<.95?vec3(0,1,0):vec3(1,0,0),n)),y=cross(n,x);
   mv=viewMatrix*vec4(a0.xyz+x*o.x+y*o.y,1.);float d=-mv.z;gl_Position=pull(mv,.05+d*.006);}
  else{mv=viewMatrix*vec4(a0.xyz,1.);mv.xy+=o;gl_Position=pull(mv,r*.4);}
- float near=a2.w==2.||a2.w==7.?1.:smoothstep(.4,2.2,-(viewMatrix*vec4(a0.xyz,1.)).z+(dot(a1.xyz,a1.xyz)>.1?r:0.));
+ float near=a2.w==2.||a2.w==7.||a2.w==15.?1.:smoothstep(.4,2.2,-(viewMatrix*vec4(a0.xyz,1.)).z+(dot(a1.xyz,a1.xyz)>.1?r:0.));
  vQ=q;vC=vec4(a3.xyz,a3.w*near);vC2=a4;vK=vec4(a2.w,a,a5.x,a5.w);vS=r;
 }`;
 const FS = /* glsl */`
@@ -26,7 +27,7 @@ varying vec2 vQ;varying vec4 vC;varying vec4 vC2;varying vec4 vK;varying float v
 float star(vec2 q,float n,float seed){float an=atan(q.y,q.x)/6.2832+.5,i=floor(an*n),f=fract(an*n);float l=.45+.55*h11(i+seed*17.);float r=length(q),w=.5*(1.-r/l);return r<l?smoothstep(w,w*.2,abs(f-.5))*(1.-r/l):0.;}
 void main(){
  float r=length(vQ),st=floor(vK.x+.5),a=vK.y,add=vK.z,sd=vK.w,f=1.-a,A=0.;vec3 c=vC.rgb;float hi=max(c.r,max(c.g,c.b));
- if(r>1.&&st!=8.&&st!=11.&&st!=14.)discard;
+ if(r>1.&&st!=8.&&st!=11.&&st!=14.&&st!=15.)discard;
  float an=atan(vQ.y,vQ.x),aa=fwidth(r)*1.5+.002;
  if(st==0.){float w=mix(.55,.1,sqrt(a))*vC2.w;float e=smoothstep(.97,.97-aa,r);float in_=smoothstep(.97-w,.97,r);
   float n=vn(vec2(an*5.+sd*9.,r*3.-a*3.))*vn(vec2(an*2.,sd*5.));A=e*(in_*in_*(.35+.9*n)+smoothstep(.97-w*.16-.012,.97-w*.05,r))*f;c=mix(vC2.rgb,c,in_);c=mix(c,c+hi*.18,smoothstep(.95-w*.15,.97,r)*f)/(1.+vS*.022);}
@@ -58,6 +59,8 @@ void main(){
   vec2 ah=abs(hp);float hx=max(dot(ah,vec2(.5,.866)),ah.x),fw=fwidth(g.x)*1.4;float l=smoothstep(.455-fw,.49,hx);float pulse=.5+.5*sin(uTime*3.+id.y*.9+h21(id)*3.);float sw=smoothstep(.12,0.,abs(fract(uTime*.55)*2.6-1.3-vQ.x));
   vec2 e=1.-abs(vQ);float edge=smoothstep(.05,0.,min(e.x,e.y*vC2.w));float open=smoothstep(0.,.04,a)*(1.-smoothstep(.965,1.,a));float blink=a>.84?.55+.45*step(.5,fract(uTime*5.)):1.;
   float born=step(length(vQ*vec2(1.,.5)),open*1.4);A=(l*(.38+.4*sw)+.13+.1*pulse+.22*sw+edge*.7)*born*blink;c=mix(c,vC2.rgb,clamp(l*.5+edge+sw*.4,0.,1.));}
+ else if(st==15.){// under a car: dark where it meets the ground, with a thin halo of team light around it
+  vec2 e=abs(vQ),p=e*vec2(vC2.w,1.)*vS;float d=length(max(p-vec2(.22,.36),0.)),k=smoothstep(1.,.35,length(e*e));float dk=exp(-d*d*13.)*.86*k,h=exp(-d*3.4)*(1.-dk)*k*k;A=dk+h;c=c*h/max(A,.001);add=h/max(A,.001);}
  else {float k=5.,b=0.;vec3 cc=c;for(int j=0;j<3;j++){float o=float(j);float pr=(.95-.26*o)*smoothstep(o*.06,.28+o*.08,a);float t=an+o*.628+sd;float pe=pr*(.55+.45*pow(abs(cos(t*k*.5)),.55));
    float m=smoothstep(pe+aa,pe-aa,r);float ln=.82+.18*abs(cos(t*k*.5));vec3 pc=mix(vC2.rgb,c,clamp(r/max(pe,.01)*.9-o*.15,0.,1.))*ln;pc=mix(pc,vec3(hi*1.05),smoothstep(.93*pe,.99*pe,r)*.5);cc=mix(cc,pc,m);b=max(b,m);}
   float mid=smoothstep(.13,.09,r)*smoothstep(.1,.3,a);cc=mix(cc,vec3(1.2,.75,.12),mid);A=b*(1.-smoothstep(.6,1.,a+.35*vn(vQ*5.)));c=cc;}

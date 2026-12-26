@@ -43,7 +43,7 @@ export class View {
   }
   async setup(arena: ArenaId, infos: CarInfo[], shape: ArenaShape = SOCCAR, pads: { x: number; y: number; big: boolean }[] = [], ballRadius = 91.25, kind: BallKind = 'ball') {
     this.setGhost(null); this.gates?.hide(); this.crown = -1; this.last = [arena, infos, shape, pads, ballRadius, kind]; const key = arena + JSON.stringify(shape) + pads.length;
-    if (key !== this.shapeKey) { await this.stage.load(arena, shape, pads); this.shapeKey = key; this.arenaId = arena; }
+    if (key !== this.shapeKey) { await this.stage.load(arena, shape, pads); this.shapeKey = key; this.arenaId = arena; this.fx.under = this.stage.under; }
     await preloadBodies(infos.map((i) => i.look.body)); this.setCars(infos);
     this.ball.tint = 0; this.ball.setKind(kind); this.ball.setRadius(ballRadius); this.ball.setEnv(this.stage.env); this.ball.setTeamGlow(-1, 0);
   }

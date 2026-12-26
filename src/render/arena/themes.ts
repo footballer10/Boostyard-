@@ -30,7 +30,7 @@ export const THEMES: Record<ArenaId, Theme> = {
   },
   neon: {
     id: 'neon', name: 'Voltage Row', blurb: 'Rain, reflections and a city that never powers down.',
-    floorStyle: 1, floorA: '#1b1d4a', floorB: '#262a64', line: '#e9f4ff', gloss: 1, rough: 0.22,
+    floorStyle: 1, floorA: '#201f30', floorB: '#302d42', line: '#e9f4ff', gloss: 1, rough: 0.22,
     wall: '#0d0f24', wallHi: '#282c5c', frame: '#a8b8ff', glass: '#7a7cff', glassLine: 0.42, strip: '#d14dff',
     sunAz: 200, sunEl: 40, sunColor: '#8f9cff', sunPower: 0.1,
     keyAz: 30, keyEl: 62, key: '#c4d0ff', keyPower: 2.1, sky: '#6a5cff', ground: '#3a1450', ambient: 0.75,
@@ -41,7 +41,7 @@ export const THEMES: Record<ArenaId, Theme> = {
   },
   snow: {
     id: 'snow', name: 'Frostpeak', blurb: 'Thin air, fresh powder and the northern lights.',
-    floorStyle: 2, floorA: '#36607f', floorB: '#41708f', line: '#f4fcff', gloss: 0.75, rough: 0.5,
+    floorStyle: 2, floorA: '#5a8293', floorB: '#7099a6', line: '#f4fcff', gloss: 0.75, rough: 0.5,
     wall: '#17324c', wallHi: '#33617f', frame: '#e6f7ff', glass: '#cfeeff', glassLine: 0.5, strip: '#dff6ff',
     sunAz: -38, sunEl: 9, sunColor: '#ffc9b8', sunPower: 0.7,
     keyAz: -48, keyEl: 50, key: '#fff0e4', keyPower: 2.6, sky: '#8fc4f5', ground: '#5a7a98', ambient: 1.0,

@@ -143,7 +143,9 @@ void main(){
   // team colour builds up towards each goal
   vec2 e=vec2(p.x,a.y-uDim.y)/sc; float b1=sbox(e,vec2(13.2,9.)), b2=sbox(e,vec2(21.5,18.5)); bool gl=uGoal.x>0.;
   float lum=dot(c,vec3(.3,.6,.1)); float zone=gl?(1.-st(0.,b1))*.86:0.; if(gl) c*=1.+.16*(1.-st(0.,b2)); if(inGoal) zone=.8; float hd=uHoop.y>0.?length(vec2(p.x,a.y-uHoop.x))-uHoop.y:99.; zone=max(zone,1.-st(0.,hd)); float paint=max(zone,smoothstep(.15,.9,zf)*.04);
-  c=mix(c,(tm*.21+vec3(.012))*(.6+lum*3.2),paint);
+  // painted ground in front of the goals: broad arrows in two deep tones, dark enough that a car of the same colour stands out
+  vec3 pt=(tm*.21+vec3(.012))*(.6+lum*3.2); if(gl&&!inGoal){ float ch=(a.y+a.x*.55)/sc.y/3.4, cf=fwidth(ch)*1.2+.004; float bd=smoothstep(.5-cf,.5+cf,abs(fract(ch)-.5)*2.); pt=(tm*mix(.035,.105,bd)+c*mix(.10,.22,bd)+vec3(.004))*(.75+lum*2.2); }
+  c=mix(c,pt,paint);
   // light falling from the rigs
   float pool=.86+.20*cos(p.x/sc.x*.12)*cos((a.y/sc.y-24.)*.105)+.12*exp(-dot(p,p)*.004);
   float sh=getShadowMask();
@@ -151,7 +153,7 @@ void main(){
   vec3 light=key*pool+mix(uAmbDn,uAmbUp,.75)*ao;
   // goal light spilling onto the pitch
   float gd=length(vec2(max(a.x-uGoal.x,0.),max(endz,0.))); if(!gl) gd=max(hd,0.); float spill=1./(1.+gd*gd*.06);
-  light+=tm*spill*(1.5+3.*uPulse.w*step(0.,uPulse.y*p.y))*(inGoal?1.1:.42);
+  light+=tm*spill*(1.5+3.*uPulse.w*step(0.,uPulse.y*p.y))*(inGoal?1.1:mix(.42,.07,zone));
   light+=(uStrip*.35+tm*.5)*exp(-max(w-uGoal.w,0.)*.7)*.35;
   vec3 colr=c*light*.74;
   // markings

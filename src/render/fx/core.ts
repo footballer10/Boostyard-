@@ -45,7 +45,7 @@ export function material(shared: Shared, vertexShader: string, fragmentShader: s
 export class InstPool {
   readonly data: Float32Array; readonly mesh: THREE.Mesh; readonly geo: THREE.InstancedBufferGeometry;
   private buf: THREE.InstancedInterleavedBuffer;
-  private head = 0; private sent = 0; until = -1; private resTouched = false;
+  private head = 0; private sent = 0; private total = 0; until = -1; private resTouched = false;
   private ranges = [{ start: 0, count: 0 }, { start: 0, count: 0 }, { start: 0, count: 0 }];
   constructor(base: THREE.BufferGeometry, readonly cap: number, readonly vecs: number, mat: THREE.ShaderMaterial, order: number, scene: THREE.Object3D, readonly reserved = 0) {
     const stride = vecs * 4;
@@ -73,7 +73,8 @@ export class InstPool {
   flush(time: number) {
     const live = time < this.until, m = this.mesh, g = this.geo, st = this.vecs * 4;
     m.visible = live;
-    if (!live) return;
+    // everything has faded: start at the front again, so the card only works on pieces that were really born
+    if (!live) { this.total += this.head; this.head = this.sent = 0; return; }
     g.instanceCount = this.reserved + Math.min(this.head, this.cap);
     const n = this.head - this.sent, R = this.buf.updateRanges as { start: number; count: number }[];
     if (!n && !this.resTouched) return;
@@ -87,8 +88,8 @@ export class InstPool {
     }
     this.buf.needsUpdate = true;
   }
-  get spawned() { return this.head; }
-  clear() { this.data.fill(0); this.head = this.sent = 0; this.until = -1; this.mesh.visible = false; this.resTouched = false; this.head = this.cap; this.sent = 0; }
+  get spawned() { return this.total + this.head; }
+  clear() { this.data.fill(0); this.head = this.sent = this.total = 0; this.until = -1; this.mesh.visible = false; this.resTouched = this.reserved > 0; }
   dispose() { this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 

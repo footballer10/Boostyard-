@@ -27,6 +27,7 @@ const ITEM_LOOK: Record<ItemId, readonly [number, RGB, RGB]> = {   // badge, mai
   swap: [SP.iSwap, [0.04, 1, 0.75], [1.25, 0.12, 0.65]], shield: [SP.iShield, [0.15, 0.45, 1.3], [0.9, 0.9, 1]], lift: [SP.iLift, [0.3, 1.1, 0.08], [0.05, 0.6, 0.5]],
 };
 
+const AX = new THREE.Vector3(), AY = new THREE.Vector3();
 // Everything remembered about one car between frames.
 class CarFx {
   def: TrailDef = CLASSIC[0]; team: Team = 0; id = 0; me = false;
@@ -66,6 +67,8 @@ export class Effects {
   }
   setQuality(q: Quality) { this.quality = q; this.k = AMOUNT[q]; }
 
+  /** Strength of the light under the cars: more on dark pitches. */
+  under = 0.3;
   /** Ball radius in metres, for modes with a bigger ball. */
   setBallRadius(gameUnits: number) { this.ballR = gameUnits * S; }
 
@@ -173,11 +176,15 @@ export class Effects {
     if (c.aura < 1) {
       c.aura += dt / 0.7; if (c.aura < 1) { this.on(c, 0.14, 0, 0.1, W); sh.def(SH.tech).at(W.x, W.y, W.z).norm(c.up.x, c.up.y, c.up.z).size(0.5, 2).col(c.auraC, 1.1); sh.rot = c.aura * 2.4; sh.add = 0.6; sh.hold(AURA + i, c.aura); } else sh.hide(AURA + i);
     }
-    // --- simple shadow when real ones are off
-    if (this.quality === 'low' && c.p.y < 9) {
-      const h = clamp(1 - c.p.y / 9);
-      if (p.ground) sh.def(SH.shadow).at(c.p.x - c.up.x * 0.15, c.p.y - c.up.y * 0.15, c.p.z - c.up.z * 0.15).norm(c.up.x, c.up.y, c.up.z); else sh.def(SH.shadow).at(c.p.x, 0.02, c.p.z);
-      sh.size(0.95 + c.p.y * 0.06); sh.alpha = 0.75 * h * h; sh.add = 0; sh.hold(CARSH + i);
+    // --- where the car meets the ground: a tight dark patch and a rim of team light, so it never floats or melts into the pitch
+    const low = p.ground ? 1 : clamp(1 - (c.p.y - 0.2) / 1.6);
+    if (p.ground || low > 0) {
+      if (p.ground) sh.def(SH.contact).at(c.p.x - c.up.x * 0.15, c.p.y - c.up.y * 0.15, c.p.z - c.up.z * 0.15).norm(c.up.x, c.up.y, c.up.z); else sh.def(SH.contact).at(c.p.x, 0.02, c.p.z);
+      // turn the patch the way the car points, in the same frame the shader builds from the normal
+      const n = W.set(sh.nx, sh.ny, sh.nz).normalize(), flat = Math.abs(n.y) < 0.95, X = AX.set(flat ? 0 : 1, flat ? 1 : 0, 0).cross(n).normalize(), Y = AY.crossVectors(n, X);
+      sh.rot = Math.atan2(-c.back.dot(X), c.back.dot(Y)); sh.param = 0.86; sh.size(1.35); sh.col(TEAM_HOT[c.team], this.under * (c.me ? 1.25 : 1)); sh.alpha = low * low; sh.hold(CARSH + i);
+    } else if (this.quality === 'low' && c.p.y < 9) { // simple shadow when real ones are off
+      const h = clamp(1 - c.p.y / 9); sh.def(SH.shadow).at(c.p.x, 0.02, c.p.z).size(0.95 + c.p.y * 0.06); sh.alpha = 0.75 * h * h; sh.add = 0; sh.hold(CARSH + i);
     } else sh.hide(CARSH + i);
     c.scrape -= dt; c.last.copy(c.p);
   }

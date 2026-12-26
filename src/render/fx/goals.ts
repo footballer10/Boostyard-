@@ -10,6 +10,7 @@ import { SD, type Shards } from './shards';
 export interface Stage { q: Quads; rb: Ribbons; sh: Shapes; sl: Shells; so: Shells; sd: Shards; k: number }
 interface G extends Stage { x: number; y: number; z: number; in_: number; team: RGB; hot: RGB; other: RGB }
 
+const GOLD: RGB = [1.7, 0.95, 0.12];
 const PARTY: RGB[] = [[1, 0.06, 0.14], [1, 0.6, 0.02], [0.05, 0.75, 0.2], [0.03, 0.38, 1], [0.6, 0.08, 1], [1, 0.15, 0.6], [0.02, 0.8, 0.85]];
 const pen = new Ribbon();
 const N = (g: Stage, n: number) => Math.max(1, Math.round(n * g.k));
@@ -65,15 +66,28 @@ function classic(g: G) {
   // an upright ring sweeps out of the goal mouth
   g.sh.def(SH.shock).at(g.x, g.y + 1, g.z + g.in_).norm(0, 0, 1).size(1, 15).col(H, 1, T, 1); g.sh.delay = 0.05; g.sh.life = 0.7; g.sh.param = 0.5; g.sh.alpha = 0.8; g.sh.emit();
   sl.def(SL.dome).at(g.x, 0.2, g.z).size(1, 19).col(H, 1, T, 1); sl.life = 1.05; sl.add = 0.7; sl.seed = rnd() * 9; sl.emit();
-  // white heart, coloured fire, then dark smoke lit from within
-  bank(g, 0.1, 44, 26, 4, [T[0] * 0.6 + 0.05, T[1] * 0.6 + 0.05, T[2] * 0.6 + 0.06], dark, 1.9, 0.6);
-  bank(g, 0.02, 44, 24, 3, H, T, 1.25, 0.95, 0.2);
-  bank(g, 0, 20, 13, 2.6, white, H, 0.6, 1, 0.4);
+  // white heart, a big coloured cloud that rolls upwards, then darker smoke lit from within. Clouds keep nearly upright, so they stay lit from above.
+  const cloud = (t: number, n: number, out: number, rise: number, z: number, c: RGB, c2: RGB, life: number, alpha: number, add: number, h0 = 0) => {
+    q.def(); q.add = add; q.alpha = alpha; q.drag = 2.3; q.grav = 1.1; q.out = 0.45; q.fadeIn = 0.02; q.grow = 2.6; q.col(c, 1, c2, 1);
+    for (let i = N(g, n); i--;) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / n), s = out * r; q.at(g.x + Math.cos(a) * r * 1.6, g.y + h0 + rr(-0.6, 0.8), g.z + g.in_ * (0.6 + r)).vel(Math.cos(a) * s, rise * (1.15 - r * 0.75) * rr(0.75, 1.1), Math.sin(a) * s * 0.6 + g.in_ * out * 0.3); q.sprite = i & 1 ? SP.puff : SP.puff2; q.delay = t + rnd() * 0.07; q.life = life * rr(0.7, 1); q.size(z * 0.3, z * rr(0.8, 1.2)); q.rot = rnd() * 0.8; q.spin = rr(-0.25, 0.25); const k = rr(0.55, 1.15); q.col(c, k, c2, k); q.emit(); }
+  };
+  const deep: RGB = [T[0] * 0.5 + 0.02, T[1] * 0.5 + 0.02, T[2] * 0.5 + 0.03];
+  cloud(0.08, 26, 26, 20, 4.8, T, deep, 2, 0.92, 0.05); cloud(0.02, 28, 19, 26, 3.9, H, T, 1.6, 1, 0.1); cloud(0, 14, 10, 22, 3.2, white, H, 0.8, 1, 0.35);
+  // light jets from both posts, and gold in every blast so it stands out from the team colour
+  for (const k of [1, -1]) { sl.def(SL.beam).at(k * 9.3, 0.2, g.z + g.in_ * 0.4).size(0.35, 2.6, 34).col(white, 1.1, H, 1); sl.vx = k * 0.22; sl.vy = 1; sl.vz = g.in_ * 0.22; sl.delay = 0.06; sl.life = 1.5; sl.add = 0.85; sl.alpha = 0.85; sl.emit(); }
+  for (let i = N(g, 70); i--;) { const a = rnd() * TAU, s = rr(6, 24), v = g.sd.def(i % 3 ? SD.block : SD.plate).at(g.x, g.y, g.z + g.in_).vel(Math.cos(a) * s, rr(10, 27), Math.sin(a) * s * 0.7 + g.in_ * 8).size(rr(0.12, 0.3)); v.col(i % 4 === 0 ? GOLD : i % 4 === 1 ? [0.9, 0.92, 0.96] : T, 0.95); v.glow = 0.5; v.life = rr(2, 3); v.delay = rnd() * 0.06; v.emit(); }
+  // three pops high over the goal, one after the other
+  for (let s = 0; s < 3; s++) {
+    const X = g.x + [-13, 13, 0][s], Y = [13, 14, 17][s], Z = g.z + g.in_ * [11, 12, 13][s], t = [0.42, 0.62, 0.86][s], c = s === 1 ? GOLD : H, n = N(g, s === 2 ? 130 : 90);
+    g.sh.def(SH.flash).at(X, Y, Z).face().size(2, 6 + s).col(white, 1.1, c, 1); g.sh.delay = t; g.sh.life = 0.25; g.sh.add = 0.9; g.sh.seed = rnd(); g.sh.emit();
+    q.def(); q.sprite = SP.spark; q.add = 0.75; q.drag = 1.9; q.grav = -3.5; q.stretch = 0.06; q.grow = 1; q.out = 0.55; q.col(c, 1.8, s === 1 ? GOLD : T, 1.3);
+    for (let i = 0; i < n; i++) { const u = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, r = Math.sqrt(1 - u * u), v = (s === 2 ? 20 : 15) * rr(0.9, 1); q.at(X, Y, Z).vel(Math.cos(a) * r * v, u * v, Math.sin(a) * r * v); q.delay = t; q.life = rr(1.1, 1.6); q.size(0.19, 0.07); q.emit(); }
+  }
   // rolling front along the pitch
   q.def(); q.drag = 2.1; q.grow = 2; q.out = 0.2; q.alpha = 0.9; q.add = 0.15;
   for (let i = N(g, 46); i--;) { const a = rnd() * TAU, s = rr(24, 44); q.sprite = i & 1 ? SP.puff : SP.puff2; q.at(g.x, 0.7, g.z + g.in_).vel(Math.cos(a) * s, rr(0, 3), Math.abs(Math.sin(a)) * s * g.in_); q.life = rr(0.8, 1.5); q.size(0.7, rr(1.4, 2.4)); q.col(i % 3 ? T : H, 1, dark, 1); q.spin = rr(-1, 1); q.emit(); }
-  sparks(g, 0, 300, 46, white, H, 0.13, 1.7);
-  for (let i = N(g, 26); i--;) { const a = rnd() * TAU, s = rr(8, 22); arc(g, g.x, g.y, g.z, Math.cos(a) * s, rr(11, 24), Math.sin(a) * s * 0.7 + g.in_ * 7, -17, 0.3, 0, rr(1.4, 2.2), 18, rr(0.16, 0.3), 0.6, i % 3 ? RB.flame : RB.soft, i & 1 ? H : T, 1, 0.45); }
+  sparks(g, 0, 170, 46, white, H, 0.13, 1.7); sparks(g, 0.02, 110, 40, [2, 1.3, 0.35], GOLD, 0.13, 1.9);
+  for (let i = N(g, 26); i--;) { const a = rnd() * TAU, s = rr(8, 22); arc(g, g.x, g.y, g.z, Math.cos(a) * s, rr(11, 24), Math.sin(a) * s * 0.7 + g.in_ * 7, -17, 0.3, 0, rr(1.4, 2.2), 18, rr(0.16, 0.3), 0.6, i % 3 ? RB.flame : RB.soft, i % 3 === 0 ? GOLD : i & 1 ? H : T, 1, 0.45); }
   q.def(); q.sprite = SP.ember; q.add = 0.8; q.col(H, 1.2, T, 1.2); q.turb = 1.6; q.drag = 1; q.grav = 0.7; q.mode = 3;
   for (let i = N(g, 190); i--;) { q.at(g.x + rr(-12, 12), rr(0.5, 9), g.z + g.in_ * rr(0, 14)).burst(0.5, 4, true); q.delay = rr(0.25, 1); q.life = rr(1.1, 2.2); q.size(rr(0.06, 0.15), 0.02); q.emit(); }
 }

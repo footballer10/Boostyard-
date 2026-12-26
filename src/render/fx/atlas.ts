@@ -32,10 +32,10 @@ export function makeAtlas(): THREE.CanvasTexture {
     for (let i = 0; i < 9; i++) { const t = (i / 9) * TAU + R() * 0.4, d = 0.42 + R() * 0.12; b.push([Math.cos(t) * d, Math.sin(t) * d, 0.32 + R() * 0.14]); }
     for (let i = 0; i < 4; i++) b.push([(R() - 0.5) * 0.6, (R() - 0.55) * 0.6, 0.32 + R() * 0.14]);
     b.sort((p, q) => q[1] - p[1]);
-    disc(0, 0, 0.6, col(0.55));
+    disc(0, 0, 0.6, col(0.5));
     for (const [x, y, r] of b) {
       const q = g.createRadialGradient(x - r * 0.25, y - r * 0.45, r * 0.05, x, y, r);
-      q.addColorStop(0, col(1, 0.1, 1)); q.addColorStop(0.45, col(0.9, 0, 0.92)); q.addColorStop(0.8, col(0.74, 0, 0.5)); q.addColorStop(1, col(0.68, 0, 0));
+      q.addColorStop(0, col(1, 0.22, 1)); q.addColorStop(0.4, col(0.88, 0.04, 1)); q.addColorStop(0.78, col(0.58, 0, 0.82)); q.addColorStop(1, col(0.42, 0, 0));
       disc(x, y, r, q);
     }
   };
