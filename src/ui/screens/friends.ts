@@ -71,5 +71,5 @@ function room(ui: UI, l: Lobby): Screen {
   put(said, PHRASES.map((p) => h('button.say-b', { onclick: () => l.say(p) }, p)));
   const s = l.state, el = ui.frame('Lobby', h('div.fo-r', null, h('div.fo-a', null, h('div.fo-code', { 'data-group': '' }, h('div', null, h('small', null, 'Code'), h('b', null, s.code)), btn('Copy code', () => void copy(ui, l.state.code, 'Code'), { icon: 'copy' }), btn('Copy link', () => void copy(ui, l.state.link, 'Link'), { icon: 'link' })), teams, note, foot), h('div.fo-b', null, opts, h('div.slab.fo-ch', null, chat, said, field))), { badge: false, right: s.route === 'relay' ? h('span.chip', null, icon('wifi'), 'Connected the long way round') : null });
   l.onChange = draw; draw();
-  return { el, leave: () => { live = false; if (l.onChange === draw) l.onChange = null; }, onBack: () => { void leave(); return true; } };
+  return { el, leave: () => { live = false; if (l.onChange === draw) l.onChange = null; }, onBack: () => { const a = document.activeElement; if (a && (opts.contains(a) || said.contains(a) || a === field)) { (foot.querySelector('button') as HTMLElement | null)?.focus(); return true; } void leave(); return true; } }; // back to Start first, then out
 }

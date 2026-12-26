@@ -99,3 +99,8 @@ describe('arenas', () => {
     for (let i = 0; i < 40; i++) seen.delete(K.dailyFixture(new Date(2026, 0, 1 + i)).arena); expect(seen.size).toBe(0);
   });
 });
+it('any shop item can be ordered for half as much again, once, and only with enough coins', () => {
+  const s = K.newSave('Sam'), it2 = K.allItems().find((i) => K.orderPrice(i.key) > 0 && !s.owned.includes(i.key))!, p = K.orderPrice(it2.key); s.coins = p - 1;
+  expect(K.order(s, it2.key).ok).toBe(false); s.coins = p + 5; expect(K.order(s, it2.key).ok).toBe(true); expect(s.coins).toBe(5); expect(s.owned).toContain(it2.key); expect(K.order(s, it2.key).ok).toBe(false);
+  const won = K.allItems().find((i) => !K.orderPrice(i.key) && !s.owned.includes(i.key))!; s.coins = 1e6; expect(K.order(s, won.key).ok).toBe(false); expect(s.coins).toBe(1e6);
+});

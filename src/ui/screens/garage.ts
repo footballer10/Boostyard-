@@ -1,4 +1,4 @@
-import { howToGet, itemsOf, KIND_NAMES, KINDS, wears, RARITY_NAMES, setTitle } from '../../career/index';
+import { howToGet, itemsOf, order, orderPrice, KIND_NAMES, KINDS, wears, RARITY_NAMES, setTitle } from '../../career/index';
 import type { Item, ItemKind } from '../../career/index';
 import { ACCENTS, BODIES, DECALS, PAINTS, plateChars, plateRude, plateWords, PLATES, raceNumber, TOPPERS, WHEELS_LIST } from '../../content/cosmetics';
 import { EXPLOSIONS, TRAILS } from '../../content/fxlist';
@@ -20,7 +20,7 @@ export const garage: ScreenFactory = (ui, a?: { tab?: ItemKind }): Screen => {
   const look = (it: Item | null) => table?.set(it ? { ...profile.look, [it.kind]: it.id } : { ...profile.look }, team, showing());
   const view = (it: Item) => {
     seen = it; look(it); const own = profile.owns(it.key), on = wears(profile.look, it.kind) === it.id, text = BLURB.get(it.key);
-    put(info, h('span.rar', { 'data-r': it.rarity }, RARITY_NAMES[it.rarity]), h('h2', null, it.name), text && h('p', null, text), h('p.gr-s', null, on ? [icon('check'), 'On your car now'] : own ? [h('kbd', null, 'Enter'), 'Put it on'] : [icon('lock'), howToGet(it.key)]), own && writes(it) && h('p.gr-s', null, h('kbd', null, 'R'), it.kind === 'plate' ? `Change the letters: ${plateWords(profile.look.plateText)}` : `Change the number: ${raceNumber(profile.look.number)}`), it.kind === 'decal' && it.id !== 'none' && h('p.note', null, 'Decals use your trim colour.'));
+    put(info, h('span.rar', { 'data-r': it.rarity }, RARITY_NAMES[it.rarity]), h('h2', null, it.name), text && h('p', null, text), h('p.gr-s', null, on ? [icon('check'), 'On your car now'] : own ? [h('kbd', null, 'Enter'), 'Put it on'] : [icon('lock'), howToGet(it.key)]), !own && orderPrice(it.key) > 0 && h('p.gr-s', null, h('kbd', null, 'Enter'), `Order it now for ${orderPrice(it.key).toLocaleString('en')} coins`), own && writes(it) && h('p.gr-s', null, h('kbd', null, 'R'), it.kind === 'plate' ? `Change the letters: ${plateWords(profile.look.plateText)}` : `Change the number: ${raceNumber(profile.look.number)}`), it.kind === 'decal' && it.id !== 'none' && h('p.note', null, 'Decals use your trim colour.'));
   };
   // Letters on the plate and the number in the roundel are the player's own.
   const writes = (it: Item) => (it.kind === 'plate' && it.id !== 'none') || (it.kind === 'decal' && it.id === 'number');
@@ -33,7 +33,12 @@ export const garage: ScreenFactory = (ui, a?: { tab?: ItemKind }): Screen => {
     }
     ui.sound('unlock'); draw(); ui.keepFocus(`[data-k="${it.key}"]`); view(it);
   };
-  const use = (it: Item) => {
+  const use = async (it: Item) => {
+    if (!profile.owns(it.key) && orderPrice(it.key)) {
+      const p = orderPrice(it.key), have = profile.save.coins; if (have < p) { ui.toast(`${it.name} costs ${p.toLocaleString('en')} coins to order`, { kind: 'bad', icon: 'lock', sub: `You have ${have.toLocaleString('en')}. It is cheaper on days when the shop has it.` }); return; }
+      if (!(await ui.confirm(`Order ${it.name}?`, `${p.toLocaleString('en')} coins. You have ${have.toLocaleString('en')}. It is cheaper on days when the shop has it.`, 'Order'))) return;
+      const r = order(profile.save, it.key); if (!r.ok) { ui.toast(r.text, { kind: 'bad' }); return; } profile.commit(); ui.sound('buy'); ui.toast(r.text, { kind: 'good', icon: 'check' }); draw(); ui.keepFocus(`[data-k="${it.key}"]`); view(it); return;
+    }
     if (!profile.owns(it.key)) { ui.toast(`${it.name} is locked`, { kind: 'bad', icon: 'lock', sub: howToGet(it.key) }); return; }
     if (wears(profile.look, it.kind) !== it.id) { profile.look = { ...profile.look, [it.kind]: it.id, ...(it.kind === 'plate' && !profile.look.plateText && !plateRude(profile.name) ? { plateText: plateChars(profile.name) } : {}) }; ui.sound('unlock'); } else if (writes(it)) { void write(it); return; } draw(); ui.keepFocus(`[data-k="${it.key}"]`); view(it);
   };

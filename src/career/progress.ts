@@ -73,6 +73,13 @@ export function shop(s: Save, now = new Date()): ShopEntry[] {
   const e = items.map((item, i): ShopEntry => { const fullPrice = PRICES[item.rarity], price = i === 0 ? Math.round((fullPrice * 0.75) / 10) * 10 : fullPrice; return { id: item.key, name: item.name, text: i === 0 ? 'Deal of the day' : '', price, fullPrice, item, sold: done(item.key), affordable: s.coins >= price }; });
   return [...e, ...r.shuffle(SERVICES).slice(0, 2).map((x) => ({ id: x.id, name: x.name, text: x.text, price: x.price, fullPrice: x.price, sold: done(x.id), affordable: s.coins >= x.price }))];
 }
+// Special order from the garage: any shop item, any day, for half as much again as its shop price.
+export const orderPrice = (key: string) => (unlockOf(key)?.by === 'shop' ? PRICES[getItem(key)!.rarity] * 1.5 : 0);
+export function order(s: Save, key: string): Answer {
+  const p = orderPrice(key), it = getItem(key); if (!p || !it || owns(s, key)) return { ok: false, text: 'That is not for sale.' };
+  if (s.coins < p) return { ok: false, text: `You need ${p - s.coins} more coins.` };
+  s.coins -= p; s.owned.push(key); return { ok: true, text: `${it.name} is yours!` };
+}
 export function buy(s: Save, id: string, now = new Date()): Answer & { item?: Item } {
   const e = shop(s, now).find((x) => x.id === id);
   if (!e || e.sold) return { ok: false, text: 'That is not for sale today.' };

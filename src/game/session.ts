@@ -362,7 +362,7 @@ export class Session {
     this.d.view.stage.excite(this.excite); this.d.audio.excite(this.excite);
     this.d.audio.update(this.frame, dt, { x: c.pos.x, y: c.pos.y, z: c.pos.z, rx: c.right.x, ry: c.right.y, rz: 0 }, this.me, scale);
   }
-  private clockText() { const m = this.match; if (!m.timed) return ''; const s = m.overtime ? Math.floor(m.clock) : Math.ceil(m.clock); return (m.overtime ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  private clockText() { const m = this.match; if (!m.timed) return ''; if (m.cfg.minutes >= 60 && !m.overtime) { const t = Math.floor(m.cfg.minutes * 60 - m.clock); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }      /* no time limit: count up */ const s = m.overtime ? Math.floor(m.clock) : Math.ceil(m.clock); return (m.overtime ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   live(): LiveStats { const m = this.match, t = this.myTeam(); return { me: m.stats[Math.max(0, this.me)], mine: m.score[t], theirs: m.score[1 - t], clock: m.clock, overtime: m.overtime, all: m.stats, time: m.time }; }
 
   private hudFrame(dt: number, show?: HudState['phase'], skip = 0) {
