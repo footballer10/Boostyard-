@@ -18,6 +18,8 @@ export interface Skill {
   rotate: number;         // 0..1 how well it plays its role in a team
   jump: boolean; dodge: boolean; double: boolean; aerial: boolean; fastAerial: boolean; wall: boolean; halfFlip: boolean; speedFlip: boolean;
   slide: boolean; airTune: boolean; dribble: boolean; shadow: number; travelFlip: boolean; pass: number; wavedash: boolean; doubleTap: boolean;
+  dodgeOdds: number;                      // still learning to flip into the ball: how often it dares to
+  saveHigh: number; saveAir: number;      // how often a double jump, or flying, comes to mind for a shot at the own goal (decided once per shot)
 }
 const at = (l: number, pts: [number, number][]) => {
   if (l <= pts[0][0]) return pts[0][1];
@@ -25,7 +27,7 @@ const at = (l: number, pts: [number, number][]) => {
   return pts[pts.length - 1][1];
 };
 // Level on the box against how good it really is: spaced so that every level beats the one below about three times in four.
-const REAL: [number, number][] = [[1, 1], [2, 2.1], [3, 2.8], [4, 3.02], [5, 4.7], [6, 5.5], [7, 6.3], [8, 7.3], [9, 9], [10, 10]];
+const REAL: [number, number][] = [[1, 1], [2, 2.15], [3, 2.96], [4, 3.02], [5, 4.55], [6, 5.5], [7, 6.3], [8, 7.3], [9, 9], [10, 10]];
 export function skillFor(p: BotProfile): Skill {
   const l = at(clamp(p.level, 1, 10), REAL);
   const s: Skill = {
@@ -44,6 +46,8 @@ export function skillFor(p: BotProfile): Skill {
     jump: l >= 2, dodge: l >= 3, double: l >= 4, aerial: l >= 5.2, fastAerial: l >= 7.5, wall: l >= 5.5, halfFlip: l >= 5.2, speedFlip: l >= 7.8,
     slide: l >= 3, airTune: l >= 6, dribble: l >= 7.5, shadow: at(l, [[1, 0], [4, 0.3], [7, 1]]), travelFlip: l >= 3.5, pass: at(l, [[4, 0], [6, 0.12], [8, 0.3]]),
     wavedash: l >= 8, doubleTap: l >= 9,
+    dodgeOdds: l >= 3 ? 1 : at(l, [[2.7, 0], [2.96, 0.3]]),
+    saveHigh: at(l, K.saveHigh), saveAir: at(l, K.saveAir),
   };
   if (p.style === 'aerial') { if (l >= 3.9) s.aerial = s.double = true; if (l >= 5.8) s.fastAerial = true; }
   if (p.style === 'dribbler' && l >= 4) s.dribble = true;

@@ -277,7 +277,7 @@ export class Planner {
     let v = first * r - (1 - first) * I.loseCost - t * K.time;
     const L = I.last;     // stick with a plan
     if (L && Math.abs(L.tick - T) <= 40 && (Math.abs(wrap(L.h - h)) < 0.3 || (L.aim >= 0 && L.aim === this.aiming))) v += 0.12;
-    if (kind >= 0 && J.deep > 0 && (J.watch || K.deepPlan > 0)) { planned(t, first, t - eta, kind); if (K.deepPlan > 0) v += J.deep * K.deepPlan * (planWorth() - K.deepBias); }
+    if (kind >= 0 && J.deep > 0 && (J.watch || !J.team || v + 0.8 > this.best.value) && (J.watch || K.deepPlan > 0)) { planned(t, first, t - eta, kind, J.team); if (J.team ? K.teamPlan > 0 : K.deepPlan > 0) v += J.deep * (J.team ? K.teamPlan : K.deepPlan) * (planWorth(J.team) - K.deepBias); }
     if (J.explore) { const q = Math.sin(Math.round(h * 4) * 12.99 + Math.round(T / 40) * 78.23 + kind * 37.7) * 43758.5453; v += (q - Math.floor(q) - 0.5) * J.explore; }
     if (v <= this.best.value) return null;
     const S = this.t; this.t = this.best; this.best = S; this.found = true;
@@ -342,6 +342,7 @@ export function driveShot(c: Car, S: Shot, tick: number, w: World, out: Controls
 function judged(J: Judge, box: Shared['box']): number {
   if (J.deep > 0) { fillBody(J.body, box.car); J.boost = box.car.boost; }
   if (!box.rival || J.deep <= 0) return J.full(box.x, box.y, box.z, box.vx, box.vy, box.vz, box.hitK / 120, false);
+  if (J.team) { fillBody(J.met, box.other); J.rival = J.foeI; const r = J.full(box.x, box.y, box.z, box.vx, box.vy, box.vz, box.hitK / 120, false); J.rival = -1; return r; }
   const keep = J.foe; J.foe = J.met; fillBody(J.met, box.other);          // the other car was in the picture too
   const r = J.full(box.x, box.y, box.z, box.vx, box.vy, box.vz, 0, false); J.foe = keep; return r;
 }

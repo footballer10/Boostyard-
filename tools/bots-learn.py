@@ -3,9 +3,13 @@
 import sys, numpy as np
 out, files = sys.argv[1], sys.argv[2:]
 plan = 'plannet' in out
-N, A, B = 43 if plan else 36, 32, 16
-D = np.concatenate([np.fromfile(f, np.float32).reshape(-1, N + 2) for f in files])
-X, y, m = D[:, :N], D[:, N], D[:, N + 1]
+team = 'team' in out; plan = plan or 'teamplan' in out
+N, A, B = (66 if plan else 59) if team else 43 if plan else 36, 32, 16
+extra = 1 if team and not plan else 0        # the opponent's boost: only used with FOEBOOST=1, to see what it would bring
+D = np.concatenate([np.fromfile(f, np.float32).reshape(-1, N + extra + 2) for f in files])
+y, m = D[:, N + extra], D[:, N + extra + 1]
+if extra and __import__('os').environ.get('FOEBOOST'): N += 1
+X = D[:, :N]
 test = (m.astype(int) % 7) == 0
 print(len(X), 'touches, mean', y.mean(), 'spread', y.std())
 mu, sd = X[~test].mean(0), X[~test].std(0) + 1e-6
@@ -38,4 +42,4 @@ def train(epochs, seed, wd=3e-3):
 b = max((train(int(__import__("os").environ.get("EPOCHS", "90")), s) for s in (1, 2)), key=lambda q: q[0])[1]
 W1 = b[0] / sd[:, None]; b1 = b[1] - (mu / sd) @ b[0]
 flat = np.concatenate([np.c_[b1, W1.T].ravel(), np.c_[b[3], b[2].T].ravel(), np.r_[b[5], b[4][:, 0]]])
-open(out, 'w').write('// Made by tools/bots-learn.py. Do not edit by hand.\nexport const ' + ('PLAN' if plan else 'NET') + ' = new Float32Array([' + ','.join(f'{v:.3g}' for v in flat) + ']);\n')
+open(out, 'w').write('// Made by tools/bots-learn.py. Do not edit by hand.\nexport const ' + ('T' if team else '') + ('PLAN' if plan else 'NET') + ' = new Float32Array([' + ','.join(f'{v:.3g}' for v in flat) + ']);\n')

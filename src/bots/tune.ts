@@ -27,6 +27,11 @@ export const T = {
   catchTop: 0,                        // the very best like carrying the ball too
   deepPlan: 1, deepTune: 2.5, deepBias: 0,
   deep: 1, deepFrom: 6.5, deepOver: 0.8,  // weight of the learned judgement of what a touch leads to (after.ts), from which skill, and how gradually
+  team: 1, teamBig: 0, teamFrom: 6.5, teamOver: 0.8, teamPlan: 1, teamTune: 2.5,   // the same with teammates, in 2v2; teamBig: share of it in 3v3 (off: 54% against its old self in 200 matches is not a clear gain)
+  // with a person in the team: head start for the person who goes for the ball, seconds; extra cost of being beaten as last man; how often it may still forget its role;
+  // passing to the person, and how much of its own shot that is worth; seconds ahead at which it steers clear of the person; leaving it to the person fades out from 1000 to humDeep units inside the own half
+  humGo: 0.6, humLose: 0.3, humLazy: 0.3, humPass: 0.5, humUnselfish: 0.2, humClear: 0.45, humDeep: 3000, humHome: 0,
+  saveHigh: [[2.1, 0], [2.96, 0.35], [3.02, 0.65], [4.7, 0.9], [5.5, 1]] as [number, number][], saveAir: [[4.7, 0], [5.5, 0.32], [6.3, 0.9], [7.3, 1]] as [number, number][],
   duel: 0.12,                         // an opponent this many seconds behind (or ahead) at the ball counts as a 50/50 (only where deep is on), 0 = off
   huntRest: 60, huntT: 3,             // demolishers: ticks between hunts, seconds to the prey
 };

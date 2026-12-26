@@ -71,6 +71,26 @@ describe('teamwork', () => {
   });
 });
 
+describe('playing with a person', () => {
+  it('lets the person who goes for the ball have it, and stays off their bumper', () => {
+    const go = (told: boolean) => {
+      let first = 0, bumps = 0;
+      for (let s = 1; s <= 12; s++) {
+        const w = new World(), me = w.addCar(0), mate = w.addCar(0); w.seed(s); w.resetBall(0, 600); w.ball.vx = 5; w.ball.vy = 5;
+        me.place(-300 + s * 20, -1500, 17, Math.PI / 2, 40); me.vy = 900; mate.place(500, -1500 + s * 12, 17, Math.PI / 2, 60); mate.vy = 900;
+        const b = new Bot(mate.id, { level: 7, style: 'balanced', seed: s }); if (told) b.humans = [me.id]; let hit = false;
+        for (let i = 0; i < 260 && !hit; i++) { Object.assign(mate.controls, b.think(w)); me.controls.throttle = 1; w.step(); for (const e of w.events) { if (e.type === 'touch') { hit = true; if (e.car === mate.id) first++; } else if (e.type === 'bump') bumps++; } w.events.length = 0; }
+      }
+      return { first, bumps };
+    };
+    const r = go(true); expect(r.first).toBeLessThan(3); expect(r.bumps).toBeLessThan(2);
+  }, 20000);
+  it('hard saves get better step by step, without a jump', () => {
+    const r = [3, 4, 5, 6, 7, 9].map((l) => rate('save', l, 50).rate); for (let i = 1; i < r.length; i++) expect(r[i] - r[i - 1]).toBeLessThan(0.32);
+    expect(r[1]).toBeGreaterThan(0.12); expect(r[5]).toBeGreaterThan(r[2]);
+  }, 30000);
+});
+
 describe('characters', () => {
   it('has enough of them, with valid styles and lines', () => {
     expect(RIVALS.length).toBeGreaterThanOrEqual(24); expect(new Set(RIVALS.map((r) => r.id)).size).toBe(RIVALS.length); expect(new Set(BOT_NAMES).size).toBe(BOT_NAMES.length);
