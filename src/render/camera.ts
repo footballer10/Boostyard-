@@ -15,7 +15,7 @@ export class ChaseCam {
   private dx = 0; private dy = 1; private dz = 0;     // smoothed look direction
   private sx = 0; private sy = 0; private sz = 0;     // smoothed "above the car" offset direction
   private dist = 280; private fov = 108; private trauma = 0; private t = 0; private kick = 0;
-  private px = 0; private py = 0; private pz = 0; private snap = true; private lift = 0;
+  private px = 0; private py = 0; private pz = 0; private snap = true; private lift = 0; private turn = 0;
   readonly pos = { x: 0, y: 0, z: 0 }; readonly right = { x: 1, y: 0, z: 0 };
   constructor(public cam: THREE.PerspectiveCamera, public settings: CameraSettings, private arena: Arena) { this.ballCam = settings.ballCam; }
   setArena(a: Arena) { this.arena = a; }
@@ -71,12 +71,19 @@ export class ChaseCam {
     // never on the other side of a goal post: come back to the car's side of anything in between
     const sx = car.x + ux * 45, sy = car.y + uy * 45, sz = car.z + uz * 45, gx = x - sx, gy = y - sy, gz = z - sz, G = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
     if (G > 40 && A.ray(sx, sy, sz, gx / G, gy / G, gz / G, G)) { const t = Math.max(30, A.t - 26); x = sx + (gx / G) * t; y = sy + (gy / G) * t; z = sz + (gz / G) * t + (G - t) * 0.6; for (let i = 0; i < 3; i++) { const q = A.dist(x, y, z); if (q < 22) { x += A.nx * (22 - q); y += A.ny * (22 - q); z += A.nz * (22 - q); } } }
+    // still something in between (deep goal corners, under the bar): swing round the car towards the open side
+    const need = this.swing(car, ux, uy, uz, x, y, z), held = this.snap ? 0 : this.turn - dt * 1.6; this.turn = Math.max(need, held, 0);
+    if (this.turn > 0) { this.at(this.turn); x = this.qx; y = this.qy; z = this.qz; }
     this.lift += ((z - z0) - this.lift) * (this.snap ? 1 : smooth(12, dt));
     this.px = x; this.py = y; this.pz = z;
 
     // look along the direction, tipped by the angle setting, keeping the car in the lower middle of the picture
     const a = (s.angle * Math.PI) / 180 - Math.min(0.42, Math.max(0, this.lift) / 330);     // higher up looks further down, so the car stays in view
     let lx = cx + this.dx * 1200 - x, ly = cy + this.dy * 1200 - y, lz = cz + this.dz * 1200 - z;
+    if (this.turn > 0) { // and keep the car in the picture while doing so
+      const w = Math.min(0.7, this.turn * 1.4), m = Math.hypot(lx, ly, lz) || 1, ax = car.x - x, ay = car.y - y, az = car.z + 40 - z, n = Math.hypot(ax, ay, az) || 1;
+      lx = (lx / m) * (1 - w) + (ax / n) * w; ly = (ly / m) * (1 - w) + (ay / n) * w; lz = (lz / m) * (1 - w) + (az / n) * w;
+    }
     const H = Math.hypot(lx, ly) || 1; const pitch = Math.max(-1.45, Math.min(1.45, Math.atan2(lz, H) + a)), M = Math.cos(pitch);
     lx = (lx / H) * M; ly = (ly / H) * M; lz = Math.sin(pitch);
     const fovWant = s.fov + (car.supersonic ? 4 : car.boosting ? 2 : 0) + this.kick;
@@ -84,6 +91,33 @@ export class ChaseCam {
     this.fov += (fovWant - this.fov) * (this.snap ? 1 : smooth(6, dt));
     this.apply(lx, ly, lz, dt);
     this.snap = false;
+  }
+  // Line of sight from just above the car: how far it is free, up to len.
+  private free(dx: number, dy: number, dz: number, len: number, gap: number) {
+    const A = this.arena; let t = 0;
+    for (let i = 0; i < 40 && t < len; i++) { const d = A.dist(this.ox + dx * t, this.oy + dy * t, this.oz + dz * t); if (t > 24 && d < Math.min(gap, 6 + t * 0.12)) return t; t += Math.max(7, d * 0.9); }
+    return len;
+  }
+  private ox = 0; private oy = 0; private oz = 0; private ax = 0; private ay = 0; private az = 0; private bx = 0; private by = 0; private bz = 0; private len = 0;
+  private qx = 0; private qy = 0; private qz = 0;
+  // The camera place when turned by k (0 = where it wants to be, 1 = straight towards open space). Returns the distance it has there.
+  private at(k: number) {
+    let dx = this.ax * (1 - k) + this.bx * k, dy = this.ay * (1 - k) + this.by * k, dz = this.az * (1 - k) + this.bz * k; const L = Math.hypot(dx, dy, dz) || 1; dx /= L; dy /= L; dz /= L;
+    const t = this.free(dx, dy, dz, this.len, 18); this.qx = this.ox + dx * t; this.qy = this.oy + dy * t; this.qz = this.oz + dz * t; return t;
+  }
+  // How far the camera has to turn round the car for a clear view: 0 almost everywhere.
+  private swing(car: CarPose, ux: number, uy: number, uz: number, x: number, y: number, z: number) {
+    const A = this.arena, g = A.shape; this.ox = car.x + ux * 25; this.oy = car.y + uy * 25; this.oz = car.z + uz * 25;
+    { const d = A.dist(this.ox, this.oy, this.oz); if (d < 16) { this.ox += A.nx * (16 - d); this.oy += A.ny * (16 - d); this.oz += A.nz * (16 - d); } }
+    const dx = x - this.ox, dy = y - this.oy, dz = z - this.oz, L = Math.hypot(dx, dy, dz) || 1; this.ax = dx / L; this.ay = dy / L; this.az = dz / L;
+    const ok = L > 120 && A.dist(x, y, z) > 12 && this.free(this.ax, this.ay, this.az, L, -1) >= L; if (ok && this.turn <= 0) return 0;
+    // open space: the middle of the goal when the car is in it, otherwise the middle of the pitch
+    const end = Math.sign(car.y) || 1, inGoal = g.goalD > 0 && Math.abs(car.y) > g.hy - 60 && Math.abs(car.x) < g.goalW + 40 && car.z < g.goalH + 20;
+    const px = inGoal ? car.x * 0.4 : car.x * 0.5, py = inGoal ? end * (g.hy + g.goalD * 0.25) : car.y * 0.5, pz = inGoal ? 260 : Math.min(g.h * 0.5, Math.max(200, car.z * 0.8));
+    const ex = px - this.ox, ey = py - this.oy, ez = pz - this.oz, E = Math.hypot(ex, ey, ez) || 1; this.bx = ex / E; this.by = ey / E; this.bz = ez / E; this.len = Math.max(150, Math.min(L, this.settings.distance * 1.1));
+    if (ok) return 0; let best = 1, far = 0; const want = Math.min(200, this.len * 0.8);
+    for (let k = 0.06; k <= 1.001; k += 0.0783) { const t = this.at(k); if (t >= want) return k; if (t > far) { far = t; best = k; } }
+    return best;
   }
   // Free or scripted camera.
   look(x: number, y: number, z: number, tx: number, ty: number, tz: number, fov: number, dt: number) {
